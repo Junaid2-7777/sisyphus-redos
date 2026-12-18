@@ -82,7 +82,8 @@ Special characters other than `\`, `]`, `^` (first) and `-` are literal inside a
 | `{m,n}` | `{m,n}?` | `m` to `n` |
 
 A `{` that does not begin a well-formed quantifier is a literal `{`. Examples expected to
-be literal: `a{`, `a{}`, `a{x}`, `a{1,2`, `{}` on its own.
+be literal: `a{`, `a{}`, `a{x}`, `a{1,2`, `{}` on its own. `a{,}` is a quantifier, the same
+as `a*` (checked against `re`). Whitespace is not skipped inside braces under flag `x`.
 
 ### 2.5 Anchors
 
@@ -130,7 +131,6 @@ each has a test.
 | `(?>...)` | `atomic group` | Tier 2, same reason |
 | Flag `i`, `(?i)` | `IGNORECASE flag` | Tier 2. Needs CPython's exact case-equivalence tables |
 | `(?i:...)`, `(?-i:...)`, any `(?flags:...)` | `scoped flags` | Tier 2 |
-| Flag `L`, `(?L)` | `LOCALE flag` | Only valid for bytes patterns |
 | `\z` | `\z escape` | New in recent CPython. Write `\Z` instead. See section 6 |
 | A `bytes` pattern | `bytes pattern` | Only reachable through `scan`. The scanner reports it and moves on |
 
@@ -158,7 +158,11 @@ error: too large: pattern length is 15,204, the limit is 10,000
 
 Rules:
 
-- One error per pattern: the first one in reading order.
+- One error per pattern. A syntax error always wins, even over an unsupported construct
+  earlier in the pattern, because rule 2 of section 1 says a pattern `re.compile`
+  rejects is reported as a syntax error. Among syntax errors, the one CPython reports.
+  Among unsupported constructs, the first in reading order. The only exception is the
+  pattern length limit, which is checked before any parsing.
 - The pattern is echoed with non-printable characters escaped, and the caret position is
   adjusted so that it still points at the right character.
 - Patterns longer than 200 characters are shown as a 60-character window around the
@@ -184,11 +188,14 @@ finds Python's documentation.
 | `a{99999999999}` | the repetition number is too large |
 | `\q`, `\e` and other unknown ASCII-letter escapes | bad escape \q |
 | Pattern ends with a single `\` | bad escape (end of pattern) |
-| `\x1`, `\xzz` | incomplete escape \x1 |
+| `\x1` | incomplete escape \x1 |
+| `\xzz` | incomplete escape \x (only the hex digits found are quoted) |
 | `\u12` | incomplete escape \u12 |
 | `\U00110000` | bad escape \U00110000 |
 | `\N{NO SUCH NAME}` | undefined character name 'NO SUCH NAME' |
-| `\N` without braces, `\N{` unterminated | missing {, or missing }, unterminated name |
+| `\N` without braces | missing { |
+| `\N{` at the end | missing character name |
+| `\N{LATIN` unterminated | missing }, unterminated name |
 | `\400` and above | octal escape value \400 outside of range 0-0o377 |
 | `(?` at end, `(?Z...)` | unexpected end of pattern, or unknown extension ?Z |
 | `(?P<>a)`, `(?P<1a>a)` | missing group name, or bad character in group name '1a' |
@@ -196,7 +203,11 @@ finds Python's documentation.
 | `(?P<n` | missing >, unterminated name |
 | `(?#abc` | missing ), unterminated comment |
 | `a(?s)b` | global flags not at the start of the expression |
-| `(?z)` | unknown flag |
+| `(?z)` | unknown extension ?z. "unknown flag" only follows a real flag letter, as in `(?az)` |
+| `(?L)` | bad inline flags: cannot use 'L' flag with a str pattern. CPython rejects it for every `str` pattern, so it is a syntax error, not an unsupported feature |
+| `(?t)` | unknown extension ?t. The template flag was removed in 3.14; see section 6 |
+| `(?a)(?u)` | ASCII and UNICODE flags are incompatible (no position: CPython raises `ValueError` here) |
+| `(?<=a\|bb)` | look-behind requires fixed-width pattern (no position: CPython finds this while compiling) |
 | `--flags q` | Not a pattern error. Usage error from the command line |
 
 ### 5.2 Hostile input that is not a regex problem
@@ -221,16 +232,16 @@ CPython's `re` has changed between 3.9 and 3.14. The differential test runs on e
 version in the CI matrix and consults a small table of known differences so that a
 change in CPython does not show up as a bug in Sisyphus.
 
-| Construct | 3.9, 3.10 | 3.11 and later | Sisyphus |
-|---|---|---|---|
-| Possessive quantifiers, atomic groups | Syntax error | Accepted | Unsupported on every version |
-| Global flags not at the start, `a(?s)b` | Deprecation warning | Syntax error | Syntax error on every version |
-| `\z` | Bad escape | Accepted from the version that added it | Unsupported on every version |
+| Construct | 3.9, 3.10 | 3.11 to 3.13 | 3.14 | Sisyphus |
+|---|---|---|---|---|
+| Possessive quantifiers, atomic groups | Syntax error | Accepted | Accepted | Unsupported on every version |
+| Global flags not at the start, `a(?s)b` | Deprecation warning | Syntax error | Syntax error | Syntax error on every version |
+| `\z` | Bad escape | Bad escape | Accepted | Unsupported on every version |
+| `(?t)` template flag | Accepted | Accepted | Syntax error | Syntax error on every version |
 
-Each row will be checked against the real interpreters when the CI matrix first runs.
-The first two rows are from the Python changelog as we remember it. The `\z` row needs
-the exact version confirmed. Until then this table is a list of things to verify, and
-the test table in code is the source of truth.
+Verified on 18 December 2026 against CPython 3.10.22, 3.12.15 and 3.14.7. The 3.9,
+3.11 and 3.13 columns are inferred from those three and are not yet verified; the CI
+matrix checks them. The table in `tests/support.py` is the source of truth.
 
 ## 7. Semantics the reference matcher must reproduce
 
