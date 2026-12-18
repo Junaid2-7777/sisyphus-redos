@@ -135,3 +135,4 @@ One line per session. Time in UTC.
 |---|---|
 | Fri 18 Dec, 18:00 | Kickoff |
 | Fri 18 Dec, 21:00 to 23:00 | Research, idea and lane chosen, name chosen, planning docs written on branch `docs/planning`. CPython 3.14.7 measurements taken |
+| Fri 18 Dec, 22:20 onward | M0 and M1 on branch `build/core`: skeleton, CI workflow, errors, limits, charset, parser with accept, reject and differential tests (484 tests, green on 3.10, 3.12, 3.14). CI not yet run: nothing pushed |
