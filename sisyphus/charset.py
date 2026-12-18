@@ -1,0 +1,299 @@
+"""Sets of Unicode code points, and the tables behind \\d, \\s and \\w.
+
+Invariant: a ``CharSet`` holds a sorted tuple of disjoint, non-adjacent, inclusive
+``(lo, hi)`` intervals inside ``0..MAX_CODE_POINT``, and nothing can change it after
+construction. Because that normal form is unique, two sets with the same members have
+equal ``intervals`` tuples and equal hashes, which the automaton relies on for state
+identity. Every set operation is a linear merge over intervals; none walks code points.
+"""
+
+from __future__ import annotations
+
+import bisect
+import string
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
+
+MAX_CODE_POINT = 0x10FFFF
+
+Interval = Tuple[int, int]
+
+# Order in which sample() looks for a representative: readable characters make attack
+# strings easier to read in reports, so ASCII letters and digits come first.
+_SAMPLE_PREFERENCE = (
+    (ord("a"), ord("z")),
+    (ord("A"), ord("Z")),
+    (ord("0"), ord("9")),
+    (0x20, 0x7E),
+)
+
+# Enough to recognise a set in a test failure or debugger without flooding the screen
+# with the hundreds of intervals in the Unicode \w table.
+_REPR_INTERVAL_LIMIT = 8
+
+# Characters that would make the bracket notation in __repr__ ambiguous, plus the quote
+# that delimits it.
+_REPR_ESCAPED_ASCII = frozenset("\\]^-['")
+
+
+class CharSet:
+    """An immutable, hashable set of code points in interval normal form."""
+
+    __slots__ = ("intervals", "_hash")
+
+    EMPTY: CharSet
+    ANY: CharSet
+
+    def __init__(self, intervals: Iterable[Interval] = ()) -> None:
+        normal = _normalise(intervals)
+        object.__setattr__(self, "intervals", normal)
+        object.__setattr__(self, "_hash", hash(normal))
+
+    @classmethod
+    def _from_normal(cls, normal: Tuple[Interval, ...]) -> CharSet:
+        """Wrap a tuple the caller guarantees is already in normal form. The set
+        operations produce normal form by construction, so re-sorting would only
+        turn their linear cost into n log n."""
+        charset = object.__new__(cls)
+        object.__setattr__(charset, "intervals", normal)
+        object.__setattr__(charset, "_hash", hash(normal))
+        return charset
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError("CharSet is immutable")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("CharSet is immutable")
+
+    def __reduce__(self):
+        # The default copy and pickle protocol restores slots with setattr, which
+        # immutability forbids; rebuilding through the constructor sidesteps that.
+        return (CharSet, (self.intervals,))
+
+    @classmethod
+    def from_intervals(cls, intervals: Iterable[Interval]) -> CharSet:
+        return cls(intervals)
+
+    @classmethod
+    def of(cls, chars: str) -> CharSet:
+        return cls((ord(char), ord(char)) for char in chars)
+
+    @classmethod
+    def single(cls, code_point: int) -> CharSet:
+        return cls(((code_point, code_point),))
+
+    @classmethod
+    def range(cls, lo: int, hi: int) -> CharSet:
+        return cls(((lo, hi),))
+
+    def union(self, other: CharSet) -> CharSet:
+        left, right = self.intervals, other.intervals
+        merged: List[List[int]] = []
+        left_index = right_index = 0
+        while left_index < len(left) or right_index < len(right):
+            if right_index == len(right) or (
+                left_index < len(left) and left[left_index][0] <= right[right_index][0]
+            ):
+                lo, hi = left[left_index]
+                left_index += 1
+            else:
+                lo, hi = right[right_index]
+                right_index += 1
+            # Intervals arrive in order of lo, so only the last output interval can
+            # touch the next one; adjacency (gap of zero) merges too.
+            if merged and lo <= merged[-1][1] + 1:
+                if hi > merged[-1][1]:
+                    merged[-1][1] = hi
+            else:
+                merged.append([lo, hi])
+        return CharSet._from_normal(tuple((lo, hi) for lo, hi in merged))
+
+    def intersect(self, other: CharSet) -> CharSet:
+        left, right = self.intervals, other.intervals
+        overlaps: List[Interval] = []
+        left_index = right_index = 0
+        while left_index < len(left) and right_index < len(right):
+            lo = max(left[left_index][0], right[right_index][0])
+            hi = min(left[left_index][1], right[right_index][1])
+            if lo <= hi:
+                overlaps.append((lo, hi))
+            # The interval that ends first cannot overlap anything further along the
+            # other list, so it is the one to advance past.
+            if left[left_index][1] < right[right_index][1]:
+                left_index += 1
+            else:
+                right_index += 1
+        # Pieces cut from disjoint, non-adjacent inputs keep a gap between them, so
+        # the result is already normal.
+        return CharSet._from_normal(tuple(overlaps))
+
+    def negate(self) -> CharSet:
+        gaps: List[Interval] = []
+        next_free = 0
+        for lo, hi in self.intervals:
+            if lo > next_free:
+                gaps.append((next_free, lo - 1))
+            next_free = hi + 1
+        if next_free <= MAX_CODE_POINT:
+            gaps.append((next_free, MAX_CODE_POINT))
+        return CharSet._from_normal(tuple(gaps))
+
+    def subtract(self, other: CharSet) -> CharSet:
+        return self.intersect(other.negate())
+
+    def contains(self, code_point: int) -> bool:
+        # (code_point, MAX_CODE_POINT) sorts after every interval starting at or
+        # before code_point, so the interval just left of the insertion point is the
+        # only one that can hold it.
+        index = bisect.bisect_right(self.intervals, (code_point, MAX_CODE_POINT))
+        return index > 0 and self.intervals[index - 1][1] >= code_point
+
+    def is_empty(self) -> bool:
+        return not self.intervals
+
+    def size(self) -> int:
+        return sum(hi - lo + 1 for lo, hi in self.intervals)
+
+    def sample(self) -> Optional[int]:
+        """A deterministic representative member, or None for the empty set."""
+        if not self.intervals:
+            return None
+        for preferred_lo, preferred_hi in _SAMPLE_PREFERENCE:
+            candidate = self._lowest_member_from(preferred_lo)
+            if candidate is not None and candidate <= preferred_hi:
+                return candidate
+        return self.intervals[0][0]
+
+    def _lowest_member_from(self, start: int) -> Optional[int]:
+        index = bisect.bisect_left(self.intervals, (start, start))
+        # The interval before the insertion point starts earlier but may still
+        # reach start.
+        if index > 0 and self.intervals[index - 1][1] >= start:
+            return start
+        if index < len(self.intervals):
+            return self.intervals[index][0]
+        return None
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, CharSet):
+            return NotImplemented
+        return self.intervals == other.intervals
+
+    def __ne__(self, other: object) -> bool:
+        if not isinstance(other, CharSet):
+            return NotImplemented
+        return self.intervals != other.intervals
+
+    def __hash__(self) -> int:
+        return self._hash
+
+    def __repr__(self) -> str:
+        shown = self.intervals[:_REPR_INTERVAL_LIMIT]
+        parts = []
+        for lo, hi in shown:
+            if lo == hi:
+                parts.append(_repr_code_point(lo))
+            else:
+                parts.append(_repr_code_point(lo) + "-" + _repr_code_point(hi))
+        body = "".join(parts)
+        hidden = len(self.intervals) - len(shown)
+        if hidden:
+            return "CharSet('[%s...]', %d more intervals)" % (body, hidden)
+        return "CharSet('[%s]')" % body
+
+
+def _repr_code_point(code_point: int) -> str:
+    """ASCII-only rendering, because reprs end up in test output on consoles with a
+    legacy code page."""
+    if 0x20 <= code_point <= 0x7E and chr(code_point) not in _REPR_ESCAPED_ASCII:
+        return chr(code_point)
+    if code_point <= 0xFF:
+        return "\\x%02x" % code_point
+    if code_point <= 0xFFFF:
+        return "\\u%04x" % code_point
+    return "\\U%08x" % code_point
+
+
+def _normalise(intervals: Iterable[Interval]) -> Tuple[Interval, ...]:
+    ordered = []
+    for lo, hi in intervals:
+        if lo > hi:
+            raise ValueError("reversed interval (%d, %d)" % (lo, hi))
+        if lo < 0 or hi > MAX_CODE_POINT:
+            raise ValueError("interval (%d, %d) outside 0..0x10FFFF" % (lo, hi))
+        ordered.append((lo, hi))
+    ordered.sort()
+    merged: List[List[int]] = []
+    for lo, hi in ordered:
+        if merged and lo <= merged[-1][1] + 1:
+            if hi > merged[-1][1]:
+                merged[-1][1] = hi
+        else:
+            merged.append([lo, hi])
+    return tuple((lo, hi) for lo, hi in merged)
+
+
+CharSet.EMPTY = CharSet()
+CharSet.ANY = CharSet(((0, MAX_CODE_POINT),))
+
+_ASCII_DIGIT = CharSet.range(ord("0"), ord("9"))
+_ASCII_SPACE = CharSet.of(" \t\n\r\f\v")
+_ASCII_WORD = CharSet.of(string.ascii_letters + string.digits + "_")
+
+# The one piece of global mutable state the architecture allows: each Unicode table
+# costs a scan of every code point, so it is built on first use and kept for the run.
+_unicode_tables: Dict[str, CharSet] = {}
+
+
+def _scan_all_code_points(predicate: Callable[[str], bool]) -> CharSet:
+    """Members of the predicate as intervals, from one pass over all code points.
+
+    The pass runs in C: ``map`` applies the str method to every character and
+    ``bytes`` packs the booleans into one byte each. Runs of members are then found
+    with ``bytes.find``, so the Python-level loop runs once per interval (a few
+    hundred) rather than once per code point (over a million).
+    """
+    every_code_point = "".join(map(chr, range(MAX_CODE_POINT + 1)))
+    membership = bytes(map(predicate, every_code_point))
+    runs = []
+    run_start = membership.find(1)
+    while run_start != -1:
+        run_end = membership.find(0, run_start)
+        if run_end == -1:
+            run_end = len(membership)
+        runs.append((run_start, run_end - 1))
+        run_start = membership.find(1, run_end)
+    return CharSet._from_normal(tuple(runs))
+
+
+def _unicode_table(name: str, build: Callable[[], CharSet]) -> CharSet:
+    table = _unicode_tables.get(name)
+    if table is None:
+        table = build()
+        _unicode_tables[name] = table
+    return table
+
+
+def digit_class(ascii_only: bool) -> CharSet:
+    """What CPython's re accepts for \\d: str.isdecimal, or [0-9] under re.ASCII."""
+    if ascii_only:
+        return _ASCII_DIGIT
+    return _unicode_table("digit", lambda: _scan_all_code_points(str.isdecimal))
+
+
+def space_class(ascii_only: bool) -> CharSet:
+    """What CPython's re accepts for \\s: str.isspace, or [ \\t\\n\\r\\f\\v] under
+    re.ASCII."""
+    if ascii_only:
+        return _ASCII_SPACE
+    return _unicode_table("space", lambda: _scan_all_code_points(str.isspace))
+
+
+def word_class(ascii_only: bool) -> CharSet:
+    """What CPython's re accepts for \\w: str.isalnum plus underscore, or
+    [a-zA-Z0-9_] under re.ASCII."""
+    if ascii_only:
+        return _ASCII_WORD
+    return _unicode_table(
+        "word",
+        lambda: _scan_all_code_points(str.isalnum).union(CharSet.single(ord("_"))),
+    )
