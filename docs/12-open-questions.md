@@ -7,7 +7,7 @@ decides.
 
 | # | Question | Why it matters | Default if undecided | Decide by |
 |---|---|---|---|---|
-| Q1 | Solo, or a team of up to four? | Every member must register separately, and the submission form asks for each member's registered email. More hands also changes what tier 2 can include | Solo | Before the first submission |
+| Q1 | Solo, or a team of up to four? | Every member must register separately, and the submission form asks for each member's registered email. More hands also changes what tier 2 can include | **Answered 18 Dec:** solo entry. One registration, one email on the submission form. Tier 2 stays strictly optional | Done |
 | Q2 | Has every participant filled in the registration form? | Not registered means not entered. Joining the Discord does not count | Do it now: https://tally.so/r/5Xb5RQ | Immediately |
 | Q3 | Is the GitHub repository public? | It must be public for judging and stay public until 8 January 2027 | **Answered 18 Dec:** the repository URL responds to an anonymous request, so it is already public. Everything pushed is visible from the moment it is pushed | Done |
 | Q4 | Should `docs/internal/` be committed? | It holds contest strategy: analysis of past winners and the judging panel, and the scoring rationale. Judges read the repository | Kept out by `.gitignore` | Before the first push of this branch |
