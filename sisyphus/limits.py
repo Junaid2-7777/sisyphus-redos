@@ -1,0 +1,63 @@
+"""Every work bound in Sisyphus, as one named constant each.
+
+Invariant: no loop over input-sized work runs without one of these bounds, and none of
+them is a time limit, so the same input reaches the same outcome on a fast and a slow
+machine. Values come from docs/02-product-spec.md section 9; change them there first.
+
+``LIMIT_NAMES`` gives the words used in ``too large`` messages, so the message and the
+constant cannot drift apart.
+"""
+
+from __future__ import annotations
+
+# Checked before parsing starts, so a huge pattern costs nothing but its length.
+MAX_PATTERN_LENGTH = 10_000
+
+# The parser uses an explicit stack, but later tree walks still need a bound on depth.
+MAX_NESTING_DEPTH = 200
+
+# Bounds matcher and analysis memory; `a{1000000}` parses but stops here.
+MAX_PROGRAM_SIZE = 20_000
+
+# Counted repeats beyond this many copies are widened rather than unrolled
+# (docs/05-architecture.md section 6.3).
+MAX_COUNTED_COPIES = 64
+
+# 4,000 states keep the pair product at 16 million entries in the worst case.
+MAX_AUTOMATON_STATES = 4_000
+
+# Bounds the search for the exponential ambiguity criterion.
+MAX_PAIR_NODES = 2_000_000
+
+# Bounds the search for the polynomial ambiguity criterion.
+MAX_TRIPLE_NODES = 2_000_000
+
+# Bounds one run of the reference matcher on one candidate attack string.
+MAX_STEPS_PER_RUN = 500_000
+
+# Bounds all measurement for one pattern: a few seconds of pure Python at worst.
+MAX_TOTAL_STEPS = 5_000_000
+
+# Nested empty alternatives can multiply epsilon paths; this stops the blow-up.
+MAX_EPSILON_PATHS = 2_000
+
+# Bounds how many candidate attack strings are measured.
+MAX_CANDIDATES = 20
+
+# Larger files are reported and skipped by `scan`, not read into memory.
+MAX_SCAN_FILE_BYTES = 5 * 1024 * 1024
+
+LIMIT_NAMES = {
+    "MAX_PATTERN_LENGTH": "pattern length",
+    "MAX_NESTING_DEPTH": "nesting depth",
+    "MAX_PROGRAM_SIZE": "program size",
+    "MAX_COUNTED_COPIES": "counted repeat copies",
+    "MAX_AUTOMATON_STATES": "automaton states",
+    "MAX_PAIR_NODES": "pair-product nodes",
+    "MAX_TRIPLE_NODES": "triple-product nodes",
+    "MAX_STEPS_PER_RUN": "steps per run",
+    "MAX_TOTAL_STEPS": "total steps",
+    "MAX_EPSILON_PATHS": "epsilon paths",
+    "MAX_CANDIDATES": "candidates",
+    "MAX_SCAN_FILE_BYTES": "scan file size",
+}
