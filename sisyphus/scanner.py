@@ -20,7 +20,7 @@ from __future__ import annotations
 import unicodedata
 from typing import List, Optional, Tuple, Union
 
-from sisyphus.charset import CharSet, digit_class, space_class, word_class
+from sisyphus.charset import CharSet, class_escape_set
 from sisyphus.errors import RegexSyntaxError
 
 DIGITS = frozenset("0123456789")
@@ -126,20 +126,6 @@ BackrefResult = Tuple[str, int]  # ("backref", group number)
 EscapeResult = Union[CharResult, AnchorResult, BackrefResult]
 
 
-def class_escape_set(token: str, ascii_only: bool) -> Optional[CharSet]:
-    """The set for \\d \\D \\s \\S \\w \\W, or None if ``token`` is not one of them."""
-    letter = token[1:]
-    if letter in ("d", "D"):
-        base = digit_class(ascii_only)
-    elif letter in ("s", "S"):
-        base = space_class(ascii_only)
-    elif letter in ("w", "W"):
-        base = word_class(ascii_only)
-    else:
-        return None
-    return base.negate() if letter.isupper() else base
-
-
 def _code_point_escape(scanner: Scanner, token: str) -> Optional[int]:
     """\\x, \\u, \\U and \\N{...}, which mean the same inside and outside a class.
     Returns None when ``token`` is none of them."""
@@ -174,6 +160,10 @@ def _code_point_escape(scanner: Scanner, token: str) -> Optional[int]:
             raise scanner.error(
                 "undefined character name %r" % name, len(name) + len("\\N{}")
             ) from None
+        except ValueError:
+            # A lone surrogate in the name cannot be encoded for the lookup. CPython
+            # reports that as a bad \N escape, positioned back from the closing }.
+            raise scanner.error("bad escape %s" % token, len(token)) from None
     return None
 
 
@@ -181,7 +171,7 @@ def read_escape(scanner: Scanner, token: str, ascii_only: bool) -> EscapeResult:
     """Decode an escape outside a class. ``token`` has just been read."""
     if token in ("\\A", "\\Z", "\\z", "\\b", "\\B"):
         return ("anchor", token)
-    category = class_escape_set(token, ascii_only)
+    category = class_escape_set(token[1], ascii_only)
     if category is not None:
         return ("char", category)
     if token in CONTROL_ESCAPES:
@@ -218,7 +208,8 @@ def read_escape(scanner: Scanner, token: str, ascii_only: bool) -> EscapeResult:
 
 
 # One member of a class before it is folded into a set: a code point, or a whole set
-# from \d and friends. Ranges need to know which, because \d-x is an error.
+# from \d and friends. Ranges need to know which, because \d-x is an error. Once a
+# range is formed, its first member is taken back out and the range kept separately.
 ClassMember = Tuple[str, Union[int, CharSet]]
 
 
@@ -227,7 +218,7 @@ def _read_class_escape(scanner: Scanner, token: str, ascii_only: bool) -> ClassM
         return ("point", BACKSPACE)
     if token in CONTROL_ESCAPES:
         return ("point", CONTROL_ESCAPES[token])
-    category = class_escape_set(token, ascii_only)
+    category = class_escape_set(token[1], ascii_only)
     if category is not None:
         return ("set", category)
     code_point = _code_point_escape(scanner, token)
@@ -265,7 +256,7 @@ def read_class(scanner: Scanner, ascii_only: bool) -> CharSet:
         if token is None:
             raise unterminated()
         # A ] that comes first, before any member, is a literal.
-        if token == "]" and members:
+        if token == "]" and (members or ranges):
             break
         if token[0] == "\\":
             first = _read_class_escape(scanner, token, ascii_only)
@@ -292,7 +283,7 @@ def read_class(scanner: Scanner, ascii_only: bool) -> CharSet:
             raise scanner.error(bad_range, span)
         if second[1] < first[1]:
             raise scanner.error(bad_range, span)
-        members[-1] = ("range", 0)
+        members.pop()
         ranges.append((first[1], second[1]))  # type: ignore[arg-type]
 
     for kind, value in members:
@@ -301,6 +292,8 @@ def read_class(scanner: Scanner, ascii_only: bool) -> CharSet:
         elif kind == "set":
             sets.append(value)  # type: ignore[arg-type]
     result = CharSet.from_intervals(ranges)
-    for extra in sets:
+    # There are at most six distinct escape sets, but a hostile class may repeat them
+    # thousands of times, and each union walks hundreds of Unicode intervals.
+    for extra in dict.fromkeys(sets):
         result = result.union(extra)
     return result.negate() if negate else result

@@ -114,8 +114,22 @@ def parse(pattern: str, flags: str = "") -> syntax.ParsedPattern:
     if unknown:
         raise ValueError("unknown flag letters: %s" % "".join(sorted(unknown)))
     if len(pattern) > limits.MAX_PATTERN_LENGTH:
-        raise TooLarge("pattern length", len(pattern), limits.MAX_PATTERN_LENGTH)
+        raise TooLarge(
+            limits.LIMIT_NAMES["MAX_PATTERN_LENGTH"],
+            len(pattern),
+            limits.MAX_PATTERN_LENGTH,
+        )
     return _Parser(pattern, flags).run()
+
+
+def _to_int(digits: str) -> int:
+    """int() as CPython's parser calls it. Python limits int() to 4,300 digits by
+    default, and re.compile lets that ValueError through, so its text becomes the
+    syntax error, with no position, exactly as re reports it."""
+    try:
+        return int(digits)
+    except ValueError as err:
+        raise RegexSyntaxError(str(err), None) from None
 
 
 def _sequence_width(items: List[_Item]) -> Width:
@@ -142,7 +156,6 @@ def _either_width(first: Width, second: Width) -> Width:
 
 class _Parser:
     def __init__(self, pattern: str, flags: str) -> None:
-        self.pattern = pattern
         self.flags = set(flags) - {"u"}
         self.unicode_flag = "u" in flags
         self.scanner = Scanner(pattern)
@@ -247,12 +260,13 @@ class _Parser:
         node = syntax.Assert(kind, start=start, end=self.scanner.tell())
         frame.items.append(_Item(node, ANCHOR, (0, 0)))
 
-    def _append_placeholder(self, frame: _Frame, start: int, kind: str, width: Width) -> None:
+    def _append_placeholder(self, frame: _Frame, start: int, width: Width) -> None:
         """Stand-in for an unsupported construct. It is never returned, because the
         deferred error is raised first, but it must behave like the real construct for
-        the rest of the parse: repeatable or not, and of the right width."""
+        the rest of the parse: every one CPython allows here may be repeated, and its
+        width counts towards an enclosing lookbehind."""
         node = syntax.Empty(start=start, end=self.scanner.tell())
-        frame.items.append(_Item(node, kind, width))
+        frame.items.append(_Item(node, ATOM, width))
 
     def _escape(self, frame: _Frame, token: str, start: int) -> None:
         result = read_escape(self.scanner, token, self._ascii())
@@ -273,7 +287,7 @@ class _Parser:
             raise self.scanner.error("cannot refer to an open group", escape_length)
         self._check_lookbehind_reference(group)
         self._defer(start, UnsupportedFeature("backreference", start))
-        self._append_placeholder(frame, start, ATOM, self.group_widths[group])
+        self._append_placeholder(frame, start, self.group_widths[group])
 
     def _check_lookbehind_reference(self, group: int) -> None:
         if self.lookbehind_groups is None:
@@ -341,11 +355,11 @@ class _Parser:
         low, high = 0, None
         too_large = "the repetition number is too large"
         if low_digits:
-            low = int(low_digits)
+            low = _to_int(low_digits)
             if low >= MAXREPEAT:
                 raise RegexSyntaxError(too_large, after_brace - 1)
         if high_digits:
-            high = int(high_digits)
+            high = _to_int(high_digits)
             if high >= MAXREPEAT:
                 raise RegexSyntaxError(too_large, after_brace - 1)
             if high < low:
@@ -433,7 +447,12 @@ class _Parser:
             self.depth_reported = True
             self._defer(
                 frame.start,
-                TooLarge("nesting depth", depth, limits.MAX_NESTING_DEPTH, frame.start),
+                TooLarge(
+                    limits.LIMIT_NAMES["MAX_NESTING_DEPTH"],
+                    depth,
+                    limits.MAX_NESTING_DEPTH,
+                    frame.start,
+                ),
             )
         self.stack.append(frame)
 
@@ -454,7 +473,7 @@ class _Parser:
             raise scanner.error("cannot refer to an open group", len(name) + 1)
         self._check_lookbehind_reference(group)
         self._defer(start, UnsupportedFeature("backreference", start))
-        self._append_placeholder(frame, start, ATOM, self.group_widths[group])
+        self._append_placeholder(frame, start, self.group_widths[group])
 
     def _skip_comment(self, start: int) -> None:
         scanner = self.scanner
@@ -474,7 +493,7 @@ class _Parser:
             if group is None:
                 raise scanner.error("unknown group name %r" % condition, back)
         else:
-            group = int(condition)
+            group = _to_int(condition)
             if group == 0:
                 raise scanner.error("bad group number", back)
             if group >= MAXGROUPS:
@@ -601,7 +620,7 @@ class _Parser:
                 width = _either_width(yes_width, branches[1][1])
             else:
                 width = (0, yes_width[1])
-            self._append_placeholder(parent, frame.start, ATOM, width)
+            self._append_placeholder(parent, frame.start, width)
             return
         body, width = self._frame_body(frame)
         if frame.kind == CAPTURE:
@@ -618,9 +637,9 @@ class _Parser:
                 self.lookbehind_widths.append((frame.start, width))
                 if frame.saved_lookbehind_groups is None:
                     self.lookbehind_groups = None
-            self._append_placeholder(parent, frame.start, ATOM, (0, 0))
+            self._append_placeholder(parent, frame.start, (0, 0))
         else:  # ATOMIC, SCOPED
-            self._append_placeholder(parent, frame.start, ATOM, width)
+            self._append_placeholder(parent, frame.start, width)
 
     # ----- end of pattern ---------------------------------------------------------
 
@@ -640,7 +659,11 @@ class _Parser:
             if low != high:
                 raise RegexSyntaxError("look-behind requires fixed-width pattern", None)
         if self.deferred:
-            self.deferred.sort(key=lambda entry: entry[0])
+            # A size limit outranks any unsupported construct; within a kind, the
+            # first in reading order wins.
+            self.deferred.sort(
+                key=lambda entry: (not isinstance(entry[1], TooLarge), entry[0])
+            )
             raise self.deferred[0][1]
 
         tree, _ = self._frame_body(self.stack[0])

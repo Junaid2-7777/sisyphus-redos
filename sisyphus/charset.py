@@ -38,7 +38,7 @@ _REPR_ESCAPED_ASCII = frozenset("\\]^-['")
 class CharSet:
     """An immutable, hashable set of code points in interval normal form."""
 
-    __slots__ = ("intervals", "_hash")
+    __slots__ = ("intervals", "_hash", "_negation")
 
     EMPTY: CharSet
     ANY: CharSet
@@ -47,6 +47,7 @@ class CharSet:
         normal = _normalise(intervals)
         object.__setattr__(self, "intervals", normal)
         object.__setattr__(self, "_hash", hash(normal))
+        object.__setattr__(self, "_negation", None)
 
     @classmethod
     def _from_normal(cls, normal: Tuple[Interval, ...]) -> CharSet:
@@ -56,6 +57,7 @@ class CharSet:
         charset = object.__new__(cls)
         object.__setattr__(charset, "intervals", normal)
         object.__setattr__(charset, "_hash", hash(normal))
+        object.__setattr__(charset, "_negation", None)
         return charset
 
     def __setattr__(self, name: str, value: object) -> None:
@@ -86,6 +88,12 @@ class CharSet:
         return cls(((lo, hi),))
 
     def union(self, other: CharSet) -> CharSet:
+        # Returning an operand unchanged keeps cached negations reachable, which is
+        # what makes a class such as [^\W] cheap to repeat.
+        if not other.intervals:
+            return self
+        if not self.intervals:
+            return other
         left, right = self.intervals, other.intervals
         merged: List[List[int]] = []
         left_index = right_index = 0
@@ -127,6 +135,11 @@ class CharSet:
         return CharSet._from_normal(tuple(overlaps))
 
     def negate(self) -> CharSet:
+        """The complement over 0..MAX_CODE_POINT. Cached on the set, in both
+        directions, because the Unicode tables are hundreds of intervals long and a
+        hostile pattern may negate the same one thousands of times."""
+        if self._negation is not None:
+            return self._negation
         gaps: List[Interval] = []
         next_free = 0
         for lo, hi in self.intervals:
@@ -135,7 +148,10 @@ class CharSet:
             next_free = hi + 1
         if next_free <= MAX_CODE_POINT:
             gaps.append((next_free, MAX_CODE_POINT))
-        return CharSet._from_normal(tuple(gaps))
+        negation = CharSet._from_normal(tuple(gaps))
+        object.__setattr__(negation, "_negation", self)
+        object.__setattr__(self, "_negation", negation)
+        return negation
 
     def subtract(self, other: CharSet) -> CharSet:
         return self.intersect(other.negate())
@@ -297,3 +313,19 @@ def word_class(ascii_only: bool) -> CharSet:
         "word",
         lambda: _scan_all_code_points(str.isalnum).union(CharSet.single(ord("_"))),
     )
+
+
+_CLASS_ESCAPE_BUILDERS = {"d": digit_class, "s": space_class, "w": word_class}
+
+
+def class_escape_set(letter: str, ascii_only: bool) -> Optional[CharSet]:
+    """The set for the class escape ``\\<letter>`` (d D s S w W), or None for any other
+    letter. Negations are cached with the tables: a hostile pattern can contain
+    thousands of \\W, and negating the Unicode \\w table walks hundreds of intervals."""
+    builder = _CLASS_ESCAPE_BUILDERS.get(letter.lower())
+    if builder is None:
+        return None
+    if letter.islower():
+        return builder(ascii_only)
+    key = "not %s %s" % (letter.lower(), "ascii" if ascii_only else "unicode")
+    return _unicode_table(key, lambda: builder(ascii_only).negate())

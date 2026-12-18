@@ -41,9 +41,7 @@ _FEATURE_PHRASES = {
     "atomic group": "atomic groups",
     "IGNORECASE flag": "case-insensitive matching",
     "scoped flags": "scoped flags",
-    "LOCALE flag": "the LOCALE flag",
     "bytes pattern": "bytes patterns",
-    "word boundary": "word boundaries",
     # The one rejected feature with a drop-in replacement, so the hint names it.
     "\\z escape": "the \\z escape. Write \\Z instead",
 }

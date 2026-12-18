@@ -122,9 +122,11 @@ pattern, used for error carets and the "why" block.
 | `Alt` | `options`, in priority order |
 | `Repeat` | `body`, `min`, `max` (`None` for unbounded), `greedy` |
 | `Group` | `body`, `index` (`None` if non-capturing), `name` |
-| `Assert` | `kind`: `BOS`, `EOS`, `DOLLAR`, `LINE_START`, `LINE_END`, `WORD_B`, `NOT_WORD_B` |
+| `Assert` | `kind`: `BOS`, `EOS`, `DOLLAR`, `LINE_START`, `LINE_END`, `WORD_BOUNDARY`, `NOT_WORD_BOUNDARY` |
 
-Parsed flags are returned alongside the tree.
+Parsed flags, the group count and the group names are returned alongside the tree, in
+a `ParsedPattern`. Node equality, hashing and repr walk the tree with an explicit stack,
+so a tree at the nesting limit cannot exhaust the interpreter stack.
 
 ### 4.3 Program (`program.py`)
 
@@ -163,19 +165,26 @@ overflow the interpreter stack.
 
 ### 5.1 Parser (`parser.py`)
 
-Hand-written, single pass, explicit stack of open groups. No recursion.
+Hand-written, single pass, explicit stack of open groups. No recursion. Split in two:
+`scanner.py` reads tokens, escapes and classes; `parser.py` handles structure, groups,
+quantifiers, flags and the order of error checks.
 
-- A cursor over the pattern with `peek`, `next`, `match(text)`.
-- One function per syntactic unit: atom, class, escape, quantifier, group header.
-- Flag `x` is handled in the cursor: whitespace and `#` comments are skipped outside
-  classes when reading the next atom, exactly where Python skips them.
+- A `Scanner` over the pattern reads one *token* ahead, where a token is one character
+  or a backslash and the character after it, with `get`, `match`, `tell`, `seek`,
+  `get_while`, `get_until` and `error`. This is CPython's reading granularity, and it
+  decides which error surfaces first: a trailing lone backslash, for instance, is
+  reported as soon as the token before it is read.
+- Flag `x` is handled by the parser when it reads the next unit: whitespace and `#`
+  comments outside classes are skipped there, exactly where Python skips them.
 - Quantifier parsing follows Python's rule for `{`: read digits, optional comma, digits,
   then require `}`. If that shape is not found, rewind and treat `{` as a literal.
-- Unsupported constructs are recognised precisely enough to name them and to find where
-  they end, so the error position is right and a syntax error later in the pattern is
-  not mistaken for "unsupported".
-- Order of checks when several problems exist: the first problem in reading order wins.
-  A differential test pins this against `re.compile` for syntax errors.
+- Unsupported constructs are parsed in full, recorded, and reported only once the whole
+  pattern is known to be valid. Each leaves a placeholder of the right width, because
+  CPython's lookbehind width check counts it.
+- Order of checks when several problems exist (docs/03-regex-dialect.md section 5): the
+  pattern length first, before parsing; then any syntax error, as CPython reports it;
+  then the nesting depth limit; then the first unsupported construct in reading order.
+  The differential test pins the syntax errors against `re.compile`.
 
 ### 5.2 Automaton construction (`automaton.py`)
 

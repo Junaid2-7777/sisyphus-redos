@@ -161,8 +161,8 @@ Rules:
 - One error per pattern. A syntax error always wins, even over an unsupported construct
   earlier in the pattern, because rule 2 of section 1 says a pattern `re.compile`
   rejects is reported as a syntax error. Among syntax errors, the one CPython reports.
-  Among unsupported constructs, the first in reading order. The only exception is the
-  pattern length limit, which is checked before any parsing.
+  Then the nesting depth limit, then the first unsupported construct in reading order.
+  The only exception is the pattern length limit, which is checked before any parsing.
 - The pattern is echoed with non-printable characters escaped, and the caret position is
   adjusted so that it still points at the right character.
 - Patterns longer than 200 characters are shown as a 60-character window around the
