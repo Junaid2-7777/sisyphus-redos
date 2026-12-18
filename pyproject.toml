@@ -1,0 +1,7 @@
+[project]
+name = "sisyphus-redos"
+version = "0.1.0"
+description = "Decides whether a Python regular expression can be forced into catastrophic backtracking"
+requires-python = ">=3.9"
+dependencies = []
+license = {text = "MIT"}
