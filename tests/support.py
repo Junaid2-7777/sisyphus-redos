@@ -291,12 +291,17 @@ def _looks_like_huge_lookbehind(
 _LONG_DIGIT_RUN = re.compile(r"[0-9]{4301}")
 
 
-def _has_digit_run_beyond_int_limit(
+def _looks_like_long_conditional_number(
     pattern: str, outcome: ReOutcome, misplaced_flags_at: Optional[int]
 ) -> bool:
-    # int() refuses more than 4,300 digits by default. Before 3.12 the refusal is
-    # worded differently, and a conditional reference that long is a bad group name.
-    return _LONG_DIGIT_RUN.search(pattern) is not None
+    # int() refuses more than 4,300 digits by default. Before 3.12 re catches that
+    # ValueError for a "(?(...)" reference and reports a bad group name instead. A
+    # long repeat count needs no row: re passes int()'s own error through on every
+    # version, and Sisyphus reports the running int()'s message, so they agree.
+    return any(
+        _LONG_DIGIT_RUN.search(found.group(1)) is not None
+        for found in _CONDITIONAL_REFERENCE.finditer(pattern)
+    )
 
 
 def _int_refuses(digits: str) -> bool:
@@ -308,6 +313,19 @@ def _int_refuses(digits: str) -> bool:
 
 
 INT_HAS_DIGIT_LIMIT = _int_refuses("1" * 5000)
+
+_LONG_CONDITIONAL_DIGITS = "1" * 5000
+_LONG_CONDITIONAL = "()(?(%s)a)" % _LONG_CONDITIONAL_DIGITS
+
+# Interpreters each row's example has been run on, behaving as the row says. The
+# first three are local runs on 18 December 2026; the rest are the CI cells of
+# GitHub Actions run 50409344807 on 19 December 2026, where macOS and Windows
+# provide 3.9.13 and 3.10.11 and Linux 3.9.25 and 3.10.22.
+_VERIFIED_LOCALLY = ("3.10.22", "3.12.15", "3.14.7")
+_VERIFIED = _VERIFIED_LOCALLY + (
+    "3.9.13", "3.9.25", "3.10.11", "3.11.9", "3.11.18", "3.12.10", "3.12.16",
+    "3.13.17", "3.13.18", "3.14.10", "3.14.11",
+)
 
 _INT_LIMIT_MESSAGE = (
     "Exceeds the limit (4300%s) for integer string conversion: value has 5000 digits;"
@@ -327,8 +345,8 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
         example_old=RE_OK,
         example_new=ReOutcome("error", "unknown extension ?t", 1),
         check="r1",
-        verified=("3.10.22", "3.12.15", "3.14.7"),
-        unverified=("3.9", "3.11", "3.13"),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_mentions_template_flag,
     ),
     VersionDifference(
@@ -341,8 +359,8 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
         example_old=ReOutcome("error", "multiple repeat", 2),
         example_new=RE_OK,
         check="r1",
-        verified=("3.10.22", "3.12.15", "3.14.7"),
-        unverified=("3.9", "3.11", "3.13"),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_looks_possessive_or_atomic,
     ),
     VersionDifference(
@@ -357,8 +375,8 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
             "error", "global flags not at the start of the expression", 1
         ),
         check="misplaced_flags",
-        verified=("3.10.22", "3.12.15", "3.14.7"),
-        unverified=("3.9", "3.11", "3.13"),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_has_misplaced_flags_warning,
     ),
     VersionDifference(
@@ -371,13 +389,13 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
         example_old=ReOutcome("error", "bad escape \\z", 1),
         example_new=RE_OK,
         check="r1",
-        verified=("3.10.22", "3.12.15", "3.14.7"),
-        unverified=("3.9", "3.11", "3.13"),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_looks_like_z_escape,
     ),
     VersionDifference(
         construct="\\U escape of 0x80000000 or more",
-        old_versions=((3, 9), (3, 14)),
+        old_versions=((3, 9), (3, 13)),
         old_re="OverflowError: Python int too large to convert to C int, no position",
         new_re="bad escape \\UXXXXXXXX, like any value above 0x10FFFF",
         sisyphus="syntax: bad escape \\UXXXXXXXX",
@@ -387,8 +405,8 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
         ),
         example_new=ReOutcome("error", "bad escape \\U80000000", 0),
         check="r1",
-        verified=("3.10.22", "3.12.15", "3.14.7"),
-        unverified=("3.9", "3.11", "3.13"),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_looks_like_huge_u_escape,
     ),
     VersionDifference(
@@ -401,8 +419,8 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
         example_old=RE_OK,
         example_new=ReOutcome("error", "bad character in group name '+1'", 6),
         check="r1",
-        verified=("3.10.22", "3.12.15", "3.14.7"),
-        unverified=("3.9", "3.11"),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_looks_like_loose_conditional_number,
     ),
     VersionDifference(
@@ -415,26 +433,29 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
         example_old=ReOutcome("error", "look-behind requires fixed-width pattern", None),
         example_new=ReOutcome("error", "looks too much behind", None),
         check="r1",
-        verified=("3.10.22", "3.12.15", "3.14.7"),
-        unverified=("3.9", "3.11"),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_looks_like_huge_lookbehind,
     ),
     VersionDifference(
-        construct="number longer than int()'s 4,300-digit limit",
+        construct="conditional group number longer than int()'s 4,300-digit limit",
         old_versions=((3, 9), (3, 12)),
-        old_re="ValueError worded 'Exceeds the limit (4300)', or bad character in group name",
-        new_re="ValueError worded 'Exceeds the limit (4300 digits)', no position",
+        old_re="bad character in group name '<the digits>', at the first digit",
+        new_re="int()'s ValueError, no position",
         sisyphus="syntax: the running int()'s ValueError message, no position",
-        example="a{" + "1" * 5000 + "}",
-        example_old=ReOutcome("value_error", _INT_LIMIT_MESSAGE % "", None),
+        example=_LONG_CONDITIONAL,
+        example_old=ReOutcome(
+            "error", "bad character in group name '%s'" % _LONG_CONDITIONAL_DIGITS, 5
+        ),
         example_new=ReOutcome("value_error", _INT_LIMIT_MESSAGE % " digits", None),
         check="r1",
-        verified=("3.10.22", "3.12.15", "3.14.7"),
-        unverified=("3.9", "3.11"),
-        applies=_has_digit_run_beyond_int_limit,
-        # re's check on the repeat count, as for any count of 4294967295 or more.
+        verified=_VERIFIED_LOCALLY,
+        unverified=("3.9", "3.11", "3.13"),
+        applies=_looks_like_long_conditional_number,
+        # The number is read, so it is a group that does not exist (re 3.10.22,
+        # 3.12.15 and 3.14.7 with PYTHONINTMAXSTRDIGITS=0).
         example_without_int_limit=ReOutcome(
-            "overflow", "the repetition number is too large", None
+            "error", "invalid group reference %s" % _LONG_CONDITIONAL_DIGITS, 5
         ),
     ),
 )
