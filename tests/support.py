@@ -166,6 +166,17 @@ class VersionDifference:
     verified: Tuple[str, ...]
     unverified: Tuple[str, ...]
     applies: Callable[[str, ReOutcome, Optional[int]], bool]
+    # What the example does where int() has no digit limit, if that changes it. The
+    # limit is a security fix added in patch releases, so a minor version alone does
+    # not say whether it is there: 3.9.13 (macOS and Windows CI) has none.
+    example_without_int_limit: Optional[ReOutcome] = None
+
+    def expected_example(self) -> ReOutcome:
+        if self.example_without_int_limit is not None and not INT_HAS_DIGIT_LIMIT:
+            return self.example_without_int_limit
+        if self.covers_running_version():
+            return self.example_old
+        return self.example_new
 
     def covers_running_version(self) -> bool:
         first, after_last = self.old_versions
@@ -265,7 +276,7 @@ _COUNTED_REPEAT = re.compile(r"\{\d*,?\d*\}")
 def _looks_like_huge_lookbehind(
     pattern: str, outcome: ReOutcome, misplaced_flags_at: Optional[int]
 ) -> bool:
-    # Before 3.12 a lookbehind too wide for the engine was reported as not fixed
+    # Before 3.11 a lookbehind too wide for the engine was reported as not fixed
     # width. Both versions reject it, so only the message is relaxed, and only for a
     # lookbehind pattern with a counted repeat somewhere, which is how a huge width
     # is spelled. Variable-width lookbehinds with counted repeats are relaxed too.
@@ -288,17 +299,27 @@ def _has_digit_run_beyond_int_limit(
     return _LONG_DIGIT_RUN.search(pattern) is not None
 
 
+def _int_refuses(digits: str) -> bool:
+    try:
+        int(digits)
+    except ValueError:
+        return True
+    return False
+
+
+INT_HAS_DIGIT_LIMIT = _int_refuses("1" * 5000)
+
 _INT_LIMIT_MESSAGE = (
     "Exceeds the limit (4300%s) for integer string conversion: value has 5000 digits;"
     " use sys.set_int_max_str_digits() to increase the limit"
 )
 
 VERSION_TABLE: Tuple[VersionDifference, ...] = (
-    # First, because before 3.14 "a(?t)" also warns about misplaced flags, and the
-    # misplaced-flags row would then rebuild the wrong 3.14 error.
+    # First, because before 3.11 "a(?t)" also warns about misplaced flags, and the
+    # misplaced-flags row would then rebuild the wrong 3.13 error.
     VersionDifference(
         construct="TEMPLATE flag (?t)",
-        old_versions=((3, 9), (3, 14)),
+        old_versions=((3, 9), (3, 13)),
         old_re="accepted as the TEMPLATE flag",
         new_re="unknown extension ?t",
         sisyphus="syntax: unknown extension ?t",
@@ -386,7 +407,7 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
     ),
     VersionDifference(
         construct="lookbehind wider than the engine allows",
-        old_versions=((3, 9), (3, 12)),
+        old_versions=((3, 9), (3, 11)),
         old_re="look-behind requires fixed-width pattern, no position",
         new_re="looks too much behind, no position",
         sisyphus="syntax: looks too much behind",
@@ -403,7 +424,7 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
         old_versions=((3, 9), (3, 12)),
         old_re="ValueError worded 'Exceeds the limit (4300)', or bad character in group name",
         new_re="ValueError worded 'Exceeds the limit (4300 digits)', no position",
-        sisyphus="syntax: the 3.12 ValueError message, no position",
+        sisyphus="syntax: the running int()'s ValueError message, no position",
         example="a{" + "1" * 5000 + "}",
         example_old=ReOutcome("value_error", _INT_LIMIT_MESSAGE % "", None),
         example_new=ReOutcome("value_error", _INT_LIMIT_MESSAGE % " digits", None),
@@ -411,6 +432,10 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
         verified=("3.10.22", "3.12.15", "3.14.7"),
         unverified=("3.9", "3.11"),
         applies=_has_digit_run_beyond_int_limit,
+        # re's check on the repeat count, as for any count of 4294967295 or more.
+        example_without_int_limit=ReOutcome(
+            "overflow", "the repetition number is too large", None
+        ),
     ),
 )
 

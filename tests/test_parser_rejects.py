@@ -14,6 +14,7 @@ Every pattern rejected as unsupported was checked to compile under ``re.compile`
 from __future__ import annotations
 
 import unittest
+from typing import Optional, Tuple
 
 from sisyphus.errors import RegexSyntaxError, TooLarge, UnsupportedFeature
 from sisyphus.parser import parse
@@ -680,15 +681,26 @@ class SyntaxBeatsDeferredProblemsTests(RejectTestCase):
         self.assert_syntax("a", "ASCII and UNICODE flags are incompatible", None, flags="au")
 
 
-def int_conversion_error(digits: str) -> str:
-    """The text of the ValueError int() raises on this interpreter for an over-long
-    digit string. re.compile raises exactly this error for the patterns below, and its
-    wording differs between versions, so the oracle is int() itself."""
+# re raises OverflowError with this text for a repeat count of 4294967295 or more;
+# Sisyphus points at the {, as test_repetition_number_too_large records.
+TOO_LARGE_REPEAT = "the repetition number is too large"
+
+
+def int_conversion_error(
+    digits: str, without_limit: Tuple[str, int]
+) -> Tuple[str, Optional[int]]:
+    """The message and position Sisyphus must report for an over-long digit string.
+
+    Where int() refuses it, re.compile raises int()'s ValueError, whose wording differs
+    between versions, so the oracle is int() itself. Where int() has no digit limit
+    (3.9.13 has none), the number is read and ``without_limit`` applies: the ordinary
+    error for a number that large, as the tests for shorter numbers expect.
+    """
     try:
         int(digits)
     except ValueError as err:
-        return str(err)
-    raise AssertionError("int() accepted %d digits" % len(digits))
+        return str(err), None
+    return without_limit
 
 
 class HostileInputRegressionTests(RejectTestCase):
@@ -697,17 +709,26 @@ class HostileInputRegressionTests(RejectTestCase):
 
     def test_repeat_count_longer_than_int_digit_limit_is_a_syntax_error(self):
         digits = "1" * 5000
-        self.assert_syntax("a{%s}" % digits, int_conversion_error(digits), None)
+        self.assert_syntax(
+            "a{%s}" % digits, *int_conversion_error(digits, (TOO_LARGE_REPEAT, 1))
+        )
 
     def test_repeat_maximum_longer_than_int_digit_limit_is_a_syntax_error(self):
         digits = "1" * 5000
-        self.assert_syntax("a{0,%s}" % digits, int_conversion_error(digits), None)
+        self.assert_syntax(
+            "a{0,%s}" % digits, *int_conversion_error(digits, (TOO_LARGE_REPEAT, 1))
+        )
 
     def test_conditional_group_number_longer_than_int_digit_limit_is_a_syntax_error(self):
         # 3.12 and 3.14 raise the int() ValueError; 3.10 parses conditions differently
         # (a version-table row), and Sisyphus follows 3.12+.
         digits = "1" * 5000
-        self.assert_syntax("()(?(%s)a)" % digits, int_conversion_error(digits), None)
+        # Without a limit: re 3.12.15 and 3.14.7 say "invalid group reference" at 5
+        # for "()(?(" followed by 20 ones, the offset of the first digit.
+        without_limit = ("invalid group reference %s" % digits, 5)
+        self.assert_syntax(
+            "()(?(%s)a)" % digits, *int_conversion_error(digits, without_limit)
+        )
 
     def test_lone_surrogate_in_named_escape_is_bad_escape(self):
         self.assert_syntax("\\N{\ud800}", "bad escape \\N", 3)

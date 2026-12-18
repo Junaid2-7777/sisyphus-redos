@@ -158,12 +158,8 @@ class VersionTableTests(unittest.TestCase):
         # Each row's example must behave on this interpreter as the row says. A
         # failure here means the table is wrong for this version, not the parser.
         for row in support.VERSION_TABLE:
-            outcome = support.re_outcome(row.example)
-            if row.covers_running_version():
-                expected = row.example_old
-            else:
-                expected = row.example_new
-            self.assertEqual(outcome, expected, row.construct)
+            with self.subTest(row.construct):
+                self.assertEqual(support.re_outcome(row.example), row.expected_example())
 
     def test_misplaced_flags_are_held_to_the_311_error_on_every_version(self):
         rebuilt = support.expectation("a(?s)b")
