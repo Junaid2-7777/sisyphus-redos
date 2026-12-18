@@ -678,3 +678,59 @@ class SyntaxBeatsDeferredProblemsTests(RejectTestCase):
     def test_ascii_and_unicode_flag_arguments_together_are_a_syntax_error(self):
         # re.compile("a", re.A | re.U) raises ValueError with this text and no position.
         self.assert_syntax("a", "ASCII and UNICODE flags are incompatible", None, flags="au")
+
+
+def int_conversion_error(digits: str) -> str:
+    """The text of the ValueError int() raises on this interpreter for an over-long
+    digit string. re.compile raises exactly this error for the patterns below, and its
+    wording differs between versions, so the oracle is int() itself."""
+    try:
+        int(digits)
+    except ValueError as err:
+        return str(err)
+    raise AssertionError("int() accepted %d digits" % len(digits))
+
+
+class HostileInputRegressionTests(RejectTestCase):
+    """Found by the adversarial parser review: inputs that let a non-Sisyphus exception
+    escape. Expected outcomes are re.compile's on 3.10.22, 3.12.15 and 3.14.7."""
+
+    def test_repeat_count_longer_than_int_digit_limit_is_a_syntax_error(self):
+        digits = "1" * 5000
+        self.assert_syntax("a{%s}" % digits, int_conversion_error(digits), None)
+
+    def test_repeat_maximum_longer_than_int_digit_limit_is_a_syntax_error(self):
+        digits = "1" * 5000
+        self.assert_syntax("a{0,%s}" % digits, int_conversion_error(digits), None)
+
+    def test_conditional_group_number_longer_than_int_digit_limit_is_a_syntax_error(self):
+        # 3.12 and 3.14 raise the int() ValueError; 3.10 parses conditions differently
+        # (a version-table row), and Sisyphus follows 3.12+.
+        digits = "1" * 5000
+        self.assert_syntax("()(?(%s)a)" % digits, int_conversion_error(digits), None)
+
+    def test_lone_surrogate_in_named_escape_is_bad_escape(self):
+        self.assert_syntax("\\N{\ud800}", "bad escape \\N", 3)
+
+    def test_lone_surrogate_in_named_escape_inside_class_is_bad_escape(self):
+        self.assert_syntax("[\\N{\ud800}]", "bad escape \\N", 4)
+
+    def test_lone_surrogate_in_named_escape_at_range_end_is_bad_escape(self):
+        self.assert_syntax("[a-\\N{\ud800}]", "bad escape \\N", 6)
+
+    def test_surrogate_after_valid_letter_in_named_escape_is_bad_escape(self):
+        self.assert_syntax("\\N{a\udc00}", "bad escape \\N", 4)
+
+
+class DeferredProblemOrderTests(RejectTestCase):
+    """docs/03-regex-dialect.md section 5: after syntax errors, a size limit outranks an
+    unsupported construct, wherever each appears."""
+
+    def test_nesting_depth_beats_earlier_unsupported_construct(self):
+        self.assert_too_large(
+            "(?=x)" + nested_groups(NESTING_DEPTH_LIMIT + 1), "nesting depth"
+        )
+
+    def test_nesting_depth_beats_ignorecase_flag_argument(self):
+        with self.assertRaises(TooLarge):
+            parse(nested_groups(NESTING_DEPTH_LIMIT + 1), "i")

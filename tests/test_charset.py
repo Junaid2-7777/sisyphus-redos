@@ -17,6 +17,7 @@ from sisyphus.charset import (
     CharSet,
     digit_class,
     space_class,
+    class_escape_set,
     word_class,
 )
 
@@ -348,3 +349,27 @@ class UnicodeTablesAgainstReTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClassEscapeSetTests(unittest.TestCase):
+    """class_escape_set maps \\d \\D \\s \\S \\w \\W to sets; the uppercase forms are
+    complements (Python's re documentation for \\D, \\S, \\W)."""
+
+    def test_lowercase_letters_give_the_class_tables(self):
+        for ascii_only in (False, True):
+            self.assertEqual(class_escape_set("d", ascii_only), digit_class(ascii_only))
+            self.assertEqual(class_escape_set("s", ascii_only), space_class(ascii_only))
+            self.assertEqual(class_escape_set("w", ascii_only), word_class(ascii_only))
+
+    def test_uppercase_letters_give_complements(self):
+        for ascii_only in (False, True):
+            self.assertEqual(class_escape_set("D", ascii_only), digit_class(ascii_only).negate())
+            self.assertEqual(class_escape_set("S", ascii_only), space_class(ascii_only).negate())
+            self.assertEqual(class_escape_set("W", ascii_only), word_class(ascii_only).negate())
+
+    def test_complements_are_built_once(self):
+        self.assertIs(class_escape_set("W", False), class_escape_set("W", False))
+
+    def test_other_letters_give_none(self):
+        for letter in "abAZxX0":
+            self.assertIsNone(class_escape_set(letter, False))

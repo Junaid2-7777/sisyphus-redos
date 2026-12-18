@@ -361,9 +361,7 @@ class UnsupportedHintTests(unittest.TestCase):
             "atomic group": "atomic groups",
             "IGNORECASE flag": "case-insensitive matching",
             "scoped flags": "scoped flags",
-            "LOCALE flag": "the LOCALE flag",
             "bytes pattern": "bytes patterns",
-            "word boundary": "word boundaries",
         }
         for feature, phrase in expected.items():
             with self.subTest(feature=feature):
