@@ -238,6 +238,10 @@ change in CPython does not show up as a bug in Sisyphus.
 | Global flags not at the start, `a(?s)b` | Deprecation warning | Syntax error | Syntax error | Syntax error on every version |
 | `\z` | Bad escape | Bad escape | Accepted | Unsupported on every version |
 | `(?t)` template flag | Accepted | Accepted | Syntax error | Syntax error on every version |
+| `\U` with a value of `0x80000000` or more | `OverflowError`, no position | `OverflowError` on 3.12, others unverified | bad escape | Syntax error "bad escape" on every version |
+| Conditional group number that `int()` reads but is not plain ASCII digits, `(?(+1)a)` | Accepted | 3.11 unverified, 3.12 rejects | Bad character in group name | Syntax error on every version |
+| Lookbehind wider than `0xFFFFFFFF` characters | look-behind requires fixed-width pattern | looks too much behind on 3.12 | looks too much behind | "looks too much behind" on every version |
+| A number longer than `int()`'s 4,300-digit limit, in `{m,n}` or `(?(n)...)` | "Exceeds the limit (4300)" | "Exceeds the limit (4300 digits)" on 3.12 | Same as 3.12 | The running interpreter's `int()` message, no position |
 
 Verified on 18 December 2026 against CPython 3.10.22, 3.12.15 and 3.14.7. The 3.9,
 3.11 and 3.13 columns are inferred from those three and are not yet verified; the CI
