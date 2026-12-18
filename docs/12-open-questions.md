@@ -1,0 +1,55 @@
+# Open questions
+
+Things not yet settled. Each has an owner, a deadline, and what happens if nobody
+decides.
+
+## 1. Needs a human decision
+
+| # | Question | Why it matters | Default if undecided | Decide by |
+|---|---|---|---|---|
+| Q1 | Solo, or a team of up to four? | Every member must register separately, and the submission form asks for each member's registered email. More hands also changes what tier 2 can include | Solo | Before the first submission |
+| Q2 | Has every participant filled in the registration form? | Not registered means not entered. Joining the Discord does not count | Do it now: https://tally.so/r/5Xb5RQ | Immediately |
+| Q3 | Is the GitHub repository public? | It must be public for judging and stay public until 8 January 2027 | **Answered 18 Dec:** the repository URL responds to an anonymous request, so it is already public. Everything pushed is visible from the moment it is pushed | Done |
+| Q4 | Should `docs/internal/` be committed? | It holds contest strategy: analysis of past winners and the judging panel, and the scoring rationale. Judges read the repository | Kept out by `.gitignore` | Before the first push of this branch |
+| Q5 | How comfortable is the person submitting with automata theory? | Rule R7 requires being able to explain every part. The theory file is written as a study guide, and review time must be budgeted | Budget two hours across the build for reading and questions | During M3 |
+| Q6 | Python floor: 3.9 or higher? | 3.9 covers the Python that ships with macOS developer tools. A higher floor would allow slightly cleaner code | 3.9 | M0 |
+| Q7 | Which tool records the demo video, and where is it hosted? | The form needs a link that works without signing in | Any screen recorder. Unlisted upload on a mainstream video host | M7 |
+| Q8 | Is the merge of `docs/planning` into `main` wanted before coding starts? | `main` is what judges clone | Merge once the documents have been reviewed | M0 |
+
+## 2. Needs verification against a primary source
+
+Nothing in this list may appear in the README as fact until it has been checked.
+
+| # | Statement | Where it is used | How to verify |
+|---|---|---|---|
+| V1 | CPython's rule: a loop may not start a new iteration at the position where its previous iteration started | Theory 3.1, architecture `LOOP_ITER` | Read the loop operators in CPython's regex engine source. Confirm with the differential test |
+| V2 | Lazy loops follow the same empty-iteration rule as greedy ones | Matcher | Same |
+| V3 | The exact text of the Stack Overflow 2016 and Cloudflare 2019 regexes | Incident corpus | Copy from each company's own post-mortem. Record the URL and date |
+| V4 | Bibliographic details of the five references in the theory file | Theory section 12, README | Look up each paper |
+| V5 | "No IDA implies finite ambiguity" applies to our automaton as stated | The `LINEAR` proof | Re-read the theorem's hypotheses in the source paper. Section 6 of the theory gives our reading |
+| V6 | The polynomial degree characterisation by chains of IDA pairs | Degree prediction | Same paper. If the reading is uncertain, report the measured exponent only |
+| V7 | Which CPython version introduced `\z`, and the exact behaviour of misplaced global flags per version | Dialect section 6 | Python changelogs. Then the CI matrix |
+| V8 | The wording of each CPython syntax error message we mirror | Dialect section 5.1 | Trigger each one on the real interpreter in a test |
+| V9 | Python's exact rules for octal escapes versus backreferences | Parser | Differential test |
+| V10 | `str.isdecimal`, `str.isspace` and `str.isalnum` plus `_` reproduce `\d`, `\s`, `\w` exactly | Character sets | The full code point comparison test |
+
+## 3. Technical decisions deferred to the build
+
+| # | Question | Options | Decide when |
+|---|---|---|---|
+| T1 | Unanchored patterns such as `(a+)+` that are ambiguous but harmless: `LINEAR` or `UNPROVEN`? | (a) `UNPROVEN`, simple and honest. (b) `LINEAR` with a written argument that every state in the ambiguous region can succeed without consuming more input, plus tests | M4. Option (a) unless the argument for (b) is written and tested |
+| T2 | Step budgets | Set from the measured speed of the reference matcher so a worst-case `check` stays under ten seconds | M2, once the matcher exists |
+| T3 | Default for `--fail-on` | `polynomial` (any super-linear verdict fails) or `exponential` | M5. Leaning `polynomial`, since the Stack Overflow class is quadratic |
+| T4 | Should `scan` treat `re.compile` as `search` or report all three modes? | `search` is the pessimistic single answer | M6 |
+| T5 | Browser playground through a Python-in-the-browser runtime | Would give a live link. It loads a third-party runtime from a network address at view time, which is not a dependency of the program but should be stated plainly | Tier 2 only |
+| T6 | Exact thresholds in the measurement rules | Values in the theory file are starting points | M4, tuned on the corpus and then frozen |
+
+## 4. Questions for the organisers
+
+Ask on Discord only if the answer changes what we build.
+
+| # | Question | Our working assumption |
+|---|---|---|
+| O1 | Do planning documents in the repository count toward anything, or against? | They are documentation. Neutral or mildly positive |
+| O2 | Is a video required if the project runs from the README? | One "way to see it" is required. A video satisfies it |
+| O3 | Must judges be able to run the tests offline? | Assume yes. The suite needs no network |

@@ -1,0 +1,137 @@
+# Build schedule
+
+The window is 72 hours. Planning ended at about hour 5. This file fixes what gets built
+in what order, what "done" means at each stage, and what is dropped if a stage runs late.
+
+## 1. Clock
+
+IST is UTC+5:30.
+
+| Event | UTC | IST |
+|---|---|---|
+| Kickoff | Fri 18 Dec 18:00 | Fri 18 Dec 23:30 |
+| Planning complete | Fri 18 Dec 23:00 | Sat 19 Dec 04:30 |
+| **Feature freeze** | Mon 21 Dec 06:00 | Mon 21 Dec 11:30 |
+| **Final submission target** | Mon 21 Dec 12:00 | Mon 21 Dec 17:30 |
+| Hard deadline | Mon 21 Dec 18:00 | Mon 21 Dec 23:30 |
+
+The six hours between the target and the deadline are a reserve for things going wrong.
+They are not working time.
+
+## 2. Milestones
+
+Each milestone ends with the suite green, a commit, and a push. A milestone is not done
+until its exit test passes.
+
+| # | Milestone | Finish by (UTC) | Finish by (IST) | Exit test |
+|---|---|---|---|---|
+| M0 | Planning, registration, repository skeleton, CI running an empty suite | Sat 19 Dec 02:00 | Sat 19 Dec 07:30 | CI is green on all 18 cells with one trivial test |
+| M1 | `limits`, `errors`, `charset`, `syntax`, `parser` with accept, reject and differential tests | Sat 19 Dec 12:00 | Sat 19 Dec 17:30 | Differential syntax test passes on the textbook corpus and 20,000 fuzzed patterns |
+| M2 | `program`, `matcher` with semantics and differential tests | Sat 19 Dec 20:00 | Sun 20 Dec 01:30 | Matcher agrees with `re` on corpus and fuzz, all three modes. Every measured case in the experiments file reproduces in step counts |
+| M3 | `automaton`, `ambiguity`, path-count agreement test | Sun 20 Dec 06:00 | Sun 20 Dec 11:30 | Path counts agree with the matcher. Hand-built automata classify correctly |
+| M4 | `witness`, `measure`, `verdict`. Textbook corpus passes | Sun 20 Dec 12:00 | Sun 20 Dec 17:30 | Every row of the textbook table gives its expected outcome |
+| M5 | `cli`, `report`, JSON, prompt, exit codes, hostile-input tests, limits tests | Sun 20 Dec 17:00 | Sun 20 Dec 22:30 | A fresh clone on a second machine or a clean directory runs `check` and the suite from the README draft |
+| **S1** | **First submission** | Sun 20 Dec 18:00 | Sun 20 Dec 23:30 | Form submitted with a working repository, a minimal README and a short screen capture. Everything after this improves an entry that already exists |
+| M6 | Tier 1b: `scan`, `--confirm`, `explain`, `\b`. Incident corpus sourced. Claims ledger | Mon 21 Dec 00:00 | Mon 21 Dec 05:30 | Ledger test green. At least 15 sourced incidents |
+| M7 | README, evidence numbers, demo video, deep fuzz run, tier 2 only if all above is green | Mon 21 Dec 06:00 | Mon 21 Dec 11:30 | README claims all carry ledger markers. Video uploaded |
+| M8 | Freeze. Fresh-clone rehearsal on Windows and through CI on Linux and macOS. Final submission | Mon 21 Dec 12:00 | Mon 21 Dec 17:30 | Section 6 checklist complete. Form resubmitted |
+
+Sleep is not scheduled here because it depends on the person. The milestone times assume
+about 14 working hours a day. If the real figure is lower, apply the cut lines early
+instead of compressing the test work.
+
+## 3. Order of work inside each milestone
+
+Tests first, in this lane more than anywhere. For each module:
+
+1. Write the tests for the behaviour in the spec, including the rejections.
+2. Run them and see them fail for the right reason.
+3. Write the module until they pass.
+4. Add the differential or property test.
+5. Fix what it finds. Each finding becomes a named regression test.
+6. Read the module top to bottom, as a judge would. Rename what is unclear. Delete what
+   is unused.
+7. Commit.
+
+The commit history should show tests arriving with or before the code they test.
+
+## 4. Cut lines
+
+Decided now, so that nobody negotiates with a deadline at 3 a.m.
+
+| If this is true | Then |
+|---|---|
+| M1 is not done by Sat 19 Dec 15:00 UTC | Drop flag `x`, `\N{...}`, octal escapes and `\U` from the supported list. They become "unsupported" rejections with tests |
+| M2 is not done by Sun 20 Dec 00:00 UTC | Drop group-span comparison from the differential test. Compare match and overall span only |
+| M3 is not done by Sun 20 Dec 09:00 UTC | Drop the degree computation. Report polynomial with the measured exponent only |
+| M4 is not done by Sun 20 Dec 15:00 UTC | Drop multi-candidate ranking and the fallback suffixes. One candidate per finding. More patterns become `UNPROVEN`, and the README says so |
+| M5 is not done by Sun 20 Dec 20:00 UTC | Drop the interactive prompt. Keep `--stdin` |
+| S1 has not happened by Sun 20 Dec 22:00 UTC | Stop feature work. Submit whatever runs |
+| M6 is at risk | Drop in this order: `explain`, `\b`, `scan`, `--confirm`. The incident corpus and the claims ledger are not droppable |
+| Anything in tier 2 is not finished by the freeze | Remove it completely, including its documentation |
+
+Never cut: the differential tests, the hostile-input tests, the claims ledger, the fresh
+clone rehearsal.
+
+## 5. Daily checklist
+
+At the start of each working session:
+
+- [ ] `git pull`, suite green locally
+- [ ] Check the Discord announcements channel for rule clarifications
+- [ ] Read the current milestone's exit test
+- [ ] Compare the clock with section 2 and apply section 4 if needed
+
+At the end of each working session:
+
+- [ ] Suite green, committed, pushed
+- [ ] CI green on all cells, or the failure understood and noted
+- [ ] [11-ai-usage-log.md](11-ai-usage-log.md) updated
+- [ ] One line in section 8 below
+
+## 6. Final checklist before the last submission
+
+- [ ] Every team member has filled in the registration form
+- [ ] Repository is public and opens in a private browser window
+- [ ] README names the Precision discipline in its first screen
+- [ ] README has the run command and the one test command
+- [ ] Fresh clone in an empty directory: run command works, test command is green
+- [ ] Same on a second operating system, through CI
+- [ ] README states how AI tools were used
+- [ ] README states the main decisions
+- [ ] README lists every unsupported case under "Limits"
+- [ ] Claims ledger test is green
+- [ ] No secrets, tokens or personal paths anywhere in the repository or its history
+- [ ] `docs/internal/` is not in the repository, unless deliberately published
+- [ ] Demo video link works in a private browser window
+- [ ] CI badge is green on the commit being submitted
+- [ ] Submission form resubmitted, with every member's registered email
+- [ ] The submitted commit hash written down in section 8
+- [ ] Nothing is pushed after submission that could break a fresh clone
+
+## 7. Commit rules
+
+- Every commit is authored by the identity set in this repository's local git
+  configuration (`Junaid2-7777`). Check with `git config --local --get user.name` before
+  the first commit of a session.
+- No co-author trailers and no tool attribution lines in commit messages. AI use is
+  disclosed where the contest asks for it: the README and
+  [11-ai-usage-log.md](11-ai-usage-log.md).
+- Commit after every passing step. Small commits are evidence of the build.
+- No squashing, no force-pushing, no rewriting history. The history is part of the
+  submission under rule R1.
+- Messages say what changed and why in one line: `parser: reject backreferences by name
+  with position`.
+- Never commit generated bulk (caches, virtual environments, recordings). Add them to
+  `.gitignore`.
+- Work happens on a branch and is merged to `main` when the suite is green. `main` must
+  always be the thing a judge can clone and run.
+
+## 8. Log
+
+One line per session. Time in UTC.
+
+| When | What happened |
+|---|---|
+| Fri 18 Dec, 18:00 | Kickoff |
+| Fri 18 Dec, 21:00 to 23:00 | Research, idea and lane chosen, name chosen, planning docs written on branch `docs/planning`. CPython 3.14.7 measurements taken |

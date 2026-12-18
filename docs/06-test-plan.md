@@ -1,0 +1,429 @@
+# Test plan
+
+In the Precision lane the test suite is half the submission. Judges run it, read it, and
+then attack the program themselves. This plan is written so that each of those three
+activities goes well.
+
+## 1. Principles
+
+1. **Expected values come from outside the code under test.** Syntax and match results
+   are checked against CPython's `re`. Costs are checked against step counts from the
+   reference matcher, which shares no logic with the analysis. Verdicts on known
+   patterns are checked against published results.
+2. **Every README claim has a test, and a test proves that it does.** Section 8.
+3. **Every limit has a test at the boundary.** One below passes, at the limit behaves as
+   specified, one above is rejected cleanly.
+4. **Every rejection has a test.** For each unsupported construct and each syntax error
+   in [03-regex-dialect.md](03-regex-dialect.md): the kind, the message and the position.
+5. **Tests are deterministic.** Fixed seeds. No assertions on wall-clock time in the
+   default suite.
+6. **Tests read as specifications.** One behaviour per test, named for the behaviour:
+   `test_dollar_matches_before_final_newline`, not `test_anchor_3`.
+7. **No test is written by copying the program's output.** When an expected value is not
+   obvious, the test says where it came from in a comment: the oracle, a hand
+   calculation, or a cited source.
+
+## 2. The one command
+
+```
+python -m unittest
+```
+
+Run from the repository root on a fresh clone, with nothing installed. Target: under 90
+seconds, ending with `OK` and the test count.
+
+Two optional deeper runs, also one command each:
+
+| Command | What it adds | Time |
+|---|---|---|
+| `python -m unittest -v` | Per-test names, to read alongside the claims ledger | Same |
+| `SISYPHUS_FUZZ=200000 python -m unittest tests.test_fuzz` | Raises fuzz iterations from the default | Minutes |
+| `SISYPHUS_HOST=1 python -m unittest tests.test_host_confirmation` | Runs attacks against the real `re` with timeouts | About a minute |
+
+On Windows the variable is set with `set` or `$env:` first. The README shows both forms.
+
+## 3. Test modules
+
+```
+tests/
+  __init__.py
+  support.py                    # generators, oracle helpers, corpus loader
+  test_charset.py
+  test_parser_accepts.py
+  test_parser_rejects.py
+  test_parser_vs_re.py          # differential, syntax
+  test_program.py
+  test_matcher_semantics.py
+  test_matcher_vs_re.py         # differential, match results
+  test_automaton.py
+  test_automaton_vs_matcher.py  # path counts agree
+  test_ambiguity.py
+  test_witness.py
+  test_measure.py
+  test_verdict_textbook.py
+  test_verdict_incidents.py
+  test_verdict_safe.py
+  test_linear_bound.py
+  test_limits.py
+  test_hostile_input.py
+  test_cli.py
+  test_json_schema.py
+  test_scan.py
+  test_determinism.py
+  test_fuzz.py
+  test_claims_ledger.py
+  test_host_confirmation.py     # skipped unless SISYPHUS_HOST=1
+```
+
+## 4. What each layer tests
+
+### 4.1 Character sets
+
+- Normal form: overlapping, adjacent, unsorted and duplicate inputs all normalise to the
+  same tuple.
+- Algebra, checked against Python `set` on a small universe: union, intersection,
+  negation, double negation, De Morgan.
+- Edges: empty set, full set, code point 0, code point `0x10FFFF`, surrogates.
+- `sample()` is deterministic and always a member.
+- **Oracle test:** for every code point, membership in our `DIGIT`, `SPACE`, `WORD` and
+  their ASCII variants equals what `re.fullmatch` says for `\d`, `\s`, `\w`.
+
+### 4.2 Parser
+
+- One accepting test per row of [03-regex-dialect.md](03-regex-dialect.md) sections 2
+  and 3, asserting the tree shape.
+- One rejecting test per row of sections 4 and 5, asserting kind, message and position.
+- Positions: caret lands on the right character for errors at offset 0, in the middle,
+  at the last character, and one past the end.
+- Flag `x`: whitespace, comments, escaped whitespace, whitespace inside classes,
+  `#` inside classes.
+- The `{` literal rule: every shape listed in 2.4.
+- **Differential test against `re.compile`** over the corpus and generated patterns: the
+  three rules in [03-regex-dialect.md](03-regex-dialect.md) section 1, with the version
+  table from section 6.
+
+### 4.3 Reference matcher
+
+- One test per row of [03-regex-dialect.md](03-regex-dialect.md) section 7.
+- Greedy versus lazy for every quantifier form.
+- Counted loops at 0, 1, min, max, min = max, and unbounded.
+- The empty-iteration rule: each measured case from [10-experiments.md](10-experiments.md).
+- Backtracking restores loop state and captures (patterns designed to fail deep and
+  succeed on a later alternative).
+- Step budget: raising at exactly the limit, never one step later.
+- **Differential test against `re`:** for each pattern and each of `search`, `match`,
+  `fullmatch`, on inputs drawn from the pattern's own alphabet plus boundary characters:
+  same match or no match, same span. Group spans compared as well where both sides
+  define them.
+
+### 4.4 Automaton
+
+- Hand-checked small cases: state count, transitions and labels for `a`, `ab`, `a|b`,
+  `a*`, `(a+)+`, `(a|a)*`, `(a*)*`, `a{2,3}`.
+- Copy numbers: `(a+)+` yields two copies of the `a` state. `a+` yields one.
+- Empty-iteration pruning: the ε-walk terminates on `(()*)*`, `((a*)*)*`, `(a?)*`,
+  `(|a)*`, and nested combinations.
+- **Agreement with the matcher:** for random small patterns and strings, the number of
+  paths of `T` on the string equals the number of distinct partial paths the matcher
+  visits, counted by an instrumented run. This is the test that the automaton means what
+  the theory says it means.
+
+### 4.5 Ambiguity
+
+- Hand-built automata with known class: unambiguous, finitely ambiguous, polynomial of
+  degree 1, 2 and 3, exponential.
+- Cross-check: for small automata, count paths by brute force for lengths 1 to 12 and
+  confirm the growth matches the reported class.
+- Budget behaviour: a constructed automaton that exceeds the product budget returns the
+  budget outcome and not "no IDA".
+
+### 4.6 Witness and measurement
+
+- For every positive verdict in the corpus: prefix + pump + suffix is a real string, and
+  re-measuring it in the test at lengths different from those the tool used shows the
+  same class.
+- The suffix guarantees failure when the tool says it does: the reference matcher
+  returns no match on the attack string.
+- Measurement classification on synthetic step series: exact doubling, ratio 1.6,
+  quadratic, cubic, linear, noisy small values, too few points.
+- Thresholds from [04-theory.md](04-theory.md) section 9 each have a just-inside and a
+  just-outside case.
+
+### 4.7 Verdicts
+
+Three corpus files, each entry with pattern, mode, flags, expected outcome, and for
+positive cases the expected class and degree. Section 6 describes them.
+
+- `textbook.json`: classic patterns. Exact expected verdicts.
+- `incidents.json`: patterns from real outages and advisories. Expected to be found
+  vulnerable in the mode the incident used.
+- `safe.json`: patterns that must be `LINEAR`, including ones that naive checkers flag.
+
+### 4.8 The linear bound
+
+For every `LINEAR` verdict in the corpus and in the fuzzer's output:
+
+- For each loop in the pattern, build strings that pump a character the loop accepts,
+  with several suffixes, at lengths `n` and `4n`.
+- Assert `steps(4n) <= 4.6 * steps(n) + c`.
+
+This cannot prove linearity. It is the empirical check that the proof was applied to
+the right automaton.
+
+### 4.9 Command line
+
+Each run in a child process, asserting standard output, standard error and exit code.
+
+- Every row of the exit code table in [02-product-spec.md](02-product-spec.md) section 6.
+- `--stdin`, `--pattern-file`, positional pattern: same result for the same pattern.
+- The prompt: scripted input, `:help`, `:mode`, `:quit`, end of input.
+- Usage errors: no command, unknown command, unknown option, missing value, bad
+  `--mode`, bad `--flags`, bad `--max-steps` (zero, negative, non-numeric).
+- Output hygiene: no colour codes when not a terminal, no traceback on any tested path,
+  closed output pipe handled.
+- `--version`, `--help` for every command.
+
+### 4.10 JSON
+
+- Key set and key order for every outcome.
+- Types of every field.
+- Parses back with `json.loads`.
+- Byte-identical across two runs.
+- Characters needing escapes in pattern and witness (quotes, backslashes, control
+  characters, non-ASCII, lone surrogates) survive a round trip.
+
+### 4.11 Scanner
+
+Fixture directory with files covering: each supported function, constant flags, string
+concatenation, raw strings, f-strings (dynamic), variables (dynamic), nested calls,
+a file with a syntax error, a file with a bad encoding declaration, an empty file, a
+file with only comments, a bytes pattern, a non-`.py` file, a skipped directory, and a
+symbolic link loop where the platform allows creating one.
+
+Asserts line and column for every finding, the dynamic count, the skipped-file report,
+ordering, and exit codes with and without `--strict`.
+
+### 4.12 Determinism
+
+- Same input twice in one process and across two processes: identical text and JSON.
+- With `PYTHONHASHSEED` set to three different values: identical output.
+
+## 5. Hostile input
+
+The brief names four kinds of judge input. Each has its own group in
+`test_hostile_input.py`, and the README lists them under the same four headings.
+
+### 5.1 Empty
+
+| Input | Expected |
+|---|---|
+| Empty pattern | `LINEAR`, exit 0 |
+| Pattern of one space | `LINEAR` |
+| `()`, `(?:)`, `(\|)`, `()*`, `(()\|())*` | Valid. Verdict produced, no hang |
+| `[]` | Syntax error: unterminated character set |
+| `[^]` | Syntax error |
+| Empty standard input with `--stdin` | Treated as the empty pattern |
+| Empty pattern file | Same |
+| `scan` on an empty directory | "0 files", exit 0 |
+| `scan` with a path that does not exist | Error naming the path, exit 2 |
+
+### 5.2 Malformed
+
+Every syntax error in [03-regex-dialect.md](03-regex-dialect.md) section 5.1, plus:
+
+| Input | Expected |
+|---|---|
+| Random printable strings, 10,000 of them | Each is accepted or rejected with a `SisyphusError`. Never another exception |
+| Random strings over the regex metacharacters only | Same |
+| Random Unicode including surrogates and NUL | Same |
+| Invalid UTF-8 on standard input and in a pattern file | Clean error with byte offset, exit 2 |
+| A pattern file that is a directory, or unreadable | Clean error, exit 2 |
+| Truncations of every corpus pattern at every length | Accepted or rejected cleanly, and agreeing with `re.compile` |
+
+### 5.3 Huge
+
+| Input | Expected |
+|---|---|
+| Pattern of 10,000 characters (at the limit) | Analysed |
+| Pattern of 10,001 characters | `too large`, immediately |
+| Pattern of 5 MB | `too large`, without reading it into the parser |
+| 10,000 nested groups | `too large: nesting depth`. No `RecursionError` |
+| 5,000 alternatives `a\|a\|a...` | Verdict or `too large`. No hang |
+| `a{1000000}`, `(a{1000}){1000}`, `((a{50}){50}){50}` | `too large` or widened analysis. Bounded time |
+| `(a?){200}a{200}`, `(a\|b\|c\|d)*` repeated in sequence 100 times | Bounded by the product budgets. Outcome may be `UNPROVEN: analysis budget` |
+| `[\u0000-\U0010FFFF]`, classes with thousands of ranges | Handled by interval arithmetic |
+| `scan` on a 6 MB file | Reported and skipped |
+| `--max-steps` at 1, and at a very large value | Honoured. At 1, positive verdicts become `UNPROVEN: measurement budget` |
+
+A watchdog in these tests fails any case that runs longer than a generous fixed time, so
+a hang shows up as a failure and not as a stuck test run.
+
+### 5.4 Ambiguous
+
+Inputs where a reasonable person could expect either of two behaviours. Each is pinned
+to what `re` does, and the README states the choice.
+
+| Input | The question | Pinned answer |
+|---|---|---|
+| `a{`, `a{}`, `a{,}`, `a{1,`, `{1}` | Quantifier or literal? | Whatever `re.compile` does, by differential test |
+| `[a-]`, `[-a]`, `[a\-z]`, `[--a]` | Range or literal hyphen? | Same |
+| `[]]`, `[^]]`, `[]` | Is the first `]` literal? | Same |
+| `\08`, `\012`, `\1`, `\10` with fewer than 10 groups | Octal or backreference? | Same, and backreferences are rejected as unsupported |
+| `(?i)` at the start versus later | Flag or error? | Section 6 of the dialect file |
+| `a\|` , `\|a`, `\|` | Empty alternative? | Valid, matches empty |
+| `$` and a trailing newline | Where does it match? | Before a final newline, and at the end |
+| `^*`, `$*`, `\b+` | Can an assertion be repeated? | Same as `re.compile` |
+| `(a*)*` | How many empty rounds? | One, then stop |
+| A pattern that is ambiguous but cannot be made slow | Vulnerable or not? | Not reported as vulnerable. `UNPROVEN` or `LINEAR` per section 8 of the theory |
+| The same pattern in `search` and `fullmatch` | One verdict or two? | Separate verdicts per mode |
+
+## 6. The corpus
+
+### 6.1 Rules for corpus entries
+
+- Every entry in `incidents.json` carries a `source` field with a URL to a primary
+  account (the vendor's post-mortem or the advisory), and the date it was checked.
+- A pattern is copied exactly from the source, never reconstructed from memory.
+- If a published pattern uses an unsupported construct, it stays in the corpus with the
+  expected outcome `REJECTED: unsupported`. Hiding it would overstate coverage.
+- No entry is attributed to an incident unless the source shows the pattern.
+
+### 6.2 Incident candidates to source during the build
+
+These are leads. None is to be shipped until the pattern text has been copied from a
+primary source and the URL recorded.
+
+| Lead | What to find | Expected class |
+|---|---|---|
+| Stack Overflow outage, July 2016 | The whitespace-trimming regex from the post-mortem | Quadratic in `search` mode |
+| Cloudflare outage, 2 July 2019 | The WAF rule regex from the incident write-up | Super-linear |
+| OWASP "Regular expression Denial of Service" page | Its example patterns | Mostly exponential |
+| Python standard library advisories | Patterns from fixed ReDoS issues in CPython itself | Mixed. Some use backreferences |
+| Widely used packages with published ReDoS advisories | Patterns shown in the advisory or fixing commit | Mixed |
+
+Target: at least 15 sourced incident entries. Fewer, properly sourced, beats more,
+unsourced.
+
+### 6.3 Textbook entries
+
+Expected verdicts below are from theory and the measurements in
+[10-experiments.md](10-experiments.md). Mode is `search` unless stated.
+
+| Pattern | Expected | Note |
+|---|---|---|
+| `(a+)+$` | EXPONENTIAL | Measured on CPython |
+| `(a\|a)*$` | EXPONENTIAL | Measured |
+| `(a\|aa)+$` | EXPONENTIAL | Measured, ratio near 1.6 per character |
+| `(a*)*$` | EXPONENTIAL | Measured |
+| `(x(a*)*)*$` | EXPONENTIAL | Measured. The empty-iteration case |
+| `^(\w+\s?)*$` | EXPONENTIAL | Measured |
+| `(?:x+x+)+y` | EXPONENTIAL | Measured |
+| `(a\|b\|ab)*$` | EXPONENTIAL | Measured |
+| `(\d+)*\.` | EXPONENTIAL | Measured |
+| `(a+)+b\|a*c` | EXPONENTIAL | Measured. Blows up although the input matches |
+| `\s+$` | POLYNOMIAL, degree 2 | Measured |
+| `.*.*=.*` | POLYNOMIAL, degree 3 | Measured |
+| `a*a*a*a*$` | POLYNOMIAL, degree 4 or 5 | Measured as steeply polynomial. Exact degree to be established |
+| `(.*a){8}$` | POLYNOMIAL, high degree | Measured as steeply polynomial |
+| `\s+$` in `fullmatch` mode | LINEAR | From theory |
+| `(a+)+` | Not vulnerable | Measured flat. `LINEAR` only if the refinement in theory section 8 lands, else `UNPROVEN` |
+| `(xa*)*$` | LINEAR in `match` mode | Measured flat |
+
+### 6.4 Safe entries
+
+Patterns that must come out `LINEAR` in the stated mode. Includes ones that look
+dangerous: nested quantifiers over disjoint characters such as `(a+b)+`, alternations
+with disjoint first characters, anchored validators with bounded repeats, and typical
+identifiers, numbers, dates and UUIDs under `fullmatch`. Target: at least 60.
+
+## 7. Fuzzing
+
+`tests/support.py` holds a seeded generator of random syntax trees, with weights tuned
+to produce nested loops and overlapping alternatives often. Trees are printed back to
+pattern text, which also tests that printing and parsing are inverse.
+
+| Property | Statement |
+|---|---|
+| F1 | Parsing any string either returns a tree or raises a `SisyphusError` with a position inside the pattern |
+| F2 | The three differential syntax rules hold against `re.compile` |
+| F3 | Printing a tree and parsing it again gives an equal tree |
+| F4 | The reference matcher agrees with `re` on match and span, in all three modes |
+| F5 | The path count of `T` agrees with the matcher's partial-path count |
+| F6 | `LINEAR` verdicts satisfy the bound check of 4.8 |
+| F7 | Positive verdicts re-measure to the same class at other lengths |
+| F8 | Analysis always terminates within its budgets, with one of the defined outcomes |
+| F9 | No input reaches the internal-error path |
+| F10 | Output is identical across runs |
+
+Default iterations are sized for the 90-second budget. The count is printed at the end
+of the run and quoted in the README from a recorded deep run, with the seed, so the
+number can be reproduced.
+
+Every failure the fuzzer finds during the build becomes a named regression test with the
+pattern that triggered it.
+
+## 8. The claims ledger
+
+`docs/CLAIMS.md` (created during the build) is a table:
+
+```
+| ID   | Claim                                                   | Tests                                             |
+|------|---------------------------------------------------------|---------------------------------------------------|
+| C-07 | A backreference is rejected as unsupported, with its position | test_parser_rejects.test_backreference_is_unsupported |
+```
+
+`test_claims_ledger.py` enforces:
+
+1. Every test named in the ledger exists and is collected.
+2. Every claim marker in the README (written as `[C-07]`) appears in the ledger.
+3. Every ledger row is referenced from the README or marked internal.
+4. Every unsupported construct in the dialect file has a ledger row.
+5. Every limit in `limits.py` has a ledger row.
+
+A claim added to the README without a test turns the suite red. This is the mechanical
+answer to "a claim with no test behind it counts against you".
+
+## 9. Mutation run (tier 2)
+
+`tools/mutate.py` makes one small change at a time to the source (flip a comparison,
+shift a boundary constant by one, negate a condition, drop a guard), runs the suite, and
+records whether any test failed. A mutant that survives marks a guard no test would
+notice breaking.
+
+- Run on a sample sized to the time available. The report is committed under
+  `docs/evidence/`.
+- Survivors are either killed with a new test or listed with a reason.
+- The README states the sample size and the kill rate as measured, whatever it is.
+
+## 10. Continuous integration
+
+GitHub Actions, on every push.
+
+| Axis | Values |
+|---|---|
+| Operating system | `ubuntu-latest`, `macos-latest`, `windows-latest` |
+| Python | 3.9, 3.10, 3.11, 3.12, 3.13, 3.14 |
+
+Steps: check out, set up Python, `python -m unittest`. No dependency installation step
+exists, which is itself the proof that none is needed. A second job runs the host
+confirmation tests and uploads the timing table as an artifact.
+
+The README carries the CI badge.
+
+## 11. Evidence in the README
+
+Numbers quoted in the README are produced by `tools/evidence.py`, which prints them from
+a real run: test count, fuzz iterations and seed, corpus sizes and outcome breakdown,
+`UNPROVEN` rate, code point comparisons, mutation kill rate. No number is typed in by
+hand. If a number looks worse than hoped, it is published as it is.
+
+## 12. Definition of done for the suite
+
+- [ ] `python -m unittest` is green on all 18 CI cells
+- [ ] Every row of the dialect tables has a test
+- [ ] Every limit has a boundary test
+- [ ] Every hostile-input row in section 5 has a test
+- [ ] Corpus: at least 15 sourced incidents, the textbook table, at least 60 safe patterns
+- [ ] Fuzz properties F1 to F10 run by default
+- [ ] Claims ledger test is green and the README has no unmarked claims
+- [ ] Default run is under 90 seconds on a laptop

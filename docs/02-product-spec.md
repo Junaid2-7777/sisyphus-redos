@@ -1,0 +1,320 @@
+# Product spec
+
+What Sisyphus does, seen from the outside. How it works inside is in
+[05-architecture.md](05-architecture.md). Why its answers are right is in
+[04-theory.md](04-theory.md).
+
+## 1. The problem
+
+Most regex engines, including Python's `re`, match by backtracking: they try one way of
+matching, and when it fails they go back and try the next. For some patterns the number
+of ways grows explosively with the length of the input. `(a+)+$` against thirty `a`s
+followed by `!` makes CPython try about a billion paths before it gives up.
+
+An attacker who controls the input can use this to pin a CPU. This is regular expression
+denial of service, ReDoS. It has taken down large sites: the incidents we plan to use as
+test fixtures are listed in [06-test-plan.md](06-test-plan.md) section 6.
+
+Existing checkers mostly pattern-match on risky shapes such as nested quantifiers. They
+raise false alarms and miss real problems, and they give the reader nothing to verify.
+
+## 2. What Sisyphus promises
+
+For a regex written in the supported dialect ([03-regex-dialect.md](03-regex-dialect.md)):
+
+1. **A LINEAR verdict is a proof.** If Sisyphus says LINEAR, no input of any length can
+   make the reference matcher take more than a constant times `length + 1` steps. The
+   argument is in [04-theory.md](04-theory.md) section 6.
+2. **An EXPONENTIAL or POLYNOMIAL verdict is a measurement.** Sisyphus never reports a
+   vulnerability from the shape of the pattern alone. It builds a concrete attack
+   string, runs it at several lengths on its own instrumented matcher, and reports the
+   verdict only if the measured step counts actually grow that way.
+3. **When it cannot do either, it says UNPROVEN.** No guessing in either direction.
+4. **Anything outside the dialect is rejected by name**, with the position in the
+   pattern. Sisyphus never silently ignores a construct it does not model.
+5. **It never hangs and never crashes on any input.** All work is bounded by explicit
+   counters. Hitting a bound is a clean, named outcome.
+
+The "reference matcher" is a backtracking matcher inside Sisyphus that mirrors CPython's
+matching rules and counts every step. Its match results are tested against CPython's
+`re` on every supported construct. See [04-theory.md](04-theory.md) section 2 for why a
+reference matcher is used and what the link to real engines is.
+
+## 3. Outcomes
+
+Every pattern ends in exactly one of these.
+
+| Outcome | Meaning | Carries |
+|---|---|---|
+| `LINEAR` | Proven safe: steps are bounded by a constant times input length | Nothing further |
+| `POLYNOMIAL` | Measured growth of `n^k`, with `k >= 2` | Degree `k`, attack string, measurements |
+| `EXPONENTIAL` | Measured growth that multiplies with each extra pump | Growth ratio, attack string, measurements |
+| `UNPROVEN` | The structure allows super-linear cost, but no attack string reproduced it within budget | Reason, the best candidate tried |
+| `REJECTED: syntax` | Not a valid Python regex | Message, position |
+| `REJECTED: unsupported` | Valid Python regex using a construct Sisyphus does not model | Construct name, position |
+| `REJECTED: too large` | A size or work limit was hit | Which limit, its value |
+
+`UNPROVEN` is expected to be rare. Its rate on the test corpus is measured and published
+in the README. It is never folded into `LINEAR`.
+
+## 4. Match modes
+
+How a regex is called changes its cost. `\s+$` is linear with `re.fullmatch` and
+quadratic with `re.search`, because `search` retries from every starting position.
+
+| `--mode` | Models | Used by the scanner for |
+|---|---|---|
+| `search` (default) | `re.search`: may start anywhere | `search`, `findall`, `finditer`, `sub`, `subn`, `split` |
+| `match` | `re.match`: must start at position 0 | `match` |
+| `fullmatch` | `re.fullmatch`: must cover the whole string | `fullmatch` |
+
+`search` is the default because it is the most common call and the worst case.
+
+## 5. Commands
+
+All commands run from a fresh clone with no install step:
+
+```
+python -m sisyphus <command> [options]
+```
+
+### 5.1 `check`
+
+Analyse one pattern.
+
+```
+python -m sisyphus check PATTERN
+python -m sisyphus check --stdin            # pattern read from standard input
+python -m sisyphus check --pattern-file F   # pattern read from a file
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--mode {search,match,fullmatch}` | `search` | See section 4 |
+| `--flags LETTERS` | none | Any of `a`, `m`, `s`, `x`. `i` is rejected in version 1 unless tier 2 lands |
+| `--confirm` | off | Also run the attack on this machine's `re` module and report what happened |
+| `--json` | off | Machine-readable output, schema in section 8 |
+| `--fail-on {polynomial,exponential}` | `polynomial` | Lowest severity that makes the exit code 1 |
+| `--max-steps N` | 500,000 | Step budget for each measurement run |
+| `--no-color` | auto | Colour is used only on a terminal and never when `NO_COLOR` is set |
+
+`--stdin` and `--pattern-file` exist because shell quoting mangles regexes, most of all
+on Windows. With `--stdin` and `--pattern-file`, exactly one trailing newline is removed
+and nothing else is touched.
+
+### 5.2 Interactive prompt
+
+`python -m sisyphus` with no arguments opens a prompt:
+
+```
+sisyphus 1.0.0  (type a regex, or :help, :mode search|match|fullmatch, :quit)
+pattern>
+```
+
+Each line is taken as a raw pattern, with no shell in the way. This is the path we expect
+judges to use for their own inputs. End of input (Ctrl-D, Ctrl-Z) and Ctrl-C exit cleanly
+with code 0.
+
+### 5.3 `scan`
+
+Find every regex in Python source files and check each one.
+
+```
+python -m sisyphus scan PATH [PATH ...]
+```
+
+- Walks directories for `*.py`. Skips `.git`, `node_modules`, `__pycache__`, `venv`,
+  `.venv`, `build`, `dist`.
+- Parses each file with the standard `ast` module. Nothing is executed or imported.
+- Finds calls to `re.compile`, `re.search`, `re.match`, `re.fullmatch`, `re.findall`,
+  `re.finditer`, `re.sub`, `re.subn`, `re.split` whose pattern argument is a string
+  constant (including adjacent string literals joined by the parser).
+- Reads flags when they are constants such as `re.M | re.S`.
+- Picks the match mode from the function called. `re.compile` is treated as `search`.
+- Patterns built at run time (variables, f-strings, concatenation with names) are
+  counted and listed as "dynamic, not analysed". They are never guessed at.
+- A file that does not parse, cannot be decoded or cannot be read is reported with its
+  reason and skipped. The scan continues.
+- Output is one line per finding, `path:line:column`, then a summary table.
+
+Options: `--json`, `--fail-on`, `--exclude GLOB` (repeatable), `--strict` (see exit codes).
+
+Tier 2 only: following `import re as r` and `from re import compile` aliases.
+
+### 5.4 `explain`
+
+Show what Sisyphus understood: the parsed tree, the compiled program, and the size of
+the automaton. For debugging and for curious readers.
+
+```
+python -m sisyphus explain PATTERN
+```
+
+### 5.5 Global
+
+`--version` prints the version and the Python version. `--help` on any command prints
+usage. Unknown options and missing arguments print a one-line error plus usage to
+standard error and exit with code 2.
+
+## 6. Exit codes
+
+| Code | `check` | `scan` |
+|---|---|---|
+| 0 | `LINEAR`, or a verdict below `--fail-on` | No finding at or above `--fail-on` |
+| 1 | Verdict at or above `--fail-on` | At least one finding at or above `--fail-on` |
+| 2 | Usage error, or the pattern was rejected (syntax, unsupported, too large) | Usage error, or no path could be read |
+| 3 | `UNPROVEN` | With `--strict`: something was `UNPROVEN`, rejected or unreadable, and nothing reached code 1 |
+
+Without `--strict`, `scan` lists rejected and unproven patterns in its summary and does
+not let them change the exit code. Code 1 always wins over code 3.
+
+Results go to standard output. Errors and diagnostics go to standard error. A closed
+output pipe (`| head`) ends the program quietly with no traceback.
+
+## 7. Text output
+
+Illustrative layout. The numbers below are placeholders to show the shape, not measured
+values. Real numbers will come from the tool.
+
+```
+$ python -m sisyphus check "(a+)+$"
+
+pattern   (a+)+$
+mode      search
+verdict   EXPONENTIAL
+
+the boulder (attack string)
+  prefix    ''
+  pump      'a'      repeated n times
+  suffix    '!'
+  python    'a' * n + '!'
+
+the hill (steps taken by the reference matcher)
+  n = 10      <steps>   #
+  n = 11      <steps>   ##
+  n = 12      <steps>   ####
+  n = 13      <steps>   ########
+  growth    steps double with each extra 'a'   (ratio <r>, <k> of <k> points fit)
+
+why
+  (a+)+$
+   ^^       the inner loop can take the next 'a'
+  ^^^^^     or the outer loop can start a new round with it
+  Both are legal, so every 'a' doubles the number of ways to match.
+
+exit code 1
+```
+
+With `--confirm`, one more block:
+
+```
+confirmed on this machine (CPython 3.14.7)
+  n = 22    0.46 s
+  n = 24    1.90 s
+  n = 26    timed out after 5 s
+  reproduced: yes
+```
+
+When the host engine does not blow up, the block says `reproduced: no` and explains that
+the verdict describes backtracking matchers in general and this engine avoided it. The
+verdict itself is not changed, because it is a statement about the reference matcher.
+
+Rules for the text output:
+
+- No colour and no Unicode box characters unless standard output is a terminal that
+  supports them. Plain ASCII otherwise, so Windows consoles and log files stay readable.
+- Attack strings are printed as Python string literals so they can be pasted.
+- Non-printable and non-ASCII characters in attack strings are shown escaped.
+- Step counts use thousands separators.
+
+## 8. JSON output
+
+One JSON object per `check`, or one object with a `results` array for `scan`. Keys are
+always present and always in this order. Output is byte-identical for identical input,
+with no timestamps and no machine-specific paths, except inside `confirmation`, which is
+present only with `--confirm`.
+
+```json
+{
+  "schema_version": 1,
+  "tool_version": "1.0.0",
+  "pattern": "(a+)+$",
+  "mode": "search",
+  "flags": "",
+  "outcome": "EXPONENTIAL",
+  "degree": null,
+  "growth_ratio": 2.0,
+  "witness": {
+    "prefix": "",
+    "pumps": ["a"],
+    "bridges": [],
+    "suffix": "!",
+    "python": "'a' * n + '!'"
+  },
+  "measurements": [
+    {"n": 10, "length": 11, "steps": 0}
+  ],
+  "explanation": {
+    "summary": "two ways to match the same character",
+    "spans": [[1, 3], [0, 5]]
+  },
+  "error": null,
+  "confirmation": null
+}
+```
+
+For rejected patterns, `outcome` is `"REJECTED"` and `error` is:
+
+```json
+{"kind": "syntax", "message": "nothing to repeat", "position": 2, "feature": null, "limit": null}
+```
+
+`kind` is one of `syntax`, `unsupported`, `too_large`. The schema is frozen at
+`schema_version` 1 for the contest and covered by tests.
+
+## 9. Limits
+
+Every limit is a named constant, has a test at the boundary, and produces
+`REJECTED: too large` with the limit's name and value. None of them is a time limit, so
+behaviour is the same on a fast and a slow machine.
+
+| Limit | Default | Why it exists |
+|---|---|---|
+| Pattern length | 10,000 characters | Bounds parser work and memory |
+| Group nesting depth | 200 | The parser is iterative, but the tree walkers need a bound |
+| Compiled program size | 20,000 instructions | Bounds matcher and analysis memory |
+| Counted repeat expanded in analysis | 64 copies, then widened | See [05-architecture.md](05-architecture.md) section 6.3 |
+| Automaton states | 4,000 | Bounds the pair product to 16 million entries at worst |
+| Pair-product nodes explored | 2,000,000 | Bounds the exponential test |
+| Triple-product nodes explored | 2,000,000 | Bounds the polynomial test |
+| Steps per measurement run | 500,000 | Bounds the time to produce a verdict |
+| Total measurement steps per pattern | 5,000,000 | Same. Roughly a few seconds of pure Python at worst |
+| ε-paths from any one point | 2,000 | Bounds automaton construction on patterns built from nested empty alternatives |
+| Candidate attack strings tried | 20 | Bounds measurement work |
+| Scan file size | 5 MB | Larger files are reported and skipped |
+
+When an analysis limit is hit after parsing succeeded, the outcome is `UNPROVEN` with the
+reason `analysis budget`, not `LINEAR`.
+
+## 10. Out of scope for this version
+
+Stated in the README under "Limits", each with a test proving the clean rejection.
+
+- Backreferences, lookahead, lookbehind, conditional groups.
+- Possessive quantifiers and atomic groups, unless tier 2 lands.
+- Case-insensitive matching, unless tier 2 lands.
+- Bytes patterns and the `LOCALE` flag.
+- Regex dialects other than Python's.
+- Scanning languages other than Python.
+- Automatic rewriting of a vulnerable pattern. The "why" block explains the cause. Fixes
+  are left to the reader, because an untested rewrite would be an untested claim.
+
+## 11. Tiers
+
+| Tier | Contents | Rule |
+|---|---|---|
+| 1 | Parser, reference matcher, linear proof, exponential and polynomial detection with measured witness, `check`, interactive prompt, JSON, exit codes, full test suite | Must ship |
+| 1b | `\b` and `\B`, `scan`, `--confirm`, `explain` | Ship unless a tier 1 item is still red at milestone M4 |
+| 2 | `IGNORECASE`, scoped flags, possessive and atomic, import-alias tracking, exact polynomial degree with multiple pumps, mutation run, browser playground | Only after everything above is green and documented |
+
+A tier 2 feature that is not finished is removed, not shipped half-working.
