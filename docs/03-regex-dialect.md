@@ -205,7 +205,7 @@ finds Python's documentation.
 | `a(?s)b` | global flags not at the start of the expression |
 | `(?z)` | unknown extension ?z. "unknown flag" only follows a real flag letter, as in `(?az)` |
 | `(?L)` | bad inline flags: cannot use 'L' flag with a str pattern. CPython rejects it for every `str` pattern, so it is a syntax error, not an unsupported feature |
-| `(?t)` | unknown extension ?t. The template flag was removed in 3.14; see section 6 |
+| `(?t)` | unknown extension ?t. The template flag was removed in 3.13; see section 6 |
 | `(?a)(?u)` | ASCII and UNICODE flags are incompatible (no position: CPython raises `ValueError` here) |
 | `(?<=a\|bb)` | look-behind requires fixed-width pattern (no position: CPython finds this while compiling) |
 | `--flags q` | Not a pattern error. Usage error from the command line |
@@ -232,20 +232,29 @@ CPython's `re` has changed between 3.9 and 3.14. The differential test runs on e
 version in the CI matrix and consults a small table of known differences so that a
 change in CPython does not show up as a bug in Sisyphus.
 
-| Construct | 3.9, 3.10 | 3.11 to 3.13 | 3.14 | Sisyphus |
+| Construct | Before | Changed in | From then on | Sisyphus, on every version |
 |---|---|---|---|---|
-| Possessive quantifiers, atomic groups | Syntax error | Accepted | Accepted | Unsupported on every version |
-| Global flags not at the start, `a(?s)b` | Deprecation warning | Syntax error | Syntax error | Syntax error on every version |
-| `\z` | Bad escape | Bad escape | Accepted | Unsupported on every version |
-| `(?t)` template flag | Accepted | Accepted | Syntax error | Syntax error on every version |
-| `\U` with a value of `0x80000000` or more | `OverflowError`, no position | `OverflowError` on 3.12, others unverified | bad escape | Syntax error "bad escape" on every version |
-| Conditional group number that `int()` reads but is not plain ASCII digits, `(?(+1)a)` | Accepted | 3.11 unverified, 3.12 rejects | Bad character in group name | Syntax error on every version |
-| Lookbehind wider than `0xFFFFFFFF` characters | look-behind requires fixed-width pattern | looks too much behind on 3.12 | looks too much behind | "looks too much behind" on every version |
-| A number longer than `int()`'s 4,300-digit limit, in `{m,n}` or `(?(n)...)` | "Exceeds the limit (4300)" | "Exceeds the limit (4300 digits)" on 3.12 | Same as 3.12 | The running interpreter's `int()` message, no position |
+| Possessive quantifiers, atomic groups | Syntax error | 3.11 | Accepted | Unsupported |
+| Global flags not at the start, `a(?s)b` | Deprecation warning, then accepted | 3.11 | Syntax error | Syntax error |
+| Lookbehind wider than `0xFFFFFFFF` characters | look-behind requires fixed-width pattern | 3.11 | looks too much behind | "looks too much behind" |
+| Conditional group number that `int()` reads but is not plain ASCII digits, `(?(+1)a)` | Accepted | 3.12 | Bad character in group name | Syntax error |
+| Conditional group number longer than `int()`'s 4,300-digit limit | Bad character in group name, at the first digit | 3.12 | `int()`'s `ValueError`, no position | The running `int()`'s message, no position |
+| `(?t)` template flag | Accepted | 3.13 | Unknown extension ?t | Syntax error |
+| `\U` with a value of `0x80000000` or more | `OverflowError`, no position | 3.13 | Bad escape | Syntax error "bad escape" |
+| `\z` | Bad escape | 3.14 | Accepted, same as `\Z` | Unsupported |
 
-Verified on 18 December 2026 against CPython 3.10.22, 3.12.15 and 3.14.7. The 3.9,
-3.11 and 3.13 columns are inferred from those three and are not yet verified; the CI
-matrix checks them. The table in `tests/support.py` is the source of truth.
+Two facts about `int()` sit outside the table because Sisyphus and `re` agree on them
+on every interpreter. A repeat count longer than 4,300 digits makes `re` raise
+`int()`'s own `ValueError`, and Sisyphus reports the running `int()`'s message, whose
+wording gained "digits" in 3.11. And the digit limit is a security fix that arrived
+in patch releases: 3.9.13, which macOS and Windows CI install for 3.9, has none. There
+the number is read, and the pattern gets the ordinary error for a number that large.
+
+Verified locally on 18 December 2026 against CPython 3.10.22, 3.12.15 and 3.14.7, and
+in CI on 19 December 2026 (GitHub Actions runs 50409344807 and 50410667908) against
+3.9.13, 3.9.25, 3.10.11, 3.10.22, 3.11.9, 3.11.18, 3.12.10, 3.12.16, 3.13.17, 3.13.18,
+3.14.10 and 3.14.11. Every boundary in the "Changed in" column is between two adjacent
+minor versions that were both run. The table in `tests/support.py` is the source of truth.
 
 ## 7. Semantics the reference matcher must reproduce
 

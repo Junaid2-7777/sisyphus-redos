@@ -401,7 +401,7 @@ GitHub Actions, on every push.
 
 | Axis | Values |
 |---|---|
-| Operating system | `ubuntu-latest`, `macos-latest`, `windows-latest` |
+| Operating system | `ubuntu-latest`, `macos-latest`, `windows-latest`. Linux runs 3.9 on `ubuntu-24.04`, because `setup-python` has no 3.9 build for Ubuntu 26.04 |
 | Python | 3.9, 3.10, 3.11, 3.12, 3.13, 3.14 |
 
 Steps: check out, set up Python, `python -m unittest`. No dependency installation step

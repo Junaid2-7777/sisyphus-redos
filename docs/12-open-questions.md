@@ -28,7 +28,7 @@ Nothing in this list may appear in the README as fact until it has been checked.
 | V4 | Bibliographic details of the five references in the theory file | Theory section 12, README | Look up each paper |
 | V5 | "No IDA implies finite ambiguity" applies to our automaton as stated | The `LINEAR` proof | Re-read the theorem's hypotheses in the source paper. Section 6 of the theory gives our reading |
 | V6 | The polynomial degree characterisation by chains of IDA pairs | Degree prediction | Same paper. If the reading is uncertain, report the measured exponent only |
-| V7 | Which CPython version introduced `\z`, and the exact behaviour of misplaced global flags per version | Dialect section 6 | Python changelogs. Then the CI matrix |
+| V7 | Which CPython version introduced `\z`, and the exact behaviour of misplaced global flags per version | Dialect section 6 | Python changelogs. Then the CI matrix. Behaviour measured in CI on 19 December 2026: `\z` is rejected through 3.13 and accepted from 3.14; misplaced flags warn on 3.9 and 3.10 and are an error from 3.11. The changelog entries are still to be cited |
 | V8 | The wording of each CPython syntax error message we mirror | Dialect section 5.1 | Trigger each one on the real interpreter in a test |
 | V9 | Python's exact rules for octal escapes versus backreferences | Parser | Differential test |
 | V10 | `str.isdecimal`, `str.isspace` and `str.isalnum` plus `_` reproduce `\d`, `\s`, `\w` exactly | Character sets | The full code point comparison test |

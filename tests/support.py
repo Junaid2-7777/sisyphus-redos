@@ -319,8 +319,9 @@ _LONG_CONDITIONAL = "()(?(%s)a)" % _LONG_CONDITIONAL_DIGITS
 
 # Interpreters each row's example has been run on, behaving as the row says. The
 # first three are local runs on 18 December 2026; the rest are the CI cells of
-# GitHub Actions run 50409344807 on 19 December 2026, where macOS and Windows
-# provide 3.9.13 and 3.10.11 and Linux 3.9.25 and 3.10.22.
+# GitHub Actions runs 50409344807 and 50410667908 on 19 December 2026, where macOS
+# and Windows provide 3.9.13 and 3.10.11 and Linux 3.9.25 and 3.10.22. The
+# long-conditional row was first run in CI in 50410667908, which passed everywhere.
 _VERIFIED_LOCALLY = ("3.10.22", "3.12.15", "3.14.7")
 _VERIFIED = _VERIFIED_LOCALLY + (
     "3.9.13", "3.9.25", "3.10.11", "3.11.9", "3.11.18", "3.12.10", "3.12.16",
@@ -449,8 +450,8 @@ VERSION_TABLE: Tuple[VersionDifference, ...] = (
         ),
         example_new=ReOutcome("value_error", _INT_LIMIT_MESSAGE % " digits", None),
         check="r1",
-        verified=_VERIFIED_LOCALLY,
-        unverified=("3.9", "3.11", "3.13"),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_looks_like_long_conditional_number,
         # The number is read, so it is a group that does not exist (re 3.10.22,
         # 3.12.15 and 3.14.7 with PYTHONINTMAXSTRDIGITS=0).
