@@ -1,0 +1,19 @@
+# README claims
+
+This starting ledger covers the [M5 README](../README.md). Each identifier
+points to tests collected by `python -m unittest`. The full limit and dialect
+inventory and automated ledger check belong to M6.
+
+| ID | Claim | Tests |
+|---|---|---|
+| C-01 | Validation alone leaves cost unproven at either threshold | `tests.test_check.ArgumentTests.test_no_performance_result_cannot_be_reported_as_success` |
+| C-02 | Syntax error caret, stderr and exit 2 | `tests.test_check.CheckCommandTests.test_syntax_error_goes_to_stderr_with_a_caret` |
+| C-03 | No-argument prompt, raw lines, commands and exit | `tests.test_cli.PromptTests.test_no_arguments_open_the_prompt_and_eof_exits_cleanly`, `tests.test_cli.PromptTests.test_help_raw_lines_mode_changes_and_quit`, `tests.test_cli.PromptTests.test_ctrl_c_is_clean_even_in_the_middle_of_reading_a_line` |
+| C-04 | One pattern source, preserved whitespace, one final newline removed and JSON rejections | `tests.test_check.CheckCommandTests.test_sources_preserve_the_same_pattern_including_spaces_and_backslashes`, `tests.test_pattern_input.PatternInputTests.test_only_one_line_ending_is_removed`, `tests.test_check.ArgumentTests.test_usage_errors_are_detected_before_any_input_is_read` |
+| C-05 | Empty patterns through all three sources | `tests.test_hostile_input.EmptyInputTests.test_explicit_empty_argument_empty_stream_and_empty_file_are_equivalent` |
+| C-06 | UTF-8 byte offsets and pattern character positions | `tests.test_check.CheckCommandTests.test_invalid_utf8_goes_to_stderr_even_in_json_mode`, `tests.test_determinism.DeterminismTests.test_both_streams_are_identical_across_interpreters_with_different_hash_seeds` |
+| C-07 | Bounded file reads with explicit missing text on overflow | `tests.test_pattern_input.PatternInputTests.test_five_megabytes_are_rejected_after_one_bounded_read`, `tests.test_limits.InputLimitTests.test_five_megabyte_file_omits_an_unavailable_pattern_instead_of_claiming_empty`, `tests.test_limits.InputLimitTests.test_fully_read_oversize_pattern_is_preserved_for_json` |
+| C-08 | Ambiguous syntax checked against the Python compiler | `tests.test_hostile_input.AmbiguousInputTests.test_braces_brackets_escapes_and_flags_follow_the_compiler` |
+| C-09 | Character, group depth and exact program size boundaries | `tests.test_limits.InputLimitTests.test_length_is_counted_in_characters`, `tests.test_limits.InputLimitTests.test_first_excess_group_is_at_offset_200`, `tests.test_limits.InputLimitTests.test_exact_program_size_includes_the_final_match` |
+| C-10 | Unsupported constructs named in the README | `tests.test_parser_rejects.UnsupportedFeatureTests.test_numbered_backreference`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_positive_lookahead`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_negative_lookahead`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_positive_lookbehind`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_negative_lookbehind`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_conditional_group_by_number`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_possessive_plus`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_atomic_group`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_scoped_flag_other_than_ignorecase`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_inline_ignorecase`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_backslash_z` |
+| C-11 | Fixed report records, syntax oracle, hand-counted sizes and deterministic bytes | `tests.test_json_schema.SchemaTests.test_measurements_are_ordered_numbers_not_display_strings`, `tests.test_hostile_input.MalformedInputTests.test_seeded_printable_metacharacter_and_unicode_input`, `tests.test_limits.InputLimitTests.test_exact_program_size_includes_the_final_match`, `tests.test_determinism.DeterminismTests.test_both_streams_are_identical_across_interpreters_with_different_hash_seeds` |

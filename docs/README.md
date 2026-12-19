@@ -7,7 +7,8 @@ yet.
 
 ## Sisyphus in one paragraph
 
-Sisyphus is a command-line tool that takes a Python regular expression and answers one
+The [current CLI](../README.md) validates syntax and limits. The intended tool
+takes a Python regular expression and answers one
 question: can an input force this regex into catastrophic backtracking? When the answer
 is yes, it hands over the attack string (the boulder), measures how the cost grows as
 the string gets longer (the hill), and can confirm the blow-up on the Python you are

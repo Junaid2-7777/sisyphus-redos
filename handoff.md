@@ -1,9 +1,7 @@
 # Handoff: M5 onward
 
-Written Sat 19 Dec 2026, about 19:45 UTC, after M0 to M3; updated about 23:00 UTC after
-M4, which was built in the same session after all; updated again after T14 was
-decided. From M5 on, another AI agent works with the owner, directly on `main`. It
-starts here. It is a map. The rules are in [AGENTS.md](AGENTS.md), and the
+Updated Sat 19 Dec 2026 during M5. Work directly on `main`. The rules are in
+[AGENTS.md](AGENTS.md), and the
 specification is in [docs/](docs/README.md). Where this file and those disagree, they win.
 
 ## 0. What this project is for
@@ -19,8 +17,9 @@ anything over a network or targets any system.
 
 The analysis that finds those inputs (`witness.py`, `measure.py`, `verdict.py`) is
 finished and tested. M5 and later are the command line, the report and JSON output, the
-interactive prompt, exit codes, file scanning and documentation: they call
-`verdict.decide` and present its result.
+interactive prompt, exit codes, file scanning and documentation. The current
+CLI does syntax and size validation only. It does not run the performance
+analysis. The status below and [README](README.md) describe that distinction.
 
 ## 1. Read first, in this order
 
@@ -30,21 +29,21 @@ interactive prompt, exit codes, file scanning and documentation: they call
    lines. Check the time against section 2 and apply section 4 before doing anything.
 3. This file, section 3 onward.
 4. For M5: [docs/02-product-spec.md](docs/02-product-spec.md) sections 3 to 9,
-   [docs/05-architecture.md](docs/05-architecture.md) sections 5.7 to 5.10 and
+   [docs/05-architecture.md](docs/05-architecture.md) sections 5.7 to 5.11 and
    [docs/06-test-plan.md](docs/06-test-plan.md) sections 4.9 onward.
-5. [docs/12-open-questions.md](docs/12-open-questions.md): T11, T12 and T3 are due in
-   M5.
+5. [docs/12-open-questions.md](docs/12-open-questions.md) records the M5 decisions
+   on T11, T12 and T3.
 
 ## 2. Where things stand
 
 | | |
 |---|---|
 | Done | M0 to M4, each ahead of its target. M4's exit test passes: every textbook row gets its outcome, degree and reason |
-| Next | M5: `cli` commands, report, JSON, prompt, exit codes. Due Sun 20 Dec 17:00 UTC |
+| In progress | M5 due Sun 20 Dec 17:00 UTC. The prompt, input validation and rejection paths work. Performance outcomes, measurement options and the full report remain incomplete. |
 | Branches | Work directly on `main` (the owner's instruction, 19 Dec). `main` is what judges clone and must stay green. `build/core` is kept at the end of M4 and is no longer used |
 | Head | see `git log -1` |
-| Suite | 1,218 tests, about 40 to 60 s, `python -m unittest` |
-| CI | GitHub Actions, 18 cells (Windows, macOS, Linux x Python 3.9 to 3.14), green on every pushed commit |
+| Suite | 1,294 tests in the M5 validation build. Run `python -m unittest` |
+| CI | GitHub Actions, 18 cells (Windows, macOS, Linux x Python 3.9 to 3.14). Check the run for the exact pushed commit. |
 | Commits | all authored `Junaid2-7777` |
 
 Modules built and tested:
@@ -161,8 +160,10 @@ more points whose ratios are all at least 1.9 and settled.
 | M7 | README, evidence numbers, demo video, deep fuzz run | Mon 21 Dec 06:00 (feature freeze) |
 | M8 | Fresh-clone rehearsal, final submission. Needs the owner | Mon 21 Dec 12:00 |
 
-There is no `README.md` at the repository root yet. S1 needs a minimal one;
-[docs/08-submission-plan.md](docs/08-submission-plan.md) has the outline.
+The [README draft](README.md) describes the current build. The initial
+[claims ledger](docs/CLAIMS.md) covers its markers. The complete inventory and
+automated ledger test are M6 work. [The submission plan](docs/08-submission-plan.md)
+has the outline for the final version.
 
 Tier 2 ([docs/02](docs/02-product-spec.md) section 11) waits until tiers 1 and 1b are
 green. It now includes a terminal interface (docs/02 section 13, logo in
