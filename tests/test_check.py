@@ -127,6 +127,53 @@ class CheckCommandTests(unittest.TestCase):
 
 
 class ArgumentTests(unittest.TestCase):
+    def test_a_second_flags_option_cannot_hide_an_unknown_letter(self):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = cli.main(["check", "a", "--flags", "q", "--flags", "m"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("--flags", err.getvalue())
+        self.assertIn("q", err.getvalue())
+
+    def test_repeating_flags_cannot_discard_an_unsupported_option(self):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = cli.main(["check", "a", "--flags", "i", "--flags", "m"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("--flags", err.getvalue())
+
+    def test_absent_or_closed_stdin_is_an_input_error(self):
+        closed = io.TextIOWrapper(io.BytesIO())
+        closed.close()
+        for stream in (None, closed):
+            for args in ([], ["check", "--stdin"]):
+                with self.subTest(stream=stream, args=args):
+                    out, err = io.StringIO(), io.StringIO()
+                    with patch("sys.stdin", stream), redirect_stdout(out), redirect_stderr(err):
+                        code = cli.main(args)
+                    self.assertEqual(code, 2)
+                    self.assertIn("input", err.getvalue())
+                    self.assertNotIn("internal error", err.getvalue())
+
+    def test_unknown_flags_are_escaped_and_cannot_forge_a_second_line(self):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = cli.main(["check", "--flags", "a\nq\t\x1b", "test"])
+        self.assertEqual(code, 2)
+        self.assertIn(r"a\nq\t\x1b", err.getvalue())
+        self.assertEqual(err.getvalue().splitlines()[-1][:6], "error:")
+
+    def test_invalid_step_limit_has_a_specific_diagnostic(self):
+        for value in ("", "0", "000", "1.5", "-1", "many", "1_2", "\u0661"):
+            with self.subTest(value=value):
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    code = cli.main(["check", "test", "--max-steps=" + value])
+                self.assertEqual(code, 2)
+                self.assertIn("--max-steps requires a positive integer", err.getvalue())
+
     def test_no_performance_result_cannot_be_reported_as_success(self):
         for threshold in ("polynomial", "exponential"):
             out, err = io.StringIO(), io.StringIO()
@@ -172,6 +219,29 @@ class ArgumentTests(unittest.TestCase):
         self.assertIn("issue", err.getvalue())
         self.assertNotIn("private detail", err.getvalue())
         self.assertNotIn("Traceback", err.getvalue())
+
+
+class TerminalTests(unittest.TestCase):
+    def test_only_a_capable_terminal_gets_color_and_both_opt_outs_win(self):
+        for tty, term, no_color, extra, expect in (
+            (True, "xterm-256color", False, [], True),
+            (True, "xterm-256color", True, [], False),
+            (True, "xterm-256color", False, ["--no-color"], False),
+            (True, "xterm-256color", False, ["--json"], False),
+            (False, "xterm-256color", False, [], False),
+            (True, "dumb", False, [], False),
+        ):
+            with self.subTest(tty=tty, term=term, no_color=no_color, extra=extra):
+                out = io.StringIO()
+                env = {"TERM": term}
+                if no_color:
+                    env["NO_COLOR"] = ""
+                with patch.dict(os.environ, env, clear=True), redirect_stdout(out):
+                    with patch.object(out, "isatty", return_value=tty):
+                        cli.main(["check", *extra, "name"])
+                self.assertEqual("\x1b[" in out.getvalue(), expect)
+                if expect:
+                    self.assertIn("\x1b[0m", out.getvalue())
 
 
 class OutputPipeTests(unittest.TestCase):

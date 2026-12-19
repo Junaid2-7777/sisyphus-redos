@@ -18,7 +18,7 @@ def _display(value: str) -> str:
     return escape_for_display(value)[0]
 
 
-def render_text(result: Verdict) -> str:
+def render_text(result: Verdict, *, color: bool = False) -> str:
     """Return the human-readable report without a trailing newline."""
     if result.error is not None:
         return render_error(result.error, result.pattern)
@@ -29,7 +29,10 @@ def render_text(result: Verdict) -> str:
     ]
     if result.flags:
         lines.append("flags     " + result.flags)
-    lines.append("verdict   " + result.outcome)
+    label = result.outcome
+    if color:
+        label = "\x1b[1;36m" + label + "\x1b[0m"
+    lines.append("verdict   " + label)
     if result.degree is not None:
         lines.append("growth    degree %d" % result.degree)
     if result.growth_ratio is not None:

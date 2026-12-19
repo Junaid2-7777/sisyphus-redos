@@ -37,7 +37,7 @@ def read_pattern(stream: BinaryIO, *, one_line: bool = False) -> Optional[str]:
     bound = 4 * limits.MAX_PATTERN_LENGTH + 3
     try:
         data = stream.readline(bound) if one_line else stream.read(bound)
-    except OSError as error:
+    except (OSError, ValueError) as error:
         raise UsageError("cannot read input: %s" % error) from error
     if len(data) == bound:
         raise InputTooLarge(None)

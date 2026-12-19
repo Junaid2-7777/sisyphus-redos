@@ -86,3 +86,12 @@ impact are judgements on a scale of low, medium, high. Reviewed at every milesto
 | C10 | Happened: version-table boundaries inferred from 3.10, 3.12 and 3.14 were wrong on 3.9, 3.11 and 3.13. CI caught them, fixed in `7c47c52` and `8310811` |
 | R1 | Happened in M3: inputs within every limit took minutes and gigabytes. Every loop of the analysis is now charged to a limit (`d35e484`, `c76cd32`, `1704ac1`). The worst found still takes 5.5 to 6.7 s per mode and about 650 MB (T9) |
 | S1 | Not happened: M2 and M3 finished ahead of their targets |
+
+## 8. M5 input review (19 December 2026)
+
+| # | What happened |
+|---|---|
+| R1, R2 | A bounded read rejects a large stream before parsing. Tests check the byte count independently of the file size. Group depth has a separate test within the length limit. |
+| R3 | A closed or absent stdin used to reach the internal error path during M5. It now reports an input error. A child process test closes the reader before starting the command and checks stderr through shutdown. |
+| R5 | The text and JSON tests compare bytes under strict ASCII output and three hash seeds. Only terminal verdict labels can use colour. |
+| R6 | Tests supply the same malformed pattern through all three sources and compare the original text, rejection position, JSON and status. A repeated flags option could hide an earlier error and now fails validation. |

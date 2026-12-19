@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 import platform
 import sys
-from typing import NoReturn, Sequence
+from typing import BinaryIO, NoReturn, Sequence
 
 from sisyphus import __version__, report
 from sisyphus.errors import PatternError, UsageError, escape_for_display, render_error
@@ -52,6 +52,12 @@ class _ArgumentParser(argparse.ArgumentParser):
         raise SystemExit(EXIT_USAGE)
 
 
+def _flag_letters(value: str) -> str:
+    if set(value) - ACCEPTED_FLAG_ARGUMENTS:
+        raise argparse.ArgumentTypeError("unknown letter in %s (expected a, i, m, s, u, x)" % value)
+    return value
+
+
 def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser = _ArgumentParser(
         prog="python -m sisyphus",
@@ -73,7 +79,8 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     check.add_argument("--pattern-file", action="append", default=[], metavar="FILE",
                        help="read one UTF-8 pattern from FILE")
     check.add_argument("--mode", choices=MODES, default="search", help="default: search")
-    check.add_argument("--flags", default="", metavar="LETTERS", help="a, m, s, u, x")
+    check.add_argument("--flags", action="append", default=[], type=_flag_letters,
+                       metavar="LETTERS", help="combine a, m, s, u, x in one argument")
     check.add_argument("--json", action="store_true", help="write one schema 1 JSON object")
     check.add_argument("--fail-on", choices=("polynomial", "exponential"), default="polynomial")
     check.add_argument("--max-steps", metavar="N", help="per-run limit (measurement unavailable)")
@@ -81,8 +88,9 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     options = parser.parse_args(argv)
     if (options.pattern is not None) + options.stdin + len(options.pattern_file) != 1:
         check.error("give exactly one of PATTERN, --stdin or --pattern-file FILE")
-    if set(options.flags) - ACCEPTED_FLAG_ARGUMENTS:
-        check.error("unknown --flags letter in %s (expected a, i, m, s, u, x)" % options.flags)
+    if len(options.flags) > 1:
+        check.error("supply --flags once, with all letters together")
+    options.flags = options.flags[0] if options.flags else ""
     if options.max_steps is not None:
         value = options.max_steps
         if not (value.isascii() and value.isdecimal() and value.strip("0")):
@@ -91,11 +99,18 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     return options
 
 
+def _stdin() -> BinaryIO:
+    stream = getattr(sys.stdin, "buffer", None)
+    if stream is None:
+        raise UsageError("standard input is unavailable")
+    return stream
+
+
 def _pattern(options: argparse.Namespace) -> str:
     if options.pattern is not None:
         return options.pattern
     if options.stdin:
-        return read_pattern(sys.stdin.buffer)
+        return read_pattern(_stdin())
     name = options.pattern_file[0]
     path = Path(name)
     try:
@@ -124,11 +139,16 @@ def _diagnostic(error: UsageError) -> None:
     print("error: " + escape_for_display(error.message)[0], file=sys.stderr)
 
 
-def _write_result(result: Verdict, as_json: bool = False) -> None:
+def _write_result(result: Verdict, as_json: bool = False, no_color: bool = False) -> None:
     if as_json:
         print(report.render_json(result))
     else:
-        print(report.render_text(result), file=sys.stderr if result.error else sys.stdout)
+        color = (
+            not no_color and "NO_COLOR" not in os.environ and sys.stdout.isatty()
+            and os.environ.get("TERM", "").startswith(("xterm", "screen", "tmux"))
+        )
+        print(report.render_text(result, color=color),
+              file=sys.stderr if result.error else sys.stdout)
 
 
 def _check(options: argparse.Namespace) -> int:
@@ -138,7 +158,7 @@ def _check(options: argparse.Namespace) -> int:
         result = Verdict(error.pattern or "", options.mode, options.flags, REJECTED, error=error)
     else:
         result = _validate(pattern, options.flags, options.mode)
-    _write_result(result, options.json)
+    _write_result(result, options.json, options.no_color)
     return exit_code(result.outcome, options.fail_on)
 
 
@@ -150,7 +170,7 @@ def _prompt() -> int:
     while True:
         print("pattern> ", end="", flush=True)
         try:
-            line = read_pattern(sys.stdin.buffer, one_line=True)
+            line = read_pattern(_stdin(), one_line=True)
         except InputTooLarge as error:
             print(render_error(error, ""), file=sys.stderr)
             if error.pattern is None:

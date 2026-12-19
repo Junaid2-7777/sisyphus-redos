@@ -111,6 +111,9 @@ and nothing else is touched. The input is strict UTF-8. LF, CRLF and a final lon
 each count as one line ending. An invalid byte is reported by its zero-based offset.
 The reader allows four bytes per character plus CRLF and reads one extra byte to
 detect overflow. If it stops there, the error gives a lower bound on the length.
+Give all flag letters together. A second `--flags` is a usage error so it cannot
+silently replace the first. For a pattern beginning with a dash, put `--` before
+the pattern, after all options.
 
 ### 5.2 Interactive prompt
 
