@@ -100,7 +100,10 @@ python -m sisyphus check --pattern-file F   # pattern read from a file
 
 `--stdin` and `--pattern-file` exist because shell quoting mangles regexes, most of all
 on Windows. With `--stdin` and `--pattern-file`, exactly one trailing newline is removed
-and nothing else is touched.
+and nothing else is touched. The input is strict UTF-8. LF, CRLF and a final lone CR
+each count as one line ending. An invalid byte is reported by its zero-based offset.
+The reader allows four bytes per character plus CRLF and reads one extra byte to
+detect overflow. If it stops there, the error gives a lower bound on the length.
 
 ### 5.2 Interactive prompt
 

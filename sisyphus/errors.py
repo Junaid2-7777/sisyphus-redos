@@ -86,11 +86,12 @@ class UnsupportedFeature(PatternError):
 
 class TooLarge(PatternError):
     def __init__(
-        self, limit: str, value: int, maximum: int, position: Optional[int] = None
+        self, limit: str, value: int, maximum: int, position: Optional[int] = None,
+        *, at_least: bool = False,
     ) -> None:
         message = "%s is %s, the limit is %s" % (
             limit,
-            format(value, ","),
+            ("at least " if at_least else "") + format(value, ","),
             format(maximum, ","),
         )
         super().__init__("too_large", message, position, limit=limit)

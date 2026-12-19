@@ -11,7 +11,8 @@ what looks best.
 
 | Tool | Used for |
 |---|---|
-| Claude Code (Anthropic), desktop app | Everything listed below so far |
+| Claude Code (Anthropic), desktop app | Planning and M0 to M4, with the separate contribution noted in M4 |
+| Codex (OpenAI), desktop app | M5 command line work, tests and documentation |
 
 Add any other tool here the moment it is first used.
 

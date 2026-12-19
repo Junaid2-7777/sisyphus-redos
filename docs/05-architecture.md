@@ -27,6 +27,7 @@ sisyphus-redos/
     __init__.py             # version, public function check()
     __main__.py             # python -m sisyphus
     cli.py                  # argument parsing, commands, exit codes, prompt
+    pattern_input.py        # bounded UTF-8 input for files, stdin and prompt lines
     errors.py               # error types and caret rendering
     charset.py              # sets of code points as sorted intervals
     syntax.py               # tree node types
@@ -733,6 +734,16 @@ are passed as an argument list, never through a shell. Classification follows
   per file.
 - An `ast.NodeVisitor` collects call sites. The walk over the tree is iterative.
 - Flags are read from constant expressions over `re.X` names and `|`.
+
+### 5.10 Command input
+
+`pattern_input.read_pattern(stream, one_line=False)` takes a buffered binary stream.
+Files and standard input preserve embedded newlines. At the prompt, one request
+ends at LF and EOF before the first byte returns `None`. Empty input elsewhere
+means the empty pattern. In both cases the longest valid encoding plus CRLF
+fits in `4 * MAX_PATTERN_LENGTH + 2` bytes. A larger read stops after one extra
+byte, before decoding a possibly incomplete UTF-8 character. An `InputTooLarge`
+error carries the decoded pattern only if the reader received it in full.
 
 ## 6. Design decisions
 

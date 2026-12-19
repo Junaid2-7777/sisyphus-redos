@@ -74,6 +74,7 @@ tests/
   test_linear_bound.py
   test_limits.py
   test_hostile_input.py
+  test_pattern_input.py       # UTF-8, line endings, bounded reads and EOF
   test_cli.py
   test_json_schema.py
   test_scan.py

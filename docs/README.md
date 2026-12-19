@@ -65,4 +65,4 @@ remove the `docs/internal/` line from `.gitignore` to commit them; AI agents mus
 - [x] Planning docs written
 - [ ] Every team member registered on the contest form
 - [x] Product code started: milestones M0 to M4 done (limits, errors, charset, syntax, scanner, parser, program, matcher, automaton, ambiguity, budget, alphabet, paths, witness, measure, verdict); the textbook corpus passes; see [07-build-schedule.md](07-build-schedule.md) section 8
-- [ ] M5 (command line, report, JSON, prompt, exit codes) not started
+- [ ] M5 in progress. Bounded UTF-8 input is tested for files, stdin and prompt lines.
