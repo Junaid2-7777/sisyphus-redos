@@ -186,6 +186,105 @@ is the same size as `a*`. A program longer than `MAX_PROGRAM_SIZE` instructions 
 Compilation is iterative, driven by an explicit work stack, so nesting depth cannot
 overflow the interpreter stack.
 
+#### The analysis program
+
+`build_program(parsed, analysis=True)` gives the program the automaton is built from. It
+differs from the exact program only in loops whose count needs a counter, so for a
+pattern without them the two are equal.
+
+- A **natural loop** has minimum 0 or 1 and maximum 0, 1 or none: `*`, `+`, `?`,
+  `{0}`, `{1}`, `{0,1}`, `{1,}`. It compiles exactly as in the exact program. Whether
+  its count is below the minimum or at the maximum can be read off the ε-walk
+  (section 5.2), so it needs no copies. Copying the body of `+` instead would double
+  the program at every level of nesting.
+- A **counted loop** is any other: minimum 2 or more, or a finite maximum of 2 or more.
+  It is written out as copies of its body:
+
+```
+      LOOP_INIT L
+      ITER_MANDATORY L      copies 1 .. min, each followed by the body
+      <body>
+      ...
+      SPLIT body_k, exit    copies min+1 .. max (lazy: SPLIT exit, body_k)
+body_k: ITER_OPTIONAL L
+      <body>
+      ...
+exit:
+```
+
+  With no maximum, the mandatory copies are followed by one loop:
+  `head: SPLIT body, exit` (lazy: reversed), `body: ITER_OPTIONAL L`, the body,
+  `JMP head`.
+- Copies keep the loop ids of the loops inside them. Each copy enters those loops
+  through its own `LOOP_INIT`, so two activations of one id never overlap.
+- `("ITER_MANDATORY", loop)` and `("ITER_OPTIONAL", loop)` appear only in analysis
+  programs. A mandatory iteration neither checks nor records where it started. An
+  optional one obeys the empty-iteration rule. This is exactly what `LOOP_ITER` does
+  with the count the copy stands for.
+- **Copy budget.** A counted loop costs as many body copies as it writes out (its
+  maximum, or its minimum plus one when unbounded), multiplied by the copies of every
+  written-out counted loop around it. Counted loops are taken in the order their
+  `LOOP_INIT` appears, and each is written out if adding its cost keeps the running
+  total at most `MAX_COUNTED_COPIES` (64). A loop that does not fit adds nothing, so a
+  later, smaller one may still be written out. The loops inside a widened loop count
+  with a multiplier of 1.
+- **Widening.** A counted loop over the budget becomes the natural loop with minimum
+  `min(m, 1)` and no maximum, if its body cannot match the empty string. Every real path
+  then has a distinct image: each iteration consumes a character, so the empty-iteration
+  rule never refuses one, and every choice the real loop makes is still available. If
+  the body can match the empty string, widening could lose real paths (mandatory empty
+  iterations are exempt from the rule, the widened ones are not), so analysis stops with
+  `AnalysisBudgetExceeded` for counted repeat copies. "Can match the empty string" is
+  read from the tree with every assertion counted as able to, which errs on the side of
+  stopping. The error's `value` is the running total the loop would have made.
+- `Program.widened` lists the loop ids that were widened, in ascending order, so that
+  callers know the automaton over-approximates. It is empty in an exact program.
+  `loop_count` is the same as in the exact program.
+- An analysis program longer than `MAX_PROGRAM_SIZE` raises `AnalysisBudgetExceeded`
+  for program size, not `TooLarge`, with its length when the check found it too long as
+  the `value`:
+  callers compile the exact program first, so the pattern itself was within limits.
+  The size is checked as the program grows, so the copy budget, decided before
+  compiling, is the error a pattern that breaks both limits gets.
+
+`AnalysisBudgetExceeded` (in `errors.py`) is a `SisyphusError` with `limit`, `value` and
+`maximum`, like `TooLarge`. It means the analysis could not finish, and leads to
+`UNPROVEN` with the reason "analysis budget" ([02-product-spec.md](02-product-spec.md)
+section 9), never to `LINEAR`.
+
+### 4.4 Automaton (`automaton.py`)
+
+`build_automaton(program, mode) -> Automaton`, from an analysis program, for `mode`
+`"match"`, `"fullmatch"` or `"search"` (`"match"` and `"fullmatch"` give the same `T`;
+only acceptance differs, and `T` has none).
+
+- `states`: a tuple of `State(instruction, charset, copy)`. `instruction` is the address
+  of a `CHAR`, or `None` for the search-mode `RETRY` state. `charset` is the effective
+  set: the `CHAR`'s set narrowed by look-ahead constraints on the ε-path that arrived
+  here (for `RETRY`, `ANY`). `copy` counts from 1. A state id is its index.
+- `transitions`: per state, a tuple of `Transition(target, label)` in priority order.
+  `label` is a non-empty `CharSet`, a subset of the source's `charset`.
+- `initial`: the state ids `T` starts in, in priority order, with one entry per
+  ε-path from the program start (so a state reached by two ε-paths appears as two
+  copies, each once). In search mode `RETRY` comes last.
+- `accepts`: per state, a tuple of `Accept(label, next_chars, at_end)`: after this state
+  consumes a character in `label`, an ε-path reaches `MATCH` provided the next character
+  is in `next_chars`, or the input ends there and `at_end` is true. One entry per
+  ε-path, in priority order, even when two are equal.
+  `initial_accepts`: the same for the program start, with `label` `None`. Accepts are
+  the same in every mode; `fullmatch` only differs in which of them a caller uses.
+- `retry`: the id of `RETRY`, or `None`.
+
+`count_consumptions(automaton, text) -> tuple` gives, for each position `i` of `text`
+(`len(text)` entries),
+the number of paths of `T` labelled `text[:i]` that end in a state other than `RETRY`
+whose `charset` contains `text[i]`. Those are the matcher's successful `CHAR` steps at
+position `i`, which is what the path-count agreement test compares
+(`matcher.count_consumptions`, section 5.6). The two are equal when the program has no
+`DOLLAR` and no widened loop. Otherwise `T` over-approximates
+([04-theory.md](04-theory.md) section 7) and its count is at least the matcher's at
+every position.
+
 ## 5. Algorithms
 
 ### 5.1 Parser (`parser.py`)
@@ -213,94 +312,136 @@ quantifiers, flags and the order of error checks.
 
 ### 5.2 Automaton construction (`automaton.py`)
 
-Input: the analysis program. Output: automaton `T` as defined in
-[04-theory.md](04-theory.md) section 4.
+Input: an analysis program and a mode. Output: the automaton `T` of section 4.4,
+defined in [04-theory.md](04-theory.md) section 4.
 
-**ε-path enumeration.** From a starting point (program start, or the instruction after a
-`CHAR`), a depth-first walk over non-consuming instructions carrying:
+**Sources.** ε-paths are enumerated from three kinds of source: the program start
+(before any character; the previous position is the start of the string), each state
+(after it consumes a character `c`; the previous character is `c`), and in search mode
+`RETRY` (after it consumes any character; the next start position follows it).
 
-- `started`: the set of loop ids whose current iteration began at this position.
-- `prev_req`, `next_req`: constraints collected from assertions on the previous and next
-  character. Each is a character set, plus flags for "start of string" and "end of
-  string".
+**ε-path enumeration.** From a source, a depth-first walk over non-consuming
+instructions, in priority order, carrying:
 
-Handling per instruction:
+- `fresh`: loops initialised on this walk that have not started an iteration. Their
+  count is 0. Any other loop met on a walk has count 1 or more, because its body can
+  only be entered through `LOOP_ITER`.
+- `started`: loops that started an optional iteration on this walk, at this position.
+- `prev`, `next`: what the previous and the next character must be. Each is a
+  `CharSet` plus a flag: "or the start of the string" for `prev`, "or the end of the
+  string" for `next`. Both start as `ANY` with the flag set.
 
 | Instruction | Action |
 |---|---|
 | `SPLIT a, b` | Walk `a`, then `b` |
 | `JMP a` | Continue at `a` |
 | `SAVE` | Continue |
-| `LOOP_INIT L` | Remove `L` from `started`, continue |
-| `LOOP_CHECK` | In the analysis program counts are already expanded, so this is a `SPLIT` in the stated priority order |
-| `LOOP_ITER L` | If the loop is past its minimum and `L` is in `started`: this branch is dead. Otherwise add `L` to `started` and continue |
-| `ASSERT kind` | Intersect the constraints. If they become unsatisfiable: dead |
-| `CHAR set` | Emit an arrival: (instruction, `set` intersected with `next_req`, `prev_req`) |
-| `MATCH` | Emit an accept marker with its constraints |
+| `LOOP_INIT L` | Add `L` to `fresh`, remove it from `started`, continue |
+| `LOOP_CHECK` (natural loop) | The count is 0 if `L` is in `fresh`, else at least 1. Below the minimum (minimum 1 and fresh): body only. At the maximum (maximum 0; or maximum 1 and not fresh): exit only. Otherwise both, body first if greedy |
+| `LOOP_ITER L` | Mandatory if the minimum is 1 and `L` is in `fresh`. Remove `L` from `fresh`. If not mandatory: dead if `L` is in `started`, else add it |
+| `ITER_MANDATORY L` | Continue |
+| `ITER_OPTIONAL L` | Dead if `L` is in `started`, else add it and continue |
+| `ASSERT kind` | Narrow `prev` and `next` as below. Dead if either becomes empty without its flag |
+| `CHAR set` | End of the path: an arrival at this instruction, with effective set `set ∩ next` |
+| `MATCH` | End of the path: an accept, with `prev` and `next` |
 
-The walk terminates because a loop can add itself to `started` only once per
-activation, and a fresh activation requires passing `LOOP_INIT`, which sits outside the
-loop it initialises.
+Assertions, with `W` the program's word set:
 
-The number of ε-paths from any point is capped. Exceeding the cap is `too large`.
+| Kind | `prev` | `next` |
+|---|---|---|
+| `BOS` | start only | |
+| `EOS` | | end only |
+| `LINE_START` | `\n`, or start | |
+| `LINE_END` | | `\n`, or end |
+| `DOLLAR` | | `\n`, or end (over-approximated: the real rule wants the `\n` to be last) |
+| `WORD_BOUNDARY` | two branches: `W` and next not-`W` or end; or not-`W` or start, and next `W` | |
+| `NOT_WORD_BOUNDARY` | two branches: `W` and next `W`; or not-`W` or start, and next not-`W` or end | |
 
-**States.** A state is `(instruction, effective charset, copy number)`.
+The two branches of a boundary assertion are walked as two ε-paths, in the order of the
+table. For any actual pair of characters at most one of them holds, so they never count
+a real path twice.
 
-- `effective charset` is the `CHAR` set narrowed by any look-ahead constraint on the
-  path that led here.
-- `copy number` distinguishes several ε-paths that arrive at the same instruction with
-  the same effective set **from the same source**. If the largest such multiplicity for
-  a target is `m`, the target gets copies `1..m`. A source with `k <= m` paths to it
-  connects to copies `1..k`.
+The walk terminates: an optional iteration can start once per loop per walk, mandatory
+iterations of a natural loop happen at most once per activation, and expanded copies
+are acyclic.
 
-Copies are what preserve path multiplicity. In `(a+)+`, the instruction `CHAR a` is
-reachable from itself by two ε-paths, so it gets two copies, and the pair
-`(copy 1, copy 2)` is the off-diagonal node that reveals EDA.
+**Ends of a path.** A path from source `s` ends usefully when:
 
-**Transitions.** `p -> r` with label `charset(p)` intersected with the `prev_req` of the
-ε-path. An empty label means no transition.
+- It arrives at a `CHAR` with a non-empty effective set, and the edge is possible: from
+  the program start, `prev` allows the start of the string; from a state or `RETRY`,
+  the label (the source's `charset` intersected with `prev`'s set) is non-empty.
+- It reaches `MATCH` under the same condition: an `Accept` for `s`.
 
-**Accept information per state**, used only for suffix search:
-`accepts_anywhere` (an ε-path reaches `MATCH` with no end-of-string requirement) and
-`accepts_at_end`.
+Other paths are dead. Every path counts toward `MAX_EPSILON_PATHS` per source; going over
+raises `AnalysisBudgetExceeded`.
 
-**Search mode.** One extra state `RETRY` with the set `ANY`, reachable from `START`
-after the pattern's own start paths (lower priority), and looping to itself and to the
-pattern's start paths.
+**States and copies.** The target of an arrival is the key `(instruction, effective
+set)`. If source `s` has `k` arrivals with the same key, in priority order, they go to
+copies `1..k` of that key, each by its own edge (for the program start: each copy
+enters `initial` once). A key gets as many copies as the largest `k` over all sources.
+All copies of a key have the same outgoing edges, because what happens after a `CHAR`
+depends only on the instruction and the character consumed. This is what preserves path
+multiplicity: in `(a+)+`, `CHAR a` is reachable from itself by two ε-paths, so it gets
+two copies, and the pair `(copy 1, copy 2)` is the off-diagonal node that reveals EDA.
 
-**Reachability.** States not reachable from `START` are dropped. Nothing else is removed.
+States are numbered in order of discovery by a breadth-first walk: first the entries of
+`initial` in order (`RETRY` last), then the targets of each state in turn, in priority
+order. The numbering is deterministic and every state is reachable. More than
+`MAX_AUTOMATON_STATES` states raises `AnalysisBudgetExceeded`.
+
+**Search mode.** `RETRY` has set `ANY`. Its edges are one per ε-path from the program
+start, taken with `RETRY`'s character as the previous character, then one to itself on
+`ANY`. It is last in `initial`. This is the matcher's order: an attempt at the next start
+position comes before the attempts at the positions after it.
 
 ### 5.3 Ambiguity tests (`ambiguity.py`)
 
-All graph algorithms are iterative.
+`analyse(automaton) -> Ambiguity`, a named tuple of:
+
+- `kind`: `"finite"`, `"polynomial"` or `"exponential"`.
+- `degree`: for `"polynomial"`, the `d` of step 3 below; otherwise `None`.
+- `eda`: a tuple of `EdaFinding(state, cycle_a, cycle_b, labels)`: two different cycles
+  from `state` back to itself, as tuples of state ids starting and ending at `state`, of
+  equal length, and `labels`, a tuple of non-empty `CharSet`s, one per step, each the
+  intersection of the two cycles' labels at that step. At most one finding per strongly
+  connected component of `T`.
+- `ida`: a tuple of `IdaFinding(p, q, path_p, path_pq, path_q, labels)`: three paths of
+  equal length, `p` to `p`, `p` to `q` and `q` to `q`, and the per-step intersection of
+  their labels. At most one finding per ordered pair of components.
+- `chain`: for `"polynomial"`, the components of the longest chain, first to last, each
+  as a tuple of sorted state ids; otherwise empty. Among chains of equal length, the
+  one starting at the component Tarjan's algorithm finishes first.
+
+All graph algorithms are iterative. Exceeding `MAX_PAIR_NODES` or `MAX_TRIPLE_NODES`
+explored product nodes raises `AnalysisBudgetExceeded`. A pair node counts once per
+component of `T` it is explored in, summed over the components. A triple node counts
+once per search it is reached in, summed over the searches. Every IDA pair of
+components the search finds gets its finding.
+
+`T` has at most one transition from a state to any one target (two ε-paths to the same
+place take different copies). `analyse` refuses an automaton without this property,
+since its findings name paths by their states.
 
 **Step 0: cycles of `T`.** Tarjan's algorithm for strongly connected components. A state
-is *cyclic* if its component has an edge inside it. If no state is cyclic, the pattern
-is `LINEAR` immediately (bounded input, bounded paths).
+is *cyclic* if its component has an edge inside it. If no state is cyclic, the kind is
+`"finite"` immediately (bounded input, bounded paths).
 
-**Step 1: IDA.** For each ordered pair of cyclic states `p != q` where `q` is reachable
-from `p`:
+**Step 1: EDA.** For each component with a cycle, build the pair product restricted to
+pairs of states of that component, from its diagonal nodes. An edge `(p, p') -> (r, r')`
+exists when `p -> r` and `p' -> r'` have labels with a common character. Any strongly
+connected component of the pair product with a diagonal node and an off-diagonal node is
+EDA: kind `"exponential"`.
 
-- Search the triple product from `(p, p, q)` for `(p, q, q)`.
-- Prune: the first component must stay inside the component of `p`, the third inside the
-  component of `q`.
-- An edge exists when the three transition labels have a common character.
-- Share visited sets across pairs with the same pair of components where possible.
+**Step 2: IDA.** If there is no EDA: for each ordered pair of cyclic states `p != q` in
+different components, `q` reachable from `p`, search the triple product from `(p, p, q)`
+for `(p, q, q)`. The first component of a triple stays in `p`'s component and the third
+in `q`'s; an edge needs a character common to all three labels. Pairs inside one
+component are not searched: there, IDA implies EDA [WS91]. No pair found: kind
+`"finite"`, the proof path to `LINEAR`.
 
-No pair found: **no IDA: `LINEAR`**. This is the proof path.
-
-Each pair found is recorded with the label sequence along the triple-product path.
-
-**Step 2: EDA.** Build the pair product restricted to pairs inside the same component
-of `T`, lazily from diagonal nodes. Run Tarjan. Any component containing a diagonal node
-and an off-diagonal node is an EDA finding. Record a cycle through both.
-
-**Step 3: degree.** For polynomial findings, build a graph whose nodes are components of
-`T` and whose edges are IDA pairs between them. The longest chain gives `d`. The
-predicted step exponent is `d + 1`.
-
-Budgets on explored product nodes are checked inside every loop. Exceeding one ends
-analysis with reason `analysis budget`.
+**Step 3: degree.** Build a graph whose nodes are the components of `T` and whose edges
+are the IDA findings between them. It is acyclic, because the components are. The
+largest number of edges on a path is `d`, and the predicted step exponent is `d + 1`.
 
 ### 5.4 Witness construction (`witness.py`)
 
@@ -354,6 +495,10 @@ classification of `exponential(ratio)`, `polynomial(degree)` or `not confirmed(r
 - `search` tries start positions 0, 1, ..., `len(text)` in order, each a fresh attempt
   from the first instruction with fresh state, and returns the first match. Steps add up across start positions.
   `match` and `fullmatch` start at 0 only.
+- `count_consumptions(program, text, mode, budget) -> tuple` runs the same instructions
+  exhaustively: `MATCH` counts as a failure, so every path is explored, and in search
+  mode every start position is tried. It returns, for each position `i`, how many `CHAR`
+  steps succeeded there. Steps and budget work as in `run`.
 - The empty-iteration rule is in `LOOP_ITER` and nowhere else.
 
 The matcher shares the compiled program with the analysis and nothing else. It does not
@@ -410,10 +555,12 @@ engine is still offered, as confirmation, where noise does not affect the verdic
 
 ### 6.3 Counted repeats in the analysis
 
-`x{m,n}` has no finite-control form without copying `x`. The analysis program expands a
-counted repeat into copies while the total number of copies stays at or below 64, and
-otherwise replaces it with `x*` (or `x+` when `m >= 1`). Widening only adds paths
-([04-theory.md](04-theory.md) section 7), so `LINEAR` stays sound. The exact program
+`x{m,n}` has no finite-control form without copying `x`. The analysis program writes a
+counted repeat out as copies while the total number of copies stays at or below 64, and
+otherwise widens it to `x*` (or `x+` when `m >= 1`) if `x` cannot match the empty
+string (section 4.3). Widening only adds paths ([04-theory.md](04-theory.md) section
+7), so `LINEAR` stays sound. When `x` can match the empty string, widening could drop
+paths, so analysis stops with the reason "analysis budget" instead. The exact program
 keeps the counter, so measurements are exact.
 
 ### 6.4 Why three outcomes and not two

@@ -43,6 +43,7 @@ Nothing in this list may appear in the README as fact until it has been checked.
 | T4 | Should `scan` treat `re.compile` as `search` or report all three modes? | `search` is the pessimistic single answer | M6 |
 | T5 | Browser playground through a Python-in-the-browser runtime | Would give a live link. It loads a third-party runtime from a network address at view time, which is not a dependency of the program but should be stated plainly | Tier 2 only |
 | T6 | Exact thresholds in the measurement rules | Values in the theory file are starting points | M4, tuned on the corpus and then frozen |
+| T7 | Finite ambiguity with a huge constant. `(?:a?){30}a{30}` has no cycle in `T`, so it is finitely ambiguous and the theory says `LINEAR`, yet the matcher's work doubles with each `a?` in the pattern. Measured on the reference matcher, `(?:a?){n}a{n}` in `match` mode on `n - 1` letters `a`: 31,731 steps for n = 10, 2,818,035 for n = 16 (19 December 2026, while testing M3) | (a) Bound the constant from `T` (the most paths on any string, computable without cycles) and report `UNPROVEN` above a threshold. (b) Measure every pattern, even a finite one, and refuse `LINEAR` when the steps at the shortest length are already above a threshold | M4. One of the two before any `LINEAR` verdict ships |
 
 ## 4. Questions for the organisers
 

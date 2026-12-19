@@ -126,15 +126,22 @@ tests/
   `(|a)*`, and nested combinations.
 - **Agreement with the matcher:** for random small patterns and strings, the number of
   paths of `T` on the string equals the number of distinct partial paths the matcher
-  visits, counted by an instrumented run. This is the test that the automaton means what
-  the theory says it means.
+  visits, counted by an instrumented run (`count_consumptions` on both sides,
+  [05-architecture.md](05-architecture.md) section 4.4). This is the test that the
+  automaton means what the theory says it means. Where `T` over-approximates (`$`
+  without flag `m`, a widened counted repeat) the test asserts "at least" instead of
+  "equal".
 
 ### 4.5 Ambiguity
 
 - Hand-built automata with known class: unambiguous, finitely ambiguous, polynomial of
   degree 1, 2 and 3, exponential.
-- Cross-check: for small automata, count paths by brute force for lengths 1 to 12 and
-  confirm the growth matches the reported class.
+- Cross-check: for small random automata, an independent oracle decides the class and
+  degree from path counts capped at 2, closed over all words (so it covers every word
+  length, not only short ones), and must agree with the reported class, degree and IDA
+  pairs. Every finding is also pumped and its paths counted by brute force: an EDA
+  cycle read `k` times gives at least `2^k` paths, an IDA word read `k` times at least
+  `k`.
 - Budget behaviour: a constructed automaton that exceeds the product budget returns the
   budget outcome and not "no IDA".
 
@@ -349,7 +356,7 @@ pattern text, which also tests that printing and parsing are inverse.
 | F2 | The three differential syntax rules hold against `re.compile` |
 | F3 | Printing a tree and parsing it again gives an equal tree |
 | F4 | The reference matcher agrees with `re` on match and span, in all three modes |
-| F5 | The path count of `T` agrees with the matcher's partial-path count |
+| F5 | The path count of `T` agrees with the matcher's partial-path count, and is never below it |
 | F6 | `LINEAR` verdicts satisfy the bound check of 4.8 |
 | F7 | Positive verdicts re-measure to the same class at other lengths |
 | F8 | Analysis always terminates within its budgets, with one of the defined outcomes |
