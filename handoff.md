@@ -1,9 +1,26 @@
 # Handoff: M5 onward
 
 Written Sat 19 Dec 2026, about 19:45 UTC, after M0 to M3; updated about 23:00 UTC after
-M4, which was built in the same session after all. Whoever works next, the owner or
-another agent, starts here. It is a map. The rules are in [AGENTS.md](AGENTS.md), and the
+M4, which was built in the same session after all; updated again after T14 was
+decided. From M5 on, another AI agent works with the owner, directly on `main`. It
+starts here. It is a map. The rules are in [AGENTS.md](AGENTS.md), and the
 specification is in [docs/](docs/README.md). Where this file and those disagree, they win.
+
+## 0. What this project is for
+
+Sisyphus is a defensive tool, in the family of linters and static analysers. A
+developer gives it one of their own Python regular expressions; it says whether that
+pattern can be made to run slowly (a known bug class, ReDoS, CWE-1333) so that it can be
+fixed before it ships. When the answer is yes, it shows a short input that reproduces
+the slowdown, the way a fuzzer reports a crashing input or a failing test reports its
+case: the docs call it the *attack string*. It is printed escaped and is only ever run
+against the user's own pattern on the user's own machine. Nothing in the project sends
+anything over a network or targets any system.
+
+The analysis that finds those inputs (`witness.py`, `measure.py`, `verdict.py`) is
+finished and tested. M5 and later are the command line, the report and JSON output, the
+interactive prompt, exit codes, file scanning and documentation: they call
+`verdict.decide` and present its result.
 
 ## 1. Read first, in this order
 
@@ -24,8 +41,8 @@ specification is in [docs/](docs/README.md). Where this file and those disagree,
 |---|---|
 | Done | M0 to M4, each ahead of its target. M4's exit test passes: every textbook row gets its outcome, degree and reason |
 | Next | M5: `cli` commands, report, JSON, prompt, exit codes. Due Sun 20 Dec 17:00 UTC |
-| Branches | Work on `build/core`. `main` is what judges clone and must stay green |
-| Head | see `git log -1`; `main` is fast-forwarded to `build/core` at the end of M4 |
+| Branches | Work directly on `main` (the owner's instruction, 19 Dec). `main` is what judges clone and must stay green. `build/core` is kept at the end of M4 and is no longer used |
+| Head | see `git log -1` |
 | Suite | 1,218 tests, about 40 to 60 s, `python -m unittest` |
 | CI | GitHub Actions, 18 cells (Windows, macOS, Linux x Python 3.9 to 3.14), green on every pushed commit |
 | Commits | all authored `Junaid2-7777` |
@@ -162,9 +179,9 @@ exit-code-2 test needs the owner's yes) and T12 (output reads `__version__`; it 
   your own tooling asks for one. One-line messages saying what changed and why.
 - History is part of the submission: no squash, amend of pushed commits, force-push or
   rebase.
-- Pushing `build/core` is fine once the suite is green. **Pushing or merging to `main`
-  needs the owner's explicit yes each time**, and is a fast-forward only. Check CI on all
-  18 cells after every push.
+- Commit on `main` in small steps, each with the full suite green. **Pushing to
+  `origin main` needs the owner's explicit yes each time**; never force-push. Check CI
+  on all 18 cells after every push, and fix a red cell before anything else.
 - Tests first, failing for the right reason. Expected values never come from the code
   under test. Facts from papers, incidents or Python versions are checked against a
   primary source with the URL recorded, or go into docs/12 as unverified.
