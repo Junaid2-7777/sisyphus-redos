@@ -163,6 +163,26 @@ class EmptyIterationTests(MatcherTestCase):
         self.assert_result("(a*)*?", "aa", ((0, 0), (None,)))
 
 
+class BoundedLoopEmptyIterationTests(MatcherTestCase):
+    """The empty-iteration rule applies to loops with an upper bound too, not only to
+    * and +. Found by the M2 review: a matcher that checked the rule only for
+    unbounded loops passed every other test. re gives these values on 3.10.22,
+    3.11.17, 3.12.15, 3.13.16 and 3.14.7."""
+
+    def test_counted_loop_stops_after_one_empty_iteration_at_the_same_position(self):
+        # After "a", one more iteration matches () at 1; a second empty one at 1 is
+        # refused although the bound would allow it, so group 1 ends as (1, 1).
+        self.assert_result("(?:()|a){0,3}$", "a", ((0, 1), ((1, 1),)), mode="match")
+
+    def test_counted_loop_rule_holds_in_fullmatch(self):
+        self.assert_result("(?:()|a){0,3}", "a", ((0, 1), ((1, 1),)), mode="fullmatch")
+
+    def test_counted_loop_rule_with_an_empty_option_after_a_capturing_one(self):
+        self.assert_result(
+            "(?:(b)|()|a){0,2}$", "a", ((0, 1), (None, (1, 1))), mode="match"
+        )
+
+
 class LoopReentryTests(MatcherTestCase):
     """Each new activation of a loop starts with no recorded iteration start.
 
@@ -702,6 +722,16 @@ class StepCountTests(MatcherTestCase):
         # Start 1: 2 CHAR b (1 -> 2), 3 MATCH.
         self.assert_steps("b", "ab", "search", 3, ((1, 2), ()))
 
+    def test_loop_at_its_maximum_goes_to_the_exit_without_a_choice(self):
+        # 0 LOOP_INIT 0; 1 LOOP_CHECK 0, min 0, max 1, greedy, body 2, exit 5;
+        # 2 LOOP_ITER 0; 3 CHAR a; 4 JMP 1; 5 CHAR b; 6 MATCH.
+        # 1 LOOP_INIT, 2 LOOP_CHECK (count 0: push exit 5 at 0, go to body),
+        # 3 LOOP_ITER (count 1), 4 CHAR a (0 -> 1), 5 JMP, 6 LOOP_CHECK (count 1 is
+        # the maximum: exit, nothing pushed), 7 CHAR b fails at the end; backtrack to
+        # 5 at 0: 8 CHAR b fails on "a"; no choice left. Found by the M2 review: a
+        # matcher that also pushed a choice at the maximum took 9.
+        self.assert_steps("a?b", "a", "match", 8, None)
+
     def test_search_without_a_match_costs_every_start_including_the_end(self):
         # 0 CHAR b; 1 MATCH.
         # Start 0: 1 CHAR b fails. Start 1: 2 CHAR b fails. Start 2: 3 CHAR b fails at
@@ -789,6 +819,21 @@ class StepCountTests(MatcherTestCase):
 class BudgetTests(MatcherTestCase):
     """``budget`` is the most steps a run may take (docs/05-architecture.md section
     5.6). Step totals are the hand derivations in StepCountTests."""
+
+    def test_search_reuses_its_state_across_start_positions(self):
+        # Found by the M2 review: search allocated fresh capture slots and loop tables
+        # at every start position, uncounted work proportional to the number of
+        # groups and loops, so this pattern (3,333 groups and loops) ran about 20 times
+        # slower per step. The program begins with CHAR x, which fails at each of the
+        # 20,001 start positions of the text, one step each.
+        program = compile_pattern("x" + "()*" * 3333)
+        result = run(program, "y" * 20000, mode="search")
+        self.assertIsNone(result.match)
+        self.assertEqual(result.steps, 20001)
+
+    def test_negative_budget_is_refused(self):
+        with self.assertRaises(ValueError):
+            run(compile_pattern("a"), "a", mode="match", budget=-1)
 
     # a* on "aa" in match mode: 13 steps, see
     # StepCountTests.test_greedy_star_costs_the_failed_extra_iteration.

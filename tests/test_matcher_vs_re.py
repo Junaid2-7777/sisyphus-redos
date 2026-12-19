@@ -187,6 +187,13 @@ def _has_lazy_loop(facts: PatternFacts, text: str) -> bool:
 
 
 _VERIFIED_LOCALLY = ("3.10.22", "3.11.17", "3.12.15", "3.13.16", "3.14.7")
+# The CI cells of GitHub Actions run 50418923281 (19 December 2026), where both rows'
+# examples behaved as stated: macOS and Windows provide 3.9.13 and 3.10.11, Linux
+# 3.9.25 and 3.10.22.
+_VERIFIED = _VERIFIED_LOCALLY + (
+    "3.9.13", "3.9.25", "3.10.11", "3.11.9", "3.11.18", "3.12.10", "3.12.16",
+    "3.13.17", "3.13.18", "3.14.10", "3.14.11",
+)
 
 MATCH_VERSION_TABLE: Tuple[MatchVersionDifference, ...] = (
     # Measured 19 December 2026 with re.search, re.match and re.fullmatch of r"\B"
@@ -205,16 +212,16 @@ MATCH_VERSION_TABLE: Tuple[MatchVersionDifference, ...] = (
         example_text="",
         example_old=None,
         example_new=((0, 0), ()),
-        verified=_VERIFIED_LOCALLY,
-        unverified=("3.9",),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_not_word_boundary_on_empty_text,
     ),
     # Measured 19 December 2026: (a*)+?a on "a" gives span (0, 1) in all three modes
     # everywhere, and group 1 (1, 0) on 3.10.22 but (0, 0) on 3.11.17, 3.12.15,
     # 3.13.16 and 3.14.7. (0, 0) is the hand-traced answer: the first, mandatory
     # iteration gives back its "a" so the final "a" can match, leaving group 1 empty
-    # at 0. CI also runs 3.11.9: if the change came in a 3.11 patch release after
-    # it, the version table test fails there and this boundary must move.
+    # at 0. 3.11.9 in CI already gives (0, 0), so the change is in 3.11.0's range
+    # of patch releases from the first one CI installs.
     MatchVersionDifference(
         construct="group spans after backtracking through a lazy loop",
         old_versions=((3, 9), (3, 11)),
@@ -226,8 +233,8 @@ MATCH_VERSION_TABLE: Tuple[MatchVersionDifference, ...] = (
         example_text="a",
         example_old=((0, 1), ((1, 0),)),
         example_new=((0, 1), ((0, 0),)),
-        verified=_VERIFIED_LOCALLY,
-        unverified=("3.9",),
+        verified=_VERIFIED,
+        unverified=(),
         applies=_has_lazy_loop,
     ),
 )
@@ -245,6 +252,9 @@ def version_rows_for(facts: PatternFacts, text: str) -> List[MatchVersionDiffere
 # Curated patterns, as (pattern, flags).
 
 CURATED_PATTERNS: Tuple[Tuple[str, str], ...] = (
+    # The empty-iteration rule in loops with an upper bound (found by the M2 review).
+    ("(?:()|a){0,3}$", ""),
+    ("(?:(b)|()|a){0,2}$", ""),
     # docs/10-experiments.md sections 2 to 7, every pattern the dialect supports.
     ("(a+)+$", ""),
     ("(a|a)*$", ""),
