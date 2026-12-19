@@ -198,8 +198,10 @@ Each run in a child process, asserting standard output, standard error and exit 
 
 - Every row of the exit code table in [02-product-spec.md](02-product-spec.md) section 6.
 - `--stdin`, `--pattern-file`, positional pattern: same result for the same pattern.
-- The prompt: scripted input, `:help`, `:mode`, `:quit`, end of input.
-- Usage errors: no command, unknown command, unknown option, missing value, bad
+- No arguments opens the prompt. Scripted input covers `:help`, `:mode`, `:quit`,
+  raw lines, malformed lines and EOF. Inject Ctrl-C at the read to avoid sending
+  a signal to the test runner's process group.
+- Usage errors: missing pattern source for `check`, unknown command, unknown option, missing value, bad
   `--mode`, bad `--flags`, bad `--max-steps` (zero, negative, non-numeric).
 - Output hygiene: no colour codes when not a terminal, no traceback on any tested path,
   closed output pipe handled.

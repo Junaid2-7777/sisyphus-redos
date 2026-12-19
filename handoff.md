@@ -67,7 +67,9 @@ Modules built and tested:
 | `witness.py` | `candidates(automaton, ambiguity, atoms)` | Attack candidates `(prefix, pump, suffix)` per finding, total-failure suffix first, then fallbacks |
 | `measure.py` | `StepBudget`, `measure(program, mode, candidate, budget)`, `exponential_fit`, `polynomial_fit` | Runs a candidate on the matcher and classifies the step series |
 | `verdict.py` | `decide(pattern, flags="", mode="search") -> Verdict` | The decision procedure: `LINEAR`, `POLYNOMIAL`, `EXPONENTIAL`, `UNPROVEN` (with reason) or `REJECTED` |
-| `cli.py` | `main(argv)` | Only `--version` and usage errors so far. Everything else is M5 |
+| `cli.py` | `main(argv)` | M5 in progress. No arguments opens a syntax and size validation prompt. |
+| `pattern_input.py` | `read_pattern` | Bounded strict UTF-8 input for a whole stream or one prompt line |
+| `report.py` | `render_text`, `render_json` | Presentation of supplied results. No generated inputs are displayed. |
 
 Every analysis limit ends in `AnalysisBudgetExceeded`, which the decision procedure turns
 into `UNPROVEN (analysis budget)`. `ambiguity` never answers `"finite"` after a limit.
@@ -167,10 +169,9 @@ green. It now includes a terminal interface (docs/02 section 13, logo in
 [ascii-art.txt](ascii-art.txt), open details in T10). Publishing on PyPI as
 `sisyphus-redos` comes after the final submission (docs/02 section 12, Q9).
 
-Decided by default unless the owner says otherwise, and due at M5: T11 (`python -m
-sisyphus` with no arguments opens the prompt, as the spec says; replacing the current
-exit-code-2 test needs the owner's yes) and T12 (output reads `__version__`; it becomes
-`1.0.0` at the final submission).
+The owner approved T11 on 19 Dec. With no arguments the prompt opens, covered
+by the new prompt tests. Output reads `__version__` (T12). The default for
+`--fail-on` is `polynomial` (T3).
 
 ## 6. How this owner works
 

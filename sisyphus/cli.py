@@ -12,10 +12,16 @@ import platform
 import sys
 from typing import Sequence
 
-from sisyphus import __version__
-from sisyphus.verdict import EXPONENTIAL, LINEAR, POLYNOMIAL, REJECTED, UNPROVEN
+from sisyphus import __version__, report
+from sisyphus.errors import PatternError, UsageError, escape_for_display, render_error
+from sisyphus.parser import parse
+from sisyphus.pattern_input import InputTooLarge, InvalidUTF8, read_pattern
+from sisyphus.program import build_program
+from sisyphus.verdict import EXPONENTIAL, LINEAR, POLYNOMIAL, REJECTED, UNPROVEN, Verdict
 
 EXIT_USAGE = 2
+MODES = ("search", "match", "fullmatch")
+MODE_HELP = ":mode " + "|".join(MODES)
 
 
 def exit_code(outcome: str, fail_on: str = "polynomial") -> int:
@@ -57,9 +63,67 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _validate(pattern: str, flags: str, mode: str) -> Verdict:
+    """Check syntax and exact program size. Neither establishes a cost bound."""
+    try:
+        build_program(parse(pattern, flags))
+    except PatternError as error:
+        return Verdict(pattern, mode, flags, REJECTED, error=error)
+    return Verdict(
+        pattern, mode, flags, UNPROVEN,
+        reason="Syntax and size checks passed. Performance was not evaluated.",
+    )
+
+
+def _diagnostic(error: UsageError) -> None:
+    print("error: " + escape_for_display(error.message)[0], file=sys.stderr)
+
+
+def _prompt() -> int:
+    mode = "search"
+    print(f"sisyphus {__version__}  (type a regex, or :help, {MODE_HELP}, :quit)")
+    # Each event is a separate bounded request. Never consume a second line
+    # to finish a pattern rejected on the first.
+    while True:
+        print("pattern> ", end="", flush=True)
+        try:
+            line = read_pattern(sys.stdin.buffer, one_line=True)
+        except InputTooLarge as error:
+            print(render_error(error, ""), file=sys.stderr)
+            if error.pattern is None:
+                # A partial line cannot be safely resumed as a new pattern.
+                return EXIT_USAGE
+            continue
+        except InvalidUTF8 as error:
+            _diagnostic(error)
+            continue
+        if line is None or line == ":quit":
+            return 0
+        if line == ":help":
+            print("Enter a raw pattern to check its syntax and size.")
+            print(f"{MODE_HELP}   select a mode (current: {mode})")
+            print(":quit                     leave the prompt")
+        elif line == ":mode" or line.startswith((":mode ", ":mode\t")):
+            requested = line[5:].strip()
+            if requested in MODES:
+                mode = requested
+                print("Mode set to " + mode)
+            else:
+                _diagnostic(UsageError("use " + MODE_HELP))
+        else:
+            result = _validate(line, "", mode)
+            print(report.render_text(result), file=sys.stderr if result.error else sys.stdout)
+
+
 def main(argv: Sequence[str]) -> int:
-    parser = _build_parser()
-    parser.parse_args(list(argv))
-    parser.print_usage(sys.stderr)
-    sys.stderr.write("error: no command given\n")
-    return EXIT_USAGE
+    if argv:
+        _build_parser().parse_args(list(argv))
+        return EXIT_USAGE
+    try:
+        return _prompt()
+    except KeyboardInterrupt:
+        print()
+        return 0
+    except UsageError as error:
+        _diagnostic(error)
+        return EXIT_USAGE

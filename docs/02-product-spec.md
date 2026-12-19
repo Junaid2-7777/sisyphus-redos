@@ -118,6 +118,16 @@ Each line is taken as a raw pattern, with no shell in the way. This is the path 
 judges to use for their own inputs. End of input (Ctrl-D, Ctrl-Z) and Ctrl-C exit cleanly
 with code 0.
 
+A blank line is an empty pattern. An unrecognised colon prefix is part of the
+pattern. A bad mode leaves the previous mode selected. After a rejected line
+the prompt continues if it read that whole line. If the byte bound in section
+5.1 stopped the read, the prompt exits with code 2 to avoid treating part of
+the rejected line as another request.
+
+**M5 progress.** The prompt currently checks syntax, dialect and compiled
+size. A successful validation leaves performance unevaluated and explicitly
+says so in the `UNPROVEN` report. This is a limitation of the front end.
+
 ### 5.3 `scan`
 
 Find every regex in Python source files and check each one.
