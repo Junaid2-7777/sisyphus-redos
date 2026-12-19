@@ -387,6 +387,7 @@ beyond the banner, and how it is started, are open (question T10).
 - The logo in [`ascii-art.txt`](../ascii-art.txt): 50 rows, 150 columns (the
   drawing itself 134, after a 16-column left margin), made only of the
   ASCII characters `space # % * + - . : = @`.
+  Made by the owner with https://www.ascii-magic.com/ (open question Q10).
 - Below it, the word SISYPHUS in stylised letters, also ASCII. Not yet designed.
 - Colour: a yellow gradient.
 

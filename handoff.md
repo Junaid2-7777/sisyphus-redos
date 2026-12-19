@@ -192,7 +192,8 @@ exit-code-2 test needs the owner's yes) and T12 (output reads `__version__`; it 
   `budget.py`. Rule R7 says the owner must be able to explain every part;
   docs/08 section 6 lists the questions to practise.
 - **Q7:** screen recorder and video host. S1 needs a short capture.
-- **Q10:** where the banner logo came from, for the AI usage log and rule R1.
+- **Q10:** answered: the owner made the logo with ascii-magic.com. Still to record: the
+  source picture, if it was converted from one.
 - **Q11:** whether `\b` and `\B`, already built, stay on the M6 cut line.
 - **Q12:** whether the four modules over 300 lines get split. Default: no.
 
