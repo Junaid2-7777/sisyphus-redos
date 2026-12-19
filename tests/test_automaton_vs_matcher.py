@@ -108,6 +108,15 @@ BOUNDARY_CHARACTERS = ("\n", "!", "_", "\xe9")
 
 Counts = Tuple[int, ...]
 
+# A class matching only 'a'. CPython's _parse_sub (sre_parse.py in 3.9, re/_parser.py
+# from 3.11) factors a first item common to every option out of an alternation ('a|a'
+# is 'a' then two empty options, 'a|ab' is 'a' then '' or 'b') and merges options that
+# are each one literal or one non-negated class ('a|b' is '[ab]'); the parser does the
+# same. A negated class is neither merged nor equal to a literal a, so next to 'a' it
+# stays an option of its own (re._parser.parse(pattern).dump() keeps a BRANCH for each
+# pattern below that uses it). 0x60 is '`' and 0x62 is 'b'.
+ONLY_A = "[^\\x00-\\x60\\x62-\\U0010ffff]"
+
 
 def exact_program(pattern: str, flags: str = "") -> Program:
     return build_program(parse(pattern, flags))
@@ -153,11 +162,18 @@ class MatcherCountTests(unittest.TestCase):
         self.assert_counts("a*", "aa", ("search",), (1, 2))
 
     def test_two_equal_options_consume_on_two_paths(self):
-        # 0 SAVE 0; 1 SPLIT 2, 4; 2 CHAR a; 3 JMP 5; 4 CHAR a; 5 SAVE 1; 6 CHAR b;
-        # 7 MATCH.
+        # (a|ONLY_A)b: 0 SAVE 0; 1 SPLIT 2, 4; 2 CHAR a; 3 JMP 5; 4 CHAR [a];
+        # 5 SAVE 1; 6 CHAR b; 7 MATCH.
         # Option 2: a at 0, b at 1, MATCH fails. Option 4: a at 0, b at 1, MATCH
-        # fails. Search starts 1 and 2 fail both CHAR a (on "b", at the end).
-        self.assert_counts("(a|a)b", "ab", MODES, (2, 2))
+        # fails. Search starts 1 and 2 fail both CHARs (on "b", at the end).
+        self.assert_counts("(a|" + ONLY_A + ")b", "ab", MODES, (2, 2))
+
+    def test_one_letter_written_twice_is_factored_out(self):
+        # CPython parses (a|a)b as group 1 holding LITERAL a then a BRANCH of two
+        # empty options, then LITERAL b: one CHAR a, then two paths to CHAR b.
+        # a at 0 once; b at 1 on both paths; MATCH fails. Search starts 1 and 2 fail
+        # CHAR a.
+        self.assert_counts("(a|a)b", "ab", MODES, (1, 2))
 
     def test_counted_loop_in_search_counts_every_start(self):
         # 0 LOOP_INIT 0; 1 LOOP_CHECK 0, 2, 2, greedy, 2, 5; 2 LOOP_ITER 0;
@@ -196,14 +212,16 @@ class MatcherCountTests(unittest.TestCase):
         self.assert_counts("a$", "a\n", MODES, (1, 0))
 
     def test_exploration_continues_after_match_is_reached(self):
-        # 0 SPLIT 1, 3; 1 CHAR a; 2 JMP 5; 3 CHAR a; 4 CHAR b; 5 MATCH.
+        # a|ONLY_A b: 0 SPLIT 1, 3; 1 CHAR a; 2 JMP 5; 3 CHAR [a]; 4 CHAR b; 5 MATCH.
         # run() in match mode stops at the first MATCH, after a at 0 (re.match gives
         # span (0, 1)). The counter treats that MATCH as a failure and goes on to
-        # option 3: a at 0, b at 1, MATCH fails.
+        # option 3: a at 0, b at 1, MATCH fails. Search start 1 fails both CHARs on
+        # "b", start 2 fails both at the end.
+        pattern = "a|" + ONLY_A + "b"
         self.assertEqual(
-            matcher.run(exact_program("a|ab"), "ab", mode="match").match.span, (0, 1)
+            matcher.run(exact_program(pattern), "ab", mode="match").match.span, (0, 1)
         )
-        self.assert_counts("a|ab", "ab", MODES, (2, 1))
+        self.assert_counts(pattern, "ab", MODES, (2, 1))
 
     def test_empty_text_gives_an_empty_tuple(self):
         # One entry per character of the text, and there are none.
@@ -214,9 +232,12 @@ class MatcherCountBudgetTests(unittest.TestCase):
     """Steps and budget work as in ``run`` (docs/05-architecture.md section 5.6). Step
     totals are hand traces; each dispatch is numbered."""
 
-    # a|ab on "ab" in match mode: 1 SPLIT (push 3 at 0), 2 CHAR a (0 -> 1), 3 JMP,
-    # 4 MATCH fails, back to 3 at 0: 5 CHAR a (0 -> 1), 6 CHAR b (1 -> 2), 7 MATCH
-    # fails. Nothing left. run() needs 4 steps here; the counter needs 7.
+    # a|ONLY_A b on "ab" in match mode, program as in
+    # test_exploration_continues_after_match_is_reached: 1 SPLIT (push 3 at 0),
+    # 2 CHAR a (0 -> 1), 3 JMP, 4 MATCH fails, back to 3 at 0: 5 CHAR [a] (0 -> 1),
+    # 6 CHAR b (1 -> 2), 7 MATCH fails. Nothing left. run() needs 4 steps here; the
+    # counter needs 7.
+    ALTERNATION = "a|" + ONLY_A + "b"
     ALTERNATION_STEPS = 7
 
     # a* on "aa" in search mode. Program: 0 LOOP_INIT 0; 1 LOOP_CHECK 0, 0, None,
@@ -243,7 +264,7 @@ class MatcherCountBudgetTests(unittest.TestCase):
 
     def test_count_needing_exactly_the_budget_completes(self):
         counts = matcher.count_consumptions(
-            exact_program("a|ab"), "ab", "match", self.ALTERNATION_STEPS
+            exact_program(self.ALTERNATION), "ab", "match", self.ALTERNATION_STEPS
         )
         self.assertEqual(counts, (2, 1))
 
@@ -252,7 +273,9 @@ class MatcherCountBudgetTests(unittest.TestCase):
         # reaches.
         budget = self.ALTERNATION_STEPS - 1
         with self.assertRaises(BudgetExceeded) as caught:
-            matcher.count_consumptions(exact_program("a|ab"), "ab", "match", budget)
+            matcher.count_consumptions(
+                exact_program(self.ALTERNATION), "ab", "match", budget
+            )
         self.assertEqual(caught.exception.steps, budget)
 
     def test_search_count_needing_exactly_the_budget_completes(self):
@@ -337,6 +360,10 @@ CURATED_PATTERNS: Tuple[Tuple[str, str, str], ...] = (
     ("a", "", "a!"),
     ("ab", "", "ab"),
     ("a|b", "", "ab"),
+    # Alternations CPython keeps as a BRANCH (a|b and (a|a)* are rewritten, see
+    # ONLY_A).
+    ("a|bc", "", "abc"),
+    ("(a|" + ONLY_A + ")*", "", "a!"),
     ("a*", "", "a!"),
     ("(a+)+", "", "a!"),
     ("(a+)+$", "", "a!\n"),
@@ -672,10 +699,11 @@ class AgreementTests(unittest.TestCase):
         report = tally.problems(max_analysis_skipped_share=0.0)
         if report is not None:
             self.fail(report)
-        # Multiplicity was exercised: in (a|a)* on "aaaaaa" from start 0, 2**5 paths
-        # reach the sixth a and each consumes it by both options, so the matcher
-        # counts 2**6 CHAR steps there (docs/04-theory.md section 5). Some count is
-        # therefore above 1. (Corrected in review: the count is 2**6, not 2**5.)
+        # Multiplicity was exercised: (a|a)* parses as in CPython, group 1 holding
+        # LITERAL a then a BRANCH of two empty options, so from start 0 every a is
+        # followed by two paths into the next iteration and 2**5 paths reach and
+        # consume the sixth a of "aaaaaa" (docs/04-theory.md section 5). Some count
+        # is therefore above 1.
         self.assertGreater(tally.largest_count, 1)
         # Both kinds of comparison ran: the curated list has patterns with $ and with
         # widened repeats, and patterns with neither.

@@ -428,16 +428,25 @@ class AlternationTests(ParserTestCase):
     """docs/03-regex-dialect.md section 2.3, alternation."""
 
     def test_two_alternatives(self):
-        self.assert_tree("a|b", alt(ch("a"), ch("b")))
+        # CPython merges one-character branches into one set: re._parser.parse("a|b")
+        # is [(IN, [(LITERAL, 97), (LITERAL, 98)])]. tests/test_parser_branches.py
+        # covers the rewrite; this checks the plain case.
+        self.assert_tree("a|b", ch("ab"))
 
     def test_alternatives_stay_flat_and_in_written_order(self):
-        self.assert_tree("c|a|b", alt(ch("c"), ch("a"), ch("b")))
+        # CPython keeps these: re._parser.parse("cx|ay|bz") is one BRANCH of three
+        # branches in written order.
+        self.assert_tree(
+            "cx|ay|bz", alt(lit("cx"), lit("ay"), lit("bz"))
+        )
 
     def test_alternation_binds_looser_than_sequence(self):
         self.assert_tree("ab|cd", alt(cat(ch("a"), ch("b")), cat(ch("c"), ch("d"))))
 
     def test_alternation_inside_a_group(self):
-        self.assert_tree("(a|b)c", cat(group(alt(ch("a"), ch("b")), 1), ch("c")))
+        # re._parser.parse("(a|b)c") is
+        # [(SUBPATTERN, (1, 0, 0, [(IN, [(LITERAL, 97), (LITERAL, 98)])])), (LITERAL, 99)].
+        self.assert_tree("(a|b)c", cat(group(ch("ab"), 1), ch("c")))
 
     def test_empty_last_alternative(self):
         self.assert_tree("a|", alt(ch("a"), Empty()))

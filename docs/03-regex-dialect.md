@@ -69,6 +69,38 @@ Special characters other than `\`, `]`, `^` (first) and `-` are literal inside a
 | `a\|b` | Alternation, left alternative tried first |
 | Empty alternative, `(a\|)` | Matches the empty string |
 
+#### 2.3.1 How CPython rewrites an alternation, and why Sisyphus copies it
+
+CPython's parser rewrites every alternation of two or more branches before compiling
+it, in `_parse_sub`. The code is the same on 3.9 and 3.10
+([Lib/sre_parse.py](https://raw.githubusercontent.com/python/cpython/3.9/Lib/sre_parse.py))
+and on 3.11 and later
+([Lib/re/_parser.py](https://raw.githubusercontent.com/python/cpython/3.12/Lib/re/_parser.py)).
+It applies at the top level, in every group body and in lookaround bodies, but not to
+the two arms of a conditional, which are read without it. Each branch is the item list
+`_parse` returns, and `_parse` has already spliced every non-capturing group without
+flags into it, so a group's items take part:
+
+1. **Common prefix.** While every branch is non-empty and starts with an item equal to
+   the first branch's first item, that item moves out in front of the alternation.
+   `ab|ac` becomes `a(?:b|c)`, and `a|a` becomes `a` followed by an alternation of two
+   empty branches, which still doubles the backtracking.
+2. **One set.** If every branch left is one literal or one set that is not negated,
+   the alternation becomes one set: `\d|\w` becomes `[\d\w]`, `a|[bc]` becomes `[abc]`.
+
+Items are equal as CPython's parse tuples are. A character and a one-character class
+are equal (`[a]` and `a`, `\x61` and `a`), `[a-a]` is not (it is a range), `^` and `\A`
+are not (different codes, even though both mean start of string without flag `m`).
+Groups, repeats and anything else that holds a subpattern never equal anything, so
+`(a)|(a)` and `a*|a*` keep both branches. `.` and negated classes are never folded into
+a set.
+
+Sisyphus applies both rewrites with the same rules, so the reference matcher sees the
+branches CPython's engine runs. Without them `^(?:\d|\w)+$` would keep two
+overlapping branches and be measured as exponential, though CPython runs it in linear
+time on one set. `tests/test_parser_branches.py` compares the parse trees with CPython's
+own `re._parser.parse` (`sre_parse.parse` on 3.9 and 3.10).
+
 ### 2.4 Quantifiers
 
 | Greedy | Lazy | Meaning |

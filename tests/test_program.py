@@ -128,32 +128,47 @@ class BasicListingTests(ProgramTestCase):
 
 
 class AlternationTests(ProgramTestCase):
+    # The options below are two characters long on purpose: CPython's _parse_sub turns
+    # an alternation of single characters into one character set (a|b is IN [a, b] in
+    # its parse dump), so only options like ab|cd stay a BRANCH and reach the compiler
+    # as an Alt.
     def test_alternation_of_two_splits_to_both_options_and_jumps_to_end(self):
         self.assert_listing(
-            "a|b",
+            "ab|cd",
             [
-                split(1, 3),  # 0: first option at 1; next = after the JMP at 2
+                split(1, 4),  # 0: first option at 1; next = after the JMP at 3
                 char("a"),  # 1
-                jmp(4),  # 2: end = after the last option
-                char("b"),  # 3: last option, no SPLIT, no JMP
-                MATCH,  # 4
+                char("b"),  # 2
+                jmp(6),  # 3: end = after the last option
+                char("c"),  # 4: last option, no SPLIT, no JMP
+                char("d"),  # 5
+                MATCH,  # 6
             ],
         )
 
     def test_alternation_of_three_chains_splits_and_all_jumps_reach_the_end(self):
         self.assert_listing(
-            "a|b|c",
+            "ab|cd|ef",
             [
-                split(1, 3),  # 0
+                split(1, 4),  # 0
                 char("a"),  # 1
-                jmp(7),  # 2
-                split(4, 6),  # 3: second option's SPLIT, here+1 = 4
-                char("b"),  # 4
-                jmp(7),  # 5
-                char("c"),  # 6: last option
-                MATCH,  # 7: end
+                char("b"),  # 2
+                jmp(10),  # 3
+                split(5, 8),  # 4: second option's SPLIT, here+1 = 5
+                char("c"),  # 5
+                char("d"),  # 6
+                jmp(10),  # 7
+                char("e"),  # 8: last option
+                char("f"),  # 9
+                MATCH,  # 10: end
             ],
         )
+
+    def test_alternation_of_single_characters_is_one_char(self):
+        # CPython's parse dump of a|b is one IN [LITERAL a, LITERAL b], and of a|b|c one
+        # IN of three literals: no BRANCH, so no SPLIT.
+        self.assert_listing("a|b", [char("ab"), MATCH])
+        self.assert_listing("a|b|c", [char("abc"), MATCH])
 
     def test_alternation_addresses_are_absolute_inside_a_concatenation(self):
         self.assert_listing(
@@ -226,15 +241,17 @@ class GroupTests(ProgramTestCase):
 
     def test_alternation_inside_a_group_sits_between_the_saves(self):
         self.assert_listing(
-            "(a|b)",
+            "(ab|cd)",
             [
                 save(0),  # 0
-                split(2, 4),  # 1
+                split(2, 5),  # 1
                 char("a"),  # 2
-                jmp(5),  # 3
-                char("b"),  # 4
-                save(1),  # 5: end of the alternation
-                MATCH,  # 6
+                char("b"),  # 3
+                jmp(7),  # 4
+                char("c"),  # 5
+                char("d"),  # 6
+                save(1),  # 7: end of the alternation
+                MATCH,  # 8
             ],
         )
 
@@ -427,17 +444,19 @@ class LoopLayoutTests(ProgramTestCase):
 
     def test_alternation_inside_a_loop_jumps_to_the_back_jump(self):
         self.assert_listing(
-            "(?:a|b)*",
+            "(?:ab|cd)*",
             [
                 loop_init(0),  # 0
-                loop_check(0, 0, None, True, 2, 8),  # 1
+                loop_check(0, 0, None, True, 2, 10),  # 1
                 loop_iter(0),  # 2
-                split(4, 6),  # 3
+                split(4, 7),  # 3
                 char("a"),  # 4
-                jmp(7),  # 5: end of the alternation is the loop's JMP
-                char("b"),  # 6
-                jmp(1),  # 7
-                MATCH,  # 8
+                char("b"),  # 5
+                jmp(9),  # 6: end of the alternation is the loop's JMP
+                char("c"),  # 7
+                char("d"),  # 8
+                jmp(1),  # 9
+                MATCH,  # 10
             ],
         )
 

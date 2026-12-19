@@ -6,6 +6,12 @@ Expected outcomes come only from ``re.compile`` on the running interpreter, corr
 by the version table in ``tests/support.py``, and, for F3, from the generator that
 built the tree. Nothing is taken from the parser's own output.
 
+The generator does not know that CPython rewrites some alternations (merging ``a|b``
+into one set, moving a shared first item in front; docs/03-regex-dialect.md section
+2.3.1). F3 therefore accepts a parsed tree that differs from the generated one only
+when CPython's own parse tree, compared as in ``tests/test_parser_branches.py``, also
+differs from the generated tree and agrees with the parsed one.
+
 Each test runs a whole family of inputs and fails once, listing the shortest input
 for each distinct kind of failure, each line ready to paste into a regression test.
 ``SISYPHUS_FUZZ`` sets the iteration count of each random family.
@@ -21,8 +27,9 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
 from sisyphus.errors import PatternError, SisyphusError
 from sisyphus.limits import MAX_PATTERN_LENGTH
 from sisyphus.parser import parse
-from sisyphus.syntax import ParsedPattern
+from sisyphus.syntax import Node, ParsedPattern
 from tests import support
+from tests.test_parser_branches import cpython_shape, tree_shape
 
 REPORTED_FAILURES = 20
 PATTERN_ERROR_KINDS = ("syntax", "unsupported", "too_large")
@@ -75,6 +82,13 @@ def run_parse(pattern: str, flags: str) -> Ours:
     if not isinstance(parsed, ParsedPattern):
         return Ours("broken", problem="returned %r" % (type(parsed).__name__,))
     return Ours("ok", parsed=parsed)
+
+
+def rewritten_by_cpython(pattern: str, flags: str, generated: Node, parsed: Node) -> bool:
+    """Whether CPython's parse of ``pattern`` proves the generated tree is not what
+    CPython builds, and matches the parsed tree instead."""
+    expected, probes = cpython_shape(pattern, flags)
+    return tree_shape(generated, probes) != expected and tree_shape(parsed, probes) == expected
 
 
 class FailureLog:
@@ -241,7 +255,9 @@ class RoundTripTests(unittest.TestCase):
                         "F3 printed tree not accepted: " + ours.describe())
                 continue
             parsed = ours.parsed
-            if parsed.tree != generated.tree:
+            if parsed.tree != generated.tree and not rewritten_by_cpython(
+                pattern, flags, generated.tree, parsed.tree
+            ):
                 expected_part, actual_part = first_difference(generated.tree, parsed.tree)
                 log.add(
                     ("F3 tree", type(expected_part).__name__, type(actual_part).__name__),

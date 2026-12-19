@@ -8,7 +8,7 @@ What this module proves:
   expected states (instruction, effective set, copy), the expected initial entries and
   the expected transitions per state, in priority order, with their labels.
 - Copies preserve path multiplicity: ``(a+)+`` and ``(a*)*`` get two copies of their
-  ``a`` state, ``a+`` and ``(a|a)*`` none.
+  ``a`` state, ``a+`` and ``(a|<only a>)*`` none.
 - The empty-iteration pruning of the epsilon walk terminates on nested empty loops and
   gives the exact number of epsilon paths where it can be counted by hand.
 - Assertions narrow the previous and next character as the table in section 5.2 says,
@@ -54,6 +54,18 @@ NEWLINE = CharSet.of("\n")
 SPACE = CharSet.of(" ")
 ANY = CharSet.range(0, MAX_CODE_POINT)
 DOT = NEWLINE.negate()
+
+# Alternations of single characters. CPython's _parse_sub (sre_parse.py in 3.9,
+# re/_parser.py from 3.11) rewrites an alternation whose options all start with the
+# same item by factoring that item out ('a|a' is 'a' then two empty options), and one
+# whose options are each one literal or one non-negated class into one class ('a|b'
+# is '[ab]'); the parser does the same. A negated class is neither merged nor equal to
+# a literal, so these two match only 'a' and only 'b' and stay options of their own:
+# 0x60 is '`', 0x62 is 'b', 0x61 is 'a', 0x63 is 'c'. Checked with
+# re._parser.parse(pattern).dump(), which keeps a BRANCH for each pattern below that
+# uses them.
+ONLY_A = "[^\\x00-\\x60\\x62-\\U0010ffff]"
+ONLY_B = "[^\\x00-\\x61\\x63-\\U0010ffff]"
 
 RETRY_NAME = "RETRY"
 # The search-mode RETRY state in the canonical form: no instruction, set ANY, copy 1.
@@ -251,13 +263,26 @@ class HandCheckedAutomatonTests(AutomatonTestCase):
         )
 
     def test_alternation_gives_two_initial_states_in_priority_order(self):
-        # 0 SPLIT 1,3; 1 CHAR a; 2 JMP 4; 3 CHAR b; 4 MATCH.
-        a, b = state(0, SET_A), state(1, SET_B)
+        # CPython keeps a|bc as BRANCH [a], [b, c].
+        # 0 SPLIT 1,3; 1 CHAR a; 2 JMP 5; 3 CHAR b; 4 CHAR c; 5 MATCH.
+        a, b, c = state(0, SET_A), state(1, SET_B), state(2, SET_C)
+        self.assert_automaton(
+            "a|bc",
+            initial=[a, b],
+            edges={a: [], b: [(c, SET_B)], c: []},
+            accepts={a: {(SET_A, ANY, True)}, c: {(SET_C, ANY, True)}},
+            initial_accepts=set(),
+        )
+
+    def test_alternation_of_two_letters_is_one_character_set(self):
+        # CPython parses a|b as IN [LITERAL a, LITERAL b]: 0 CHAR [ab]; 1 MATCH.
+        set_ab = CharSet.range(ord("a"), ord("b"))
+        ab = state(0, set_ab)
         self.assert_automaton(
             "a|b",
-            initial=[a, b],
-            edges={a: [], b: []},
-            accepts={a: {(SET_A, ANY, True)}, b: {(SET_B, ANY, True)}},
+            initial=[ab],
+            edges={ab: []},
+            accepts={ab: {(set_ab, ANY, True)}},
             initial_accepts=set(),
         )
 
@@ -308,13 +333,14 @@ class HandCheckedAutomatonTests(AutomatonTestCase):
         )
 
     def test_alternation_of_one_letter_under_star_uses_two_instructions_not_copies(self):
+        # (a|ONLY_A)*, both options matching only a:
         # 0 LOOP_INIT 0; 1 LOOP_CHECK 0,0,None,greedy,2,10; 2 LOOP_ITER 0; 3 SAVE 0;
-        # 4 SPLIT 5,7; 5 CHAR a; 6 JMP 8; 7 CHAR a; 8 SAVE 1; 9 JMP 1; 10 MATCH.
-        # Every source: B -> CHAR a (address 5), CHAR a (address 7); E -> MATCH.
+        # 4 SPLIT 5,7; 5 CHAR a; 6 JMP 8; 7 CHAR [a]; 8 SAVE 1; 9 JMP 1; 10 MATCH.
+        # Every source: B -> CHAR a (address 5), CHAR [a] (address 7); E -> MATCH.
         # The two arrivals have different keys, so each key has one copy.
         p, q = state(0, SET_A), state(1, SET_A)
         self.assert_automaton(
-            "(a|a)*",
+            "(a|" + ONLY_A + ")*",
             initial=[p, q],
             edges={p: [(p, SET_A), (q, SET_A)], q: [(p, SET_A), (q, SET_A)]},
             accepts={p: {(SET_A, ANY, True)}, q: {(SET_A, ANY, True)}},
@@ -373,12 +399,13 @@ class HandCheckedAutomatonTests(AutomatonTestCase):
         self.assert_automaton("a{0}b", initial=[b], edges={b: []})
 
     def test_lazy_loop_puts_the_exit_before_the_body(self):
+        # (?:a|ONLY_B)*?c:
         # 0 LOOP_INIT 0; 1 LOOP_CHECK 0,0,None,lazy,2,8; 2 LOOP_ITER 0; 3 SPLIT 4,6;
-        # 4 CHAR a; 5 JMP 7; 6 CHAR b; 7 JMP 1; 8 CHAR c; 9 MATCH.
-        # Every source: E first -> CHAR c; then B -> CHAR a, CHAR b.
+        # 4 CHAR a; 5 JMP 7; 6 CHAR [b]; 7 JMP 1; 8 CHAR c; 9 MATCH.
+        # Every source: E first -> CHAR c; then B -> CHAR a, CHAR [b].
         a, b, c = state(0, SET_A), state(1, SET_B), state(2, SET_C)
         self.assert_automaton(
-            "(?:a|b)*?c",
+            "(?:a|" + ONLY_B + ")*?c",
             initial=[c, a, b],
             edges={
                 a: [(c, SET_A), (a, SET_A), (b, SET_A)],
@@ -882,14 +909,14 @@ class LimitTests(AutomatonTestCase):
         self.assert_walk_steps("ab", 3)
 
     def test_alternatives_that_rejoin_share_one_walk(self):
-        # (?:a|a|a)b compiles to
-        #   0 SPLIT 1,3   1 CHAR a   2 JMP 7   3 SPLIT 4,6   4 CHAR a   5 JMP 7
-        #   6 CHAR a   7 CHAR b   8 MATCH
+        # (?:a|ONLY_A|ONLY_A)b compiles to
+        #   0 SPLIT 1,3   1 CHAR a   2 JMP 7   3 SPLIT 4,6   4 CHAR [a]   5 JMP 7
+        #   6 CHAR [a]   7 CHAR b   8 MATCH
         # From the start: SPLIT 0, CHAR 1; SPLIT 3, CHAR 4; CHAR 6: five steps. The
         # three a states continue at 2, 5 and 7, which all lead to 7 through jumps
         # only, so they share one walk: CHAR 7, one step. After b: MATCH, one step.
         # Seven in all; walking each a state's jump separately would make twelve.
-        self.assert_walk_steps("(?:a|a|a)b", 7)
+        self.assert_walk_steps("(?:a|" + ONLY_A + "|" + ONLY_A + ")b", 7)
 
     def test_changing_the_loops_a_path_carries_costs_one_step_per_loop(self):
         # a{0}a{0}b:  0 LOOP_INIT 0   1 LOOP_CHECK 0 (max 0, leave 5)   2-4 body
@@ -946,9 +973,10 @@ class LimitTests(AutomatonTestCase):
         self.assert_transition_checks("ab", 3)
 
     def test_path_ends_are_checked_again_for_every_state_that_reaches_them(self):
-        # (?:a|a|a)b: the start has three ends, the three a's; each of the three a
-        # states has one, CHAR b; b has one, MATCH. 3 + 3 + 1 = 7.
-        self.assert_transition_checks("(?:a|a|a)b", 7)
+        # (?:a|ONLY_A|ONLY_A)b, program as in the walk test above: the start has three
+        # ends, the three a's; each of the three a states has one, CHAR b; b has one,
+        # MATCH. 3 + 3 + 1 = 7.
+        self.assert_transition_checks("(?:a|" + ONLY_A + "|" + ONLY_A + ")b", 7)
 
     def test_path_ends_that_are_dropped_still_cost_a_check(self):
         # \Ba:  0 ASSERT NOT_WORD_BOUNDARY   1 CHAR a   2 MATCH
@@ -961,8 +989,10 @@ class LimitTests(AutomatonTestCase):
     def test_wide_alternation_under_a_star_stops_on_transition_checks(self):
         # Regression from the second M3 review: 1,999 options under a star make 1,999
         # states, each with 2,000 path ends to consider, 4 million in all. Building
-        # them took over 10 seconds with no limit reached.
-        pattern = "(?:" + "|".join(["a"] * 1999) + ")*"
+        # them took over 10 seconds with no limit reached. One option is ONLY_A, so
+        # the options share no first item and are not all mergeable: CPython keeps
+        # all 1,999 as one BRANCH.
+        pattern = "(?:" + "|".join(["a"] * 1998 + [ONLY_A]) + ")*"
         with self.assertRaises(AnalysisBudgetExceeded) as caught:
             build_automaton(analysis_program(pattern), "match")
         self.assert_budget_error(caught.exception, "MAX_TRANSITION_CHECKS", 500_000)
@@ -1111,8 +1141,15 @@ class CountConsumptionsTests(unittest.TestCase):
         self.assert_counts("(a+)+", "aaa", (1, 2, 4))
 
     def test_alternation_of_one_letter_counts_both_options(self):
-        self.assert_counts("a|a", "a", (2,))
-        self.assert_counts("(a|a)*", "aa", (2, 4))
+        # Initial [a, ONLY_A's state], both containing a.
+        self.assert_counts("a|" + ONLY_A, "a", (2,))
+        # Initial [p, q]; p and q each go to p and q: 2, then 4.
+        self.assert_counts("(a|" + ONLY_A + ")*", "aa", (2, 4))
+
+    def test_alternation_of_one_letter_written_twice_has_one_state(self):
+        # CPython parses a|a as LITERAL a, then BRANCH of two empty options: one CHAR
+        # a, reached by one path from the start.
+        self.assert_counts("a|a", "a", (1,))
 
     def test_search_adds_paths_through_retry(self):
         # 'a' on "ba": position 0, only state a, which does not contain b: 0.

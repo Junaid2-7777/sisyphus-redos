@@ -750,10 +750,20 @@ class StepCountTests(MatcherTestCase):
         self.assert_steps("(a)", "a", "match", 4, ((0, 1), ((0, 1),)))
 
     def test_alternation_costs_the_failed_first_option(self):
-        # 0 SPLIT 1, 3; 1 CHAR a; 2 JMP 4; 3 CHAR b; 4 MATCH.
-        # 1 SPLIT (push 3), 2 CHAR a fails on "b", backtrack to 3,
-        # 3 CHAR b (0 -> 1), 4 MATCH.
-        self.assert_steps("a|b", "b", "match", 4, ((0, 1), ()))
+        # CPython keeps `ab|cd` a BRANCH (re._parser dump: BRANCH, LITERAL a,
+        # LITERAL b, OR, LITERAL c, LITERAL d): no common first item, and the options
+        # are not single characters, so neither rewrite of _parse_sub applies.
+        # 0 SPLIT 1, 4; 1 CHAR a; 2 CHAR b; 3 JMP 6; 4 CHAR c; 5 CHAR d; 6 MATCH.
+        # 1 SPLIT (push 4), 2 CHAR a fails on "c", backtrack to 4,
+        # 3 CHAR c (0 -> 1), 4 CHAR d (1 -> 2), 5 MATCH.
+        self.assert_steps("ab|cd", "cd", "match", 5, ((0, 2), ()))
+
+    def test_single_character_options_cost_one_char(self):
+        # CPython turns `a|b` into one set (re._parser dump: IN, LITERAL a,
+        # LITERAL b), so there is no choice to pay for.
+        # 0 CHAR [ab]; 1 MATCH.
+        # 1 CHAR [ab] (0 -> 1), 2 MATCH.
+        self.assert_steps("a|b", "b", "match", 2, ((0, 1), ()))
 
     def test_greedy_star_costs_the_failed_extra_iteration(self):
         # 0 LOOP_INIT 0; 1 LOOP_CHECK 0, 0, None, greedy, 2, 5; 2 LOOP_ITER 0;
@@ -798,16 +808,27 @@ class StepCountTests(MatcherTestCase):
         self.assert_steps("(a*)*", "b", "match", 13, ((0, 0), ((0, 0),)))
 
     def test_fullmatch_success_costs_the_rejected_match(self):
-        # 0 SPLIT 1, 3; 1 CHAR a; 2 JMP 5; 3 CHAR a; 4 CHAR b; 5 MATCH.
-        # 1 SPLIT (push 3), 2 CHAR a (0 -> 1), 3 JMP, 4 MATCH fails (position 1 of 2),
+        # CPython keeps `.|ab` a BRANCH (re._parser dump: BRANCH, ANY, OR, LITERAL a,
+        # LITERAL b): the first items differ and the second option is two items.
+        # `.` is the set of everything but "\n".
+        # 0 SPLIT 1, 3; 1 CHAR .; 2 JMP 5; 3 CHAR a; 4 CHAR b; 5 MATCH.
+        # 1 SPLIT (push 3), 2 CHAR . (0 -> 1), 3 JMP, 4 MATCH fails (position 1 of 2),
         # backtrack to 3 at 0. 5 CHAR a, 6 CHAR b (1 -> 2), 7 MATCH.
-        self.assert_steps("a|ab", "ab", "fullmatch", 7, ((0, 2), ()))
+        self.assert_steps(".|ab", "ab", "fullmatch", 7, ((0, 2), ()))
+
+    def test_fullmatch_success_after_a_factored_first_item(self):
+        # CPython factors the common `a` out of `a|ab` (re._parser dump: LITERAL a,
+        # BRANCH, OR, LITERAL b), so the rejected match no longer re-reads the a.
+        # 0 CHAR a; 1 SPLIT 2, 3; 2 JMP 4; 3 CHAR b; 4 MATCH.
+        # 1 CHAR a (0 -> 1), 2 SPLIT (push 3), 3 JMP, 4 MATCH fails (position 1 of 2),
+        # backtrack to 3 at 1. 5 CHAR b (1 -> 2), 6 MATCH.
+        self.assert_steps("a|ab", "ab", "fullmatch", 6, ((0, 2), ()))
 
     def test_fullmatch_failure_costs_every_rejected_match(self):
-        # Same program as above on "abc". 1 SPLIT, 2 CHAR a, 3 JMP, 4 MATCH fails
-        # (position 1 of 3), backtrack to 3 at 0. 5 CHAR a, 6 CHAR b, 7 MATCH fails
-        # (position 2 of 3). Nothing left to backtrack to.
-        self.assert_steps("a|ab", "abc", "fullmatch", 7, None)
+        # Same program as `.|ab` above, on "abc". 1 SPLIT, 2 CHAR ., 3 JMP, 4 MATCH
+        # fails (position 1 of 3), backtrack to 3 at 0. 5 CHAR a, 6 CHAR b, 7 MATCH
+        # fails (position 2 of 3). Nothing left to backtrack to.
+        self.assert_steps(".|ab", "abc", "fullmatch", 7, None)
 
     def test_search_adds_steps_of_a_partial_first_start(self):
         # 0 CHAR a; 1 CHAR b; 2 MATCH.

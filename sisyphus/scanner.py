@@ -119,8 +119,18 @@ class Scanner:
         return RegexSyntaxError(message, self.tell() - back)
 
 
+# CPython's parse-time item for one character position, as the tuple shape of the
+# (op, av) pair its parser builds. The parser compares these to decide which
+# alternatives CPython rewrites, so two keys are equal exactly when CPython's items
+# are. The shapes are ("LITERAL", code point), ("NOT_LITERAL", code point), ("ANY",)
+# and ("IN", members), where members are, in source order after CPython's _uniq,
+# ("NEGATE",) first if negated, then ("LITERAL", c), ("RANGE", lo, hi) and
+# ("CATEGORY", letter) with letter one of dDsSwW. Flags never enter a key, because
+# CPython applies them when compiling, not when parsing.
+ItemKey = Tuple
+
 # What an escape outside a class turned out to be.
-CharResult = Tuple[str, CharSet]  # ("char", set)
+CharResult = Tuple[str, CharSet, ItemKey]  # ("char", set, key)
 AnchorResult = Tuple[str, str]  # ("anchor", "\\A" and friends)
 BackrefResult = Tuple[str, int]  # ("backref", group number)
 EscapeResult = Union[CharResult, AnchorResult, BackrefResult]
@@ -173,15 +183,15 @@ def read_escape(scanner: Scanner, token: str, ascii_only: bool) -> EscapeResult:
         return ("anchor", token)
     category = class_escape_set(token[1], ascii_only)
     if category is not None:
-        return ("char", category)
+        return ("char", category, ("IN", (("CATEGORY", token[1]),)))
     if token in CONTROL_ESCAPES:
-        return ("char", CharSet.single(CONTROL_ESCAPES[token]))
+        return _literal(CONTROL_ESCAPES[token])
     code_point = _code_point_escape(scanner, token)
     if code_point is not None:
-        return ("char", CharSet.single(code_point))
+        return _literal(code_point)
     letter = token[1]
     if letter == "0":
-        return ("char", CharSet.single(int(scanner.get_while(2, OCTAL_DIGITS) or "0", 8)))
+        return _literal(int(scanner.get_while(2, OCTAL_DIGITS) or "0", 8))
     if letter in DIGITS:
         # Python's rule: three octal digits make an octal escape, anything shorter is
         # a group number. So \12 is group 12, and \123 is chr(0o123).
@@ -200,11 +210,15 @@ def read_escape(scanner: Scanner, token: str, ascii_only: bool) -> EscapeResult:
                         "octal escape value %s outside of range 0-0o377" % escape,
                         len(escape),
                     )
-                return ("char", CharSet.single(value))
+                return _literal(value)
         return ("backref", int(escape[1:]))
     if letter in ASCII_LETTERS:
         raise scanner.error("bad escape %s" % token, len(token))
-    return ("char", CharSet.single(ord(letter)))
+    return _literal(ord(letter))
+
+
+def _literal(code_point: int) -> CharResult:
+    return ("char", CharSet.single(code_point), ("LITERAL", code_point))
 
 
 # One member of a class before it is folded into a set: a code point, or a whole set
@@ -240,13 +254,22 @@ def _read_class_escape(scanner: Scanner, token: str, ascii_only: bool) -> ClassM
     return ("point", ord(letter))
 
 
-def read_class(scanner: Scanner, ascii_only: bool) -> CharSet:
-    """Read a class whose ``[`` has just been read, through its closing ``]``."""
+def _member_key(member: ClassMember, token: str) -> ItemKey:
+    if member[0] == "point":
+        return ("LITERAL", member[1])
+    return ("CATEGORY", token[1])
+
+
+def read_class(scanner: Scanner, ascii_only: bool) -> Tuple[CharSet, ItemKey]:
+    """Read a class whose ``[`` has just been read, through its closing ``]``.
+    Returns the set it matches and CPython's item key for it (see ``ItemKey``)."""
     open_at = scanner.tell() - 1
     negate = scanner.match("^")
     members: List[ClassMember] = []
     ranges: List[Tuple[int, int]] = []
     sets: List[CharSet] = []
+    # CPython's member list, in the order its parser appends to it.
+    key_members: List[ItemKey] = []
 
     def unterminated() -> RegexSyntaxError:
         return RegexSyntaxError("unterminated character set", open_at)
@@ -264,6 +287,7 @@ def read_class(scanner: Scanner, ascii_only: bool) -> CharSet:
             first = ("point", ord(token))
         members.append(first)
         if not scanner.match("-"):
+            key_members.append(_member_key(first, token))
             continue
         other = scanner.get()
         if other is None:
@@ -271,6 +295,8 @@ def read_class(scanner: Scanner, ascii_only: bool) -> CharSet:
         if other == "]":
             # [a-] : the hyphen is literal and the class ends here.
             members.append(("point", ord("-")))
+            key_members.append(_member_key(first, token))
+            key_members.append(("LITERAL", ord("-")))
             break
         if other[0] == "\\":
             second = _read_class_escape(scanner, other, ascii_only)
@@ -285,6 +311,7 @@ def read_class(scanner: Scanner, ascii_only: bool) -> CharSet:
             raise scanner.error(bad_range, span)
         members.pop()
         ranges.append((first[1], second[1]))  # type: ignore[arg-type]
+        key_members.append(("RANGE", first[1], second[1]))
 
     for kind, value in members:
         if kind == "point":
@@ -296,4 +323,16 @@ def read_class(scanner: Scanner, ascii_only: bool) -> CharSet:
     # thousands of times, and each union walks hundreds of Unicode intervals.
     for extra in dict.fromkeys(sets):
         result = result.union(extra)
-    return result.negate() if negate else result
+    return (result.negate() if negate else result), _class_key(key_members, negate)
+
+
+def _class_key(key_members: List[ItemKey], negate: bool) -> ItemKey:
+    """CPython's item for a class: duplicates dropped keeping the first, and a class
+    of one plain character is that character (or NOT_LITERAL when negated). A range,
+    even [a-a], or a category keeps it a set."""
+    unique = tuple(dict.fromkeys(key_members))
+    if len(unique) == 1 and unique[0][0] == "LITERAL":
+        return ("NOT_LITERAL", unique[0][1]) if negate else unique[0]
+    if negate:
+        return ("IN", (("NEGATE",),) + unique)
+    return ("IN", unique)

@@ -191,15 +191,19 @@ class LinearTests(VerdictTestCase):
         )
 
     def test_path_limit_boundary(self) -> None:
-        # T has states a1 b1 c1 and a2 b2 d2; "a" and "ab" have two paths each, every
-        # other string at most one. Brute force over every string of up to four
-        # characters from a, b, c, d and one outsider agrees.
-        automaton = build_automaton(build_program(parse("abc|abd"), analysis=True), "fullmatch")
+        # CPython factors the a out and keeps a branch: a(?:.c|bd) (re._parser dump:
+        # LITERAL a, BRANCH [ANY, LITERAL c] or [LITERAL b, LITERAL d]). abc|abd would
+        # become ab[cd], one path. T has states a, ., c, b, d; "a" and "ab" have two
+        # paths each (through . and through b), every other string at most one. Brute
+        # force over every string of up to four characters from a, b, c, d and one
+        # outsider agrees.
+        pattern = "a.c|abd"
+        automaton = build_automaton(build_program(parse(pattern), analysis=True), "fullmatch")
         self.assertEqual(most_paths_by_brute_force(automaton, "abcdz", 4), 2)
         with mock.patch.object(limits, "MAX_LINEAR_PATHS", 2):
-            self.assert_linear(decide("abc|abd", mode="fullmatch"))
+            self.assert_linear(decide(pattern, mode="fullmatch"))
         with mock.patch.object(limits, "MAX_LINEAR_PATHS", 1):
-            verdict = decide("abc|abd", mode="fullmatch")
+            verdict = decide(pattern, mode="fullmatch")
         self.assert_unproven_before_measuring(verdict, "too many paths")
 
     def test_t7_pattern_has_too_many_paths(self) -> None:
@@ -419,14 +423,22 @@ class ReviewRegressionTests(VerdictTestCase):
         self.assertNotEqual(verdict.outcome, "EXPONENTIAL")
 
     def test_regression_degree_is_capped_by_the_prediction(self) -> None:
-        # Steps about (n - 76) ** 2: inside the budget the slope is still falling
-        # (2.82, 2.52) and would round to 3, but theory bounds the degree by d + 1 = 2
-        # (docs/04-theory.md section 9). CPython re.match on 'a' * L: 0.013, 0.052,
-        # 0.230 s for L = 5000, 10000, 20000, four times per doubling.
-        verdict = decide("(?:a|b){76,}a*c", "", "match")
+        # Found by the review on (?:a|b){76,}a*c, whose slopes 2.82 and 2.52 rounded
+        # to 3 while CPython's times quadruple per doubling (0.013, 0.052, 0.230 s for
+        # L = 5000, 10000, 20000). With CPython's rewrite that pattern is
+        # [ab]{76,}a*c and no longer reaches a fit, so the cap is pinned with a
+        # scripted measurement on \s+$, whose T predicts d + 1 = 2.
+        found = fake_candidates(1)
+        with mock.patch("sisyphus.verdict.candidates", return_value=found), mock.patch(
+            "sisyphus.verdict.measure", return_value=fake("polynomial", degree=3)
+        ):
+            verdict = decide("\\s+$")
         self.assertEqual(verdict.outcome, "POLYNOMIAL")
         self.assertEqual(verdict.degree, 2)
         self.assertEqual(verdict.predicted_degree, 2)
+        self.assertIn("measured degree 3", verdict.note)
+        # And the pattern as written is never given degree 3 now.
+        self.assertNotEqual(decide("(?:a|b){76,}a*c", "", "match").degree, 3)
 
     def test_regression_widened_bound_not_measured_past_is_unproven(self) -> None:
         # a{0,1000} is widened to a* for the analysis; the exact program has at most

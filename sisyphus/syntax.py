@@ -4,8 +4,11 @@ Invariant: a tree says what the pattern matches and nothing about how the text w
 written. Flags are already applied (``.`` under DOTALL is the full set, ``^`` under
 MULTILINE is ``LINE_START``), comments and flag groups are gone, and every character
 or character class is a ``Char`` holding a ``CharSet``. Quantifier spellings with
-the same bounds, such as ``a{0,}`` and ``a*``, give equal trees. Nothing is
-simplified beyond that: ``a{1}`` and ``a`` are different trees.
+the same bounds, such as ``a{0,}`` and ``a*``, give equal trees. Alternations are
+rewritten as CPython's parser rewrites them (docs/03-regex-dialect.md section 2.3.1):
+``a|b`` is one ``Char``, ``ab|ac`` is ``a`` then an alternation of ``b`` and ``c``
+merged into one ``Char``. Nothing else is simplified: ``a{1}`` and ``a`` are different
+trees.
 
 Shape rules, so that the same structure always gives the same tree:
 

@@ -478,31 +478,38 @@ class WrittenOutListingTests(AnalysisTestCase):
         self.assertEqual(program.loop_count, 2)
 
     def test_counted_loop_after_other_content_has_absolute_addresses(self):
-        # Each copy of (?:a|b) is SPLIT here+1, next; CHAR a; JMP end; CHAR b, so the
-        # SPLIT and JMP targets differ copy by copy.
+        # Each copy of (?:ab|cd) is SPLIT here+1, next; CHAR a; CHAR b; JMP end; CHAR c;
+        # CHAR d, so the SPLIT and JMP targets differ copy by copy. (?:a|b) would not do:
+        # CPython's parse dump makes it one IN [a, b], with no BRANCH to compile.
         self.assert_listing(
-            "x(?:a|b){2,3}y",
+            "x(?:ab|cd){2,3}y",
             [
                 char("x"),  # 0
                 loop_init(0),  # 1
                 mandatory(0),  # 2: copy 1
-                split(4, 6),  # 3
+                split(4, 7),  # 3
                 char("a"),  # 4
-                jmp(7),  # 5: end of copy 1's alternation
-                char("b"),  # 6
-                mandatory(0),  # 7: copy 2
-                split(9, 11),  # 8
-                char("a"),  # 9
-                jmp(12),  # 10
-                char("b"),  # 11
-                split(13, 18),  # 12: optional copy 3, exit = 18
-                optional(0),  # 13
-                split(15, 17),  # 14
-                char("a"),  # 15
-                jmp(18),  # 16: end of copy 3's alternation is the loop exit
-                char("b"),  # 17
-                char("y"),  # 18: exit
-                MATCH,  # 19
+                char("b"),  # 5
+                jmp(9),  # 6: end of copy 1's alternation
+                char("c"),  # 7
+                char("d"),  # 8
+                mandatory(0),  # 9: copy 2
+                split(11, 14),  # 10
+                char("a"),  # 11
+                char("b"),  # 12
+                jmp(16),  # 13
+                char("c"),  # 14
+                char("d"),  # 15
+                split(17, 24),  # 16: optional copy 3, exit = 24
+                optional(0),  # 17
+                split(19, 22),  # 18
+                char("a"),  # 19
+                char("b"),  # 20
+                jmp(24),  # 21: end of copy 3's alternation is the loop exit
+                char("c"),  # 22
+                char("d"),  # 23
+                char("y"),  # 24: exit
+                MATCH,  # 25
             ],
         )
 

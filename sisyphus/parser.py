@@ -24,6 +24,11 @@ is bounded by memory, not by the interpreter's stack.
 Some checks happen after the last character, in the order CPython makes them: the
 ASCII/UNICODE flag clash, a stray ``)``, conditional references to groups that never
 appear, then lookbehind widths, which CPython only checks when compiling.
+
+Every alternation is rewritten as CPython's parser rewrites it (common first items
+moved in front, one-character branches merged into one set; docs/03-regex-dialect.md
+section 2.3.1), so the tree has the branches CPython's engine runs. Widths are taken
+before the rewrite, which never changes them.
 """
 
 from __future__ import annotations
@@ -33,7 +38,7 @@ from typing import Dict, List, Optional, Tuple
 from sisyphus import limits, syntax
 from sisyphus.charset import CharSet
 from sisyphus.errors import PatternError, RegexSyntaxError, TooLarge, UnsupportedFeature
-from sisyphus.scanner import DIGITS, Scanner, read_class, read_escape
+from sisyphus.scanner import DIGITS, ItemKey, Scanner, read_class, read_escape
 
 # CPython's own bounds, identical on every supported version for MAXREPEAT and on 3.11+
 # for MAXGROUPS (3.10 allows 2**31 - 1; only absurd group numbers notice).
@@ -71,12 +76,36 @@ Width = Tuple[int, Optional[int]]
 
 
 class _Item:
-    __slots__ = ("node", "kind", "width")
+    """One item of a sequence. ``key`` is CPython's parse-time item for it (see
+    ``scanner.ItemKey``), or None when CPython's item holds a subpattern and so never
+    equals another. ``spliced`` is set only for a non-capturing group: the items
+    CPython splices into the enclosing branch in its place."""
 
-    def __init__(self, node: syntax.Node, kind: str, width: Width) -> None:
+    __slots__ = ("node", "kind", "width", "key", "spliced")
+
+    def __init__(
+        self,
+        node: syntax.Node,
+        kind: str,
+        width: Width,
+        key: Optional[ItemKey] = None,
+        spliced: Optional[List["_Item"]] = None,
+    ) -> None:
         self.node = node
         self.kind = kind
         self.width = width
+        self.key = key
+        self.spliced = spliced
+
+
+class _Branch:
+    """A finished alternative: its items, and where its text starts."""
+
+    __slots__ = ("items", "start")
+
+    def __init__(self, items: List[_Item], start: int) -> None:
+        self.items = items
+        self.start = start
 
 
 class _Frame:
@@ -99,7 +128,7 @@ class _Frame:
         self.kind = kind
         self.start = start
         self.verbose = verbose
-        self.branches: List[Tuple[syntax.Node, Width]] = []
+        self.branches: List[_Branch] = []
         self.items: List[_Item] = []
         self.branch_start = content_start
         self.group_index: Optional[int] = None
@@ -152,6 +181,103 @@ def _repeat_width(body: Width, low: int, high: Optional[int]) -> Width:
 def _either_width(first: Width, second: Width) -> Width:
     hi = None if first[1] is None or second[1] is None else max(first[1], second[1])
     return min(first[0], second[0]), hi
+
+
+def _sequence(items: List[_Item], start: int) -> Tuple[syntax.Node, Width]:
+    """A sequence as a node: Empty at ``start``, the one item, or a Cat."""
+    if not items:
+        node: syntax.Node = syntax.Empty(start=start, end=start)
+    elif len(items) == 1:
+        node = items[0].node
+    else:
+        node = syntax.Cat(
+            tuple(item.node for item in items),
+            start=items[0].node.start,
+            end=items[-1].node.end,
+        )
+    return node, _sequence_width(items)
+
+
+def _branch_end(branch: _Branch) -> int:
+    return branch.items[-1].node.end if branch.items else branch.start
+
+
+def _flatten(items: List[_Item]) -> List[_Item]:
+    """The items as CPython's _parse leaves them: every non-capturing group replaced
+    by its own items. ``spliced`` lists are already flat, so one level suffices."""
+    flat: List[_Item] = []
+    for item in items:
+        if item.spliced is None:
+            flat.append(item)
+        else:
+            flat.extend(item.spliced)
+    return flat
+
+
+def _is_set_item(key: Optional[ItemKey]) -> bool:
+    """Whether CPython may fold this item into a merged set: a literal, or a set
+    that is not negated."""
+    if key is None:
+        return False
+    return key[0] == "LITERAL" or (key[0] == "IN" and key[1][0][0] != "NEGATE")
+
+
+def _rewrite_alternation(branches: List[_Branch]) -> Optional[List[_Item]]:
+    """CPython's two rewrites of an alternation (_parse_sub in Lib/sre_parse.py on
+    3.9 and 3.10, Lib/re/_parser.py on 3.11 and later), on branches of non-capturing
+    groups spliced flat as CPython's _parse leaves them.
+
+    1. While every branch is non-empty and starts with an item equal to the first
+       branch's first item, that item moves in front, taken from the first branch.
+    2. If every branch left is one literal or one non-negated set, the whole rest
+       becomes one set.
+
+    Returns the items that replace the alternation, or None when neither rewrite
+    applies, so the caller can keep the branches as written."""
+    flat = [_flatten(branch.items) for branch in branches]
+    shortest = min(len(items) for items in flat)
+    prefix_length = 0
+    while prefix_length < shortest:
+        key = flat[0][prefix_length].key
+        if key is None or any(items[prefix_length].key != key for items in flat[1:]):
+            break
+        prefix_length += 1
+    rests = [items[prefix_length:] for items in flat]
+    mergeable = all(len(rest) == 1 and _is_set_item(rest[0].key) for rest in rests)
+    if prefix_length == 0 and not mergeable:
+        return None
+    result = flat[0][:prefix_length]
+    if mergeable:
+        result.append(_merge_sets([rest[0] for rest in rests]))
+        return result
+    options: List[syntax.Node] = []
+    for branch, items, rest in zip(branches, flat, rests):
+        # An empty rest sits where the moved prefix ended in its own branch.
+        start = items[prefix_length - 1].node.end if prefix_length else branch.start
+        options.append(_sequence(rest, start)[0])
+    width = _sequence_width(rests[0])
+    for rest in rests[1:]:
+        width = _either_width(width, _sequence_width(rest))
+    node = syntax.Alt(tuple(options), start=options[0].start, end=options[-1].end)
+    result.append(_Item(node, ATOM, width))
+    return result
+
+
+def _merge_sets(items: List[_Item]) -> _Item:
+    """One set item from single-item branches, as CPython builds (IN, _uniq(set))."""
+    members: List[ItemKey] = []
+    charsets: List[CharSet] = []
+    for item in items:
+        key = item.key
+        members.extend([key] if key[0] == "LITERAL" else key[1])  # type: ignore[index]
+        charsets.append(item.node.charset)  # type: ignore[union-attr]
+    charset = charsets[0]
+    # Identical sets are common (a hostile \w|\d|\w|...) and each union of a
+    # Unicode category walks hundreds of intervals, so each distinct set joins once.
+    for extra in dict.fromkeys(charsets[1:]):
+        charset = charset.union(extra)
+    node = syntax.Char(charset, start=items[0].node.start, end=items[-1].node.end)
+    return _Item(node, ATOM, (1, 1), ("IN", tuple(dict.fromkeys(members))))
 
 
 class _Parser:
@@ -212,25 +338,27 @@ class _Parser:
         if token[0] == "\\":
             self._escape(frame, token, start)
         elif token not in SPECIAL_CHARS:
-            self._append_char(frame, CharSet.single(ord(token)), start)
+            code_point = ord(token)
+            key = ("LITERAL", code_point)
+            self._append_char(frame, CharSet.single(code_point), start, key)
         elif token == "[":
-            charset = read_class(self.scanner, self._ascii())
-            self._append_char(frame, charset, start)
+            charset, key = read_class(self.scanner, self._ascii())
+            self._append_char(frame, charset, start, key)
         elif token in QUANTIFIER_CHARS:
             self._quantifier(frame, token, start)
         elif token == ".":
             dot = CharSet.ANY if "s" in self.flags else CharSet.ANY.subtract(
                 CharSet.single(ord("\n"))
             )
-            self._append_char(frame, dot, start)
+            self._append_char(frame, dot, start, ("ANY",))
         elif token == "(":
             self._open_group(frame, start)
         elif token == "^":
             kind = syntax.LINE_START if "m" in self.flags else syntax.BOS
-            self._append_anchor(frame, kind, start)
+            self._append_anchor(frame, kind, start, token)
         else:  # "$"
             kind = syntax.LINE_END if "m" in self.flags else syntax.DOLLAR
-            self._append_anchor(frame, kind, start)
+            self._append_anchor(frame, kind, start, token)
 
     def _skip_verbose(self, token: str) -> bool:
         """Under flag x, whitespace and #-comments outside classes are not part of the
@@ -252,13 +380,18 @@ class _Parser:
 
     # ----- items ------------------------------------------------------------------
 
-    def _append_char(self, frame: _Frame, charset: CharSet, start: int) -> None:
+    def _append_char(
+        self, frame: _Frame, charset: CharSet, start: int, key: ItemKey
+    ) -> None:
         node = syntax.Char(charset, start=start, end=self.scanner.tell())
-        frame.items.append(_Item(node, ATOM, (1, 1)))
+        frame.items.append(_Item(node, ATOM, (1, 1), key))
 
-    def _append_anchor(self, frame: _Frame, kind: str, start: int) -> None:
+    def _append_anchor(self, frame: _Frame, kind: str, start: int, written: str) -> None:
+        # Keyed by the text written, not by ``kind``: ^ and \A are both BOS without
+        # flag m, but CPython's items differ (AT_BEGINNING, AT_BEGINNING_STRING), so
+        # CPython never factors one against the other.
         node = syntax.Assert(kind, start=start, end=self.scanner.tell())
-        frame.items.append(_Item(node, ANCHOR, (0, 0)))
+        frame.items.append(_Item(node, ANCHOR, (0, 0), ("AT", _ANCHOR_CODES[written])))
 
     def _append_placeholder(self, frame: _Frame, start: int, width: Width) -> None:
         """Stand-in for an unsupported construct. It is never returned, because the
@@ -271,11 +404,11 @@ class _Parser:
     def _escape(self, frame: _Frame, token: str, start: int) -> None:
         result = read_escape(self.scanner, token, self._ascii())
         if result[0] == "char":
-            self._append_char(frame, result[1], start)
+            self._append_char(frame, result[1], start, result[2])
         elif result[0] == "anchor":
             if token == "\\z":
                 self._defer(start, UnsupportedFeature("\\z escape", start))
-            self._append_anchor(frame, _ANCHOR_ESCAPES[token], start)
+            self._append_anchor(frame, _ANCHOR_ESCAPES[token], start, token)
         else:
             self._backreference(frame, result[1], start)
 
@@ -313,7 +446,9 @@ class _Parser:
         else:
             bounds = self._braces(after_token)
             if bounds is None:
-                self._append_char(frame, CharSet.single(ord("{")), start)
+                brace = ord("{")
+                key = ("LITERAL", brace)
+                self._append_char(frame, CharSet.single(brace), start, key)
                 return
             low, high = bounds
 
@@ -577,52 +712,51 @@ class _Parser:
             # The second | of a conditional; CPython reports it before reading it.
             raise self.scanner.error("conditional backref with more than two branches")
         self.scanner.get()
-        frame.branches.append(self._finish_branch(frame))
+        frame.branches.append(_Branch(frame.items, frame.branch_start))
         frame.items = []
         frame.branch_start = self.scanner.tell()
 
-    def _finish_branch(self, frame: _Frame) -> Tuple[syntax.Node, Width]:
-        items = frame.items
-        if not items:
-            node: syntax.Node = syntax.Empty(start=frame.branch_start, end=frame.branch_start)
-        elif len(items) == 1:
-            node = items[0].node
-        else:
-            node = syntax.Cat(
-                tuple(item.node for item in items),
-                start=items[0].node.start,
-                end=items[-1].node.end,
-            )
-        return node, _sequence_width(items)
+    def _frame_branches(self, frame: _Frame) -> List[_Branch]:
+        return frame.branches + [_Branch(frame.items, frame.branch_start)]
 
-    def _frame_body(self, frame: _Frame) -> Tuple[syntax.Node, Width]:
-        branches = frame.branches + [self._finish_branch(frame)]
+    def _frame_body(self, frame: _Frame) -> Tuple[syntax.Node, Width, List[_Item]]:
+        """The body of a finished group or of the whole pattern: its tree, its width,
+        and the items CPython would splice in its place if it is a non-capturing
+        group."""
+        branches = self._frame_branches(frame)
         if len(branches) == 1:
-            return branches[0]
-        width = branches[0][1]
-        for _, branch_width in branches[1:]:
-            width = _either_width(width, branch_width)
-        node = syntax.Alt(
-            tuple(node for node, _ in branches),
-            start=branches[0][0].start,
-            end=branches[-1][0].end,
-        )
-        return node, width
+            items = branches[0].items
+            node, width = _sequence(items, branches[0].start)
+            return node, width, _flatten(items)
+        width = _sequence_width(branches[0].items)
+        for branch in branches[1:]:
+            width = _either_width(width, _sequence_width(branch.items))
+        rewritten = _rewrite_alternation(branches)
+        if rewritten is None:
+            node: syntax.Node = syntax.Alt(
+                tuple(_sequence(b.items, b.start)[0] for b in branches),
+                start=branches[0].start,
+                end=_branch_end(branches[-1]),
+            )
+            return node, width, [_Item(node, ATOM, width)]
+        return _sequence(rewritten, branches[0].start)[0], width, rewritten
 
     def _close_group(self, frame: _Frame) -> None:
         self.stack.pop()
         parent = self.stack[-1]
         end = self.scanner.tell()
         if frame.kind == CONDITIONAL:
-            branches = frame.branches + [self._finish_branch(frame)]
-            yes_width = branches[0][1]
+            # CPython reads each arm with _parse, not _parse_sub, so a conditional's
+            # arms are never rewritten.
+            branches = self._frame_branches(frame)
+            yes_width = _sequence_width(branches[0].items)
             if len(branches) == 2:
-                width = _either_width(yes_width, branches[1][1])
+                width = _either_width(yes_width, _sequence_width(branches[1].items))
             else:
                 width = (0, yes_width[1])
             self._append_placeholder(parent, frame.start, width)
             return
-        body, width = self._frame_body(frame)
+        body, width, spliced = self._frame_body(frame)
         if frame.kind == CAPTURE:
             self.group_widths[frame.group_index] = width
             node: syntax.Node = syntax.Group(
@@ -630,8 +764,10 @@ class _Parser:
             )
             parent.items.append(_Item(node, ATOM, width))
         elif frame.kind == NON_CAPTURE:
+            # The Group node stays for its span, and a quantifier repeats it whole;
+            # ``spliced`` is what an enclosing alternation compares instead.
             node = syntax.Group(body, None, None, start=frame.start, end=end)
-            parent.items.append(_Item(node, ATOM, width))
+            parent.items.append(_Item(node, ATOM, width, spliced=spliced))
         elif frame.kind in (LOOKAHEAD, LOOKBEHIND):
             if frame.kind == LOOKBEHIND:
                 self.lookbehind_widths.append((frame.start, width))
@@ -666,7 +802,7 @@ class _Parser:
             )
             raise self.deferred[0][1]
 
-        tree, _ = self._frame_body(self.stack[0])
+        tree, _, _ = self._frame_body(self.stack[0])
         names = tuple(sorted(self.group_names.items(), key=lambda pair: pair[1]))
         return syntax.ParsedPattern(
             tree=tree,
@@ -675,6 +811,19 @@ class _Parser:
             group_names=names,
         )
 
+
+# CPython's AT code for each way of writing an anchor, which its parser compares.
+# \z is AT_END_STRING like \Z on 3.14, the only version that knows it; Sisyphus rejects
+# it anyway.
+_ANCHOR_CODES = {
+    "^": "AT_BEGINNING",
+    "$": "AT_END",
+    "\\A": "AT_BEGINNING_STRING",
+    "\\Z": "AT_END_STRING",
+    "\\z": "AT_END_STRING",
+    "\\b": "AT_BOUNDARY",
+    "\\B": "AT_NON_BOUNDARY",
+}
 
 _ANCHOR_ESCAPES = {
     "\\A": syntax.BOS,

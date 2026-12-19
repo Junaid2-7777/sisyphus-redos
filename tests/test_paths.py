@@ -8,7 +8,8 @@ What this module checks:
   (counts twice), labels that keep two branches apart, a diamond chain, cycles that
   keep the count bounded, an automaton with no states.
 - Exact maxima on small patterns: an unambiguous pattern in match and search mode (the
-  ``RETRY`` paths count), ``(a|a)``, ``(a|a)b``, ``[a-c]+[b-d]``, ``(?:a?){4}b`` (a
+  ``RETRY`` paths count), two equal one-character options and the same followed by
+  ``b``, ``(a|a)b``, ``[a-c]+[b-d]``, ``(?:a?){4}b`` (a
   central binomial coefficient) and ``(?:a?){n}a{n}`` (``2**n``).
 - The cap: a maximum equal to the cap is returned, one above it gives ``None``. The T7
   pattern ``(?:a?){30}a{30}`` gives ``None`` under ``MAX_LINEAR_PATHS``.
@@ -47,6 +48,12 @@ from sisyphus.errors import AnalysisBudgetExceeded, SisyphusError
 from sisyphus.parser import parse
 from sisyphus.paths import most_paths
 from sisyphus.program import build_program
+
+# A negated class that matches only "a". CPython never merges a negated class into a
+# set or factors it against a literal (re._parser keeps BRANCH, IN NEGATE ..., OR,
+# LITERAL a), so `(ONLY_A|a)` stays two options that read the same character, where
+# `(a|a)` becomes `a(?:|)`.
+ONLY_A = r"[^\x00-\x60\x62-\U0010ffff]"
 
 ANY = CharSet.ANY
 SET_A = CharSet.of("a")
@@ -294,15 +301,23 @@ class TestPatterns(unittest.TestCase):
         self.assertIsNotNone(automaton.retry)
 
     def test_two_equal_branches(self):
-        # `(a|a)` match: two CHAR a instructions, two states, both in initial, both
-        # leading only to MATCH. "" has 2 paths, any other string none. Maximum 2.
-        self.check("(a|a)", "match", "az", 2, 2, [""])
+        # `(ONLY_A|a)` match: two CHAR [a] instructions, two states, both in initial,
+        # both leading only to MATCH. "" has 2 paths, any other string none.
+        # Maximum 2.
+        self.check("(%s|a)" % ONLY_A, "match", "az", 2, 2, [""])
 
     def test_two_equal_branches_rejoin(self):
-        # `(a|a)b` match: both a states go to the one b state on [a] (one arrival per
-        # source, so one copy). "" 2, "a" 2 ({b: 2}), then none. Maximum 2. Acyclic
-        # with 3 states: L = 3.
-        self.check("(a|a)b", "match", "abz", 3, 2, ["", "a"])
+        # `(ONLY_A|a)b` match: both [a] states go to the one b state on [a] (one
+        # arrival per source, so one copy). "" 2, "a" 2 ({b: 2}), then none.
+        # Maximum 2. Acyclic with 3 states: L = 3.
+        self.check("(%s|a)b" % ONLY_A, "match", "abz", 3, 2, ["", "a"])
+
+    def test_factored_equal_branches_rejoin(self):
+        # `(a|a)b` match: CPython factors the a out (re._parser dump: SUBPATTERN 1,
+        # LITERAL a, BRANCH, OR; then LITERAL b), leaving two empty options. One a
+        # state in initial: "" 1. After "a" both empty options arrive at b: {b: 2}.
+        # Then none. Maximum 2, on "a" only. Acyclic with 2 states: L = 3 is enough.
+        self.check("(a|a)b", "match", "abz", 3, 2, ["a"])
 
     def test_loop_into_overlapping_class(self):
         # `[a-c]+[b-d]` match: s0 [a-c] -> s0 and -> s1 [b-d], both on [a-c]; s1 has
