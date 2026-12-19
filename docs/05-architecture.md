@@ -417,11 +417,17 @@ position comes before the attempts at the positions after it.
   connected component of `T`.
 - `ida`: a tuple of `IdaFinding(p, q, path_p, path_pq, path_q, labels)`: three paths of
   equal length, `p` to `p`, `p` to `q` and `q` to `q`, and the per-step intersection of
-  their labels. At most one finding per ordered pair of components.
+  their labels. At most one finding per ordered pair of components: the first found,
+  trying each `p` of the first component and each `q` of the second in id order.
+  Ordered by `p`'s component, then `q`'s, each from the last component Tarjan's
+  algorithm finishes to the first.
 - `chain`: for `"polynomial"`, `d` of the findings in `ida`, first to last, each
-  starting at a state the previous one's `q` reaches (step 3); otherwise empty. Among
-  chains of equal length, the one reachable from the component Tarjan's algorithm
-  finishes first.
+  starting at a state the previous one's `q` reaches (step 3); otherwise empty. Ties
+  are broken so the output is fixed: the chain starts from the component finished
+  first among those with a longest chain. From each component it takes the first
+  finding in `ida` order that gives the longest chain there, and only moves along `T`
+  when that gives a strictly longer one, trying states in id order and their
+  transitions in order.
 
 All graph algorithms are iterative. Exceeding `MAX_PAIR_NODES` or `MAX_TRIPLE_NODES`
 explored product nodes raises `AnalysisBudgetExceeded`. So does exceeding
@@ -437,7 +443,9 @@ components the search finds gets its finding.
 place take different copies). `analyse` refuses an automaton without this property,
 since its findings name paths by their states.
 
-**Step 0: cycles of `T`.** Tarjan's algorithm for strongly connected components. A state
+**Step 0: cycles of `T`.** Tarjan's algorithm for strongly connected components, started
+from each state in id order and following transitions in order, so the order in which
+components finish is fixed. A state
 is *cyclic* if its component has an edge inside it. If no state is cyclic, the kind is
 `"finite"` immediately (bounded input, bounded paths).
 

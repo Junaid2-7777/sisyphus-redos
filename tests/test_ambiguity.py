@@ -604,6 +604,40 @@ TWO_FINDINGS_ON_SEPARATE_BRANCHES = Case(
 )
 
 # (a+)+ shape: from 0 on "aa", 0 0 0 and 0 1 0.
+# The crossing starts at the second state of a two-state component: 0 -b-> 1 -c-> 0,
+# with 1 looping on a and crossing on a to 2, which loops on a. (1, 2) is an IDA pair
+# on "a"; (0, 2) is not, since 0 reads only b and 2 only a. No EDA: the pair product of
+# {0, 1} from its diagonal has only (0, 0) and (1, 1). Degree 1.
+CROSSING_FROM_THE_SECOND_STATE_OF_A_COMPONENT = Case(
+    ((0, "b", 1), (1, "c", 0), (1, "a", 1), (1, "a", 2), (2, "a", 2)),
+    "polynomial",
+    1,
+    (((0, 1), (2,)),),
+)
+
+# Two separate copies of a*a*, from two initial states: 0 -> 2 and 1 -> 3. Tarjan's
+# algorithm, started from 0, then 1, finishes {2}, {0}, {3}, {1}. Both findings give a
+# chain of length 1; the chain starts from the component finished first among those,
+# {0}, so it is (0, 2).
+TWO_SEPARATE_FINDINGS = Case(
+    ((0, "a", 0), (0, "a", 2), (1, "a", 1), (1, "a", 3), (2, "a", 2), (3, "a", 3)),
+    "polynomial",
+    1,
+    (((0,), (2,)),),
+    initial=(0, 1),
+)
+
+# One loop crossing into two loops: 0 to 1 and 0 to 2, all on a. Tarjan's algorithm
+# from 0 follows 0 -> 1 first and finishes {1}, {2}, {0}. ida is ordered by q's
+# component from the last finished, so it is [(0, 2), (0, 1)], and the chain takes the
+# first: (0, 2).
+ONE_LOOP_INTO_TWO = Case(
+    ((0, "a", 0), (0, "a", 1), (0, "a", 2), (1, "a", 1), (2, "a", 2)),
+    "polynomial",
+    1,
+    (((0,), (2,)),),
+)
+
 LOOP_AND_TWO_CYCLE = Case(((0, "a", 0), (0, "a", 1), (1, "a", 0)), "exponential")
 # Two copies of one state, each going to both copies: on "aa" from 0, 0 0 0 and
 # 0 1 0.
@@ -874,6 +908,16 @@ class TestPolynomial(AmbiguityAssertions):
     def test_findings_linked_through_an_acyclic_state_chain(self):
         self.analyse_case(TWO_FINDINGS_LINKED_THROUGH_AN_ACYCLIC_STATE)
 
+    def test_a_crossing_from_any_state_of_a_component_is_found(self):
+        self.analyse_case(CROSSING_FROM_THE_SECOND_STATE_OF_A_COMPONENT)
+
+    def test_equal_chains_start_from_the_component_finished_first(self):
+        self.analyse_case(TWO_SEPARATE_FINDINGS)
+
+    def test_equal_findings_from_one_component_take_the_first_in_ida_order(self):
+        result = self.analyse_case(ONE_LOOP_INTO_TWO)
+        self.assertEqual([(f.p, f.q) for f in result.ida], [(0, 2), (0, 1)])
+
     def test_findings_that_cannot_reach_each_other_do_not_chain(self):
         result = self.analyse_case(TWO_FINDINGS_ON_SEPARATE_BRANCHES)
         self.assertEqual(sorted((f.p, f.q) for f in result.ida), [(1, 3), (2, 4)])
@@ -1003,6 +1047,30 @@ class TestBudget(AmbiguityAssertions):
 
     def test_product_steps_one_over_budget_raise(self):
         self.assert_budget_exceeded(TEN_CYCLE, "MAX_PRODUCT_STEPS", 9)
+
+    def test_exact_counts_on_a_crossing_into_another_loop(self):
+        # CROSSING_ON_A_INTO_B_LOOP: 0 -a-> 0, 0 -a-> 1, 1 -b-> 1. Components {1}, {0}.
+        # Pair product: one node per component, (1, 1) and (0, 0); 0 -a-> 1 leaves
+        # {0}, so it makes no pair. One intersection each: 2 steps.
+        # Triple product, 0 to 1: the start node (0, 0, 1) only. 0 reads a, 1 reads b:
+        # the check of what the three states read takes 2 intersections and finds
+        # nothing in common. 4 steps in all.
+        case = CROSSING_ON_A_INTO_B_LOOP
+        with patched_limit("MAX_PAIR_NODES", 2), patched_limit(
+            "MAX_TRIPLE_NODES", 1
+        ), patched_limit("MAX_PRODUCT_STEPS", 4):
+            self.analyse_case(case)
+        self.assert_budget_exceeded(case, "MAX_PAIR_NODES", 1)
+        self.assert_budget_exceeded(case, "MAX_TRIPLE_NODES", 0)
+        self.assert_budget_exceeded(case, "MAX_PRODUCT_STEPS", 3)
+
+    def test_components_that_cannot_reach_each_other_are_not_searched(self):
+        # TWO_SEPARATE_FINDINGS: two triple searches, {0} to {2} and {1} to {3}, each
+        # visiting its start (p, p, q) and then its goal (p, q, q): 4 nodes. Searching
+        # {0} to {3} or {1} to {2} as well would visit more.
+        with patched_limit("MAX_TRIPLE_NODES", 4):
+            self.analyse_case(TWO_SEPARATE_FINDINGS)
+        self.assert_budget_exceeded(TWO_SEPARATE_FINDINGS, "MAX_TRIPLE_NODES", 3)
 
     def test_wide_disjoint_loops_finish_within_the_budgets(self):
         # Regression from the M3 review: 40 alternatives in each of two loops on
