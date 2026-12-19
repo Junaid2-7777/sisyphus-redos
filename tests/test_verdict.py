@@ -45,7 +45,10 @@ from sisyphus.errors import AnalysisBudgetExceeded, PatternError
 from sisyphus.matcher import run
 from sisyphus.parser import parse
 from sisyphus.program import build_program
+from sisyphus.ambiguity import analyse
+from sisyphus.measure import Measurement, Point
 from sisyphus.verdict import Verdict, decide
+from sisyphus.witness import Candidate
 from tests.test_measure import spec_exponential, spec_polynomial
 
 
@@ -297,6 +300,148 @@ class MeasuredTests(VerdictTestCase):
         for pattern in ("(a+)+$", "abc|abd", "(?:a?){30}a{30}"):
             with self.subTest(pattern=pattern):
                 self.assertEqual(decide(pattern), decide(pattern))
+
+
+
+def fake_candidates(count: int):
+    """Stand-ins for the witness search: distinct strings, no finding needed."""
+    return tuple(Candidate("", "p%d" % index, "", None, True) for index in range(count))
+
+
+def fake(kind, ratio=None, degree=None, reason=None, out_of_total=False, tag=0):
+    """A measurement whose one point is tagged, so a test can tell whose it is."""
+    return Measurement(
+        kind=kind,
+        ratio=ratio,
+        degree=degree,
+        points=(Point(tag, tag, tag),),
+        reason=reason,
+        out_of_total=out_of_total,
+    )
+
+
+class SelectionTests(VerdictTestCase):
+    """docs/05-architecture.md section 5.7, with the witness search and the measurement
+    replaced by scripted results. (a+)+$ only gets the analysis to the candidates."""
+
+    def decide_with(self, measurements):
+        found = fake_candidates(len(measurements))
+        measure = mock.Mock(side_effect=list(measurements))
+        with mock.patch("sisyphus.verdict.candidates", return_value=found), mock.patch(
+            "sisyphus.verdict.measure", measure
+        ):
+            verdict = decide("(a+)+$")
+        return verdict, found, measure
+
+    def test_highest_ratio_wins_first_on_a_tie(self) -> None:
+        verdict, found, _ = self.decide_with(
+            [fake("exponential", ratio=3.0, tag=0), fake("exponential", ratio=4.0, tag=1),
+             fake("exponential", ratio=4.0, tag=2)]
+        )
+        self.assertEqual(verdict.outcome, "EXPONENTIAL")
+        self.assertIs(verdict.candidate, found[1])
+        self.assertEqual(verdict.growth_ratio, 4.0)
+        self.assertEqual(verdict.measurements, (Point(1, 1, 1),))
+
+    def test_exponential_beats_any_polynomial(self) -> None:
+        verdict, found, _ = self.decide_with(
+            [fake("polynomial", degree=6, tag=0), fake("exponential", ratio=2.0, tag=1)]
+        )
+        self.assertEqual(verdict.outcome, "EXPONENTIAL")
+        self.assertIs(verdict.candidate, found[1])
+
+    def test_highest_degree_wins_first_on_a_tie(self) -> None:
+        verdict, found, _ = self.decide_with(
+            [fake("polynomial", degree=2, tag=0), fake("polynomial", degree=3, tag=1),
+             fake("polynomial", degree=3, tag=2)]
+        )
+        self.assertEqual(verdict.outcome, "POLYNOMIAL")
+        self.assertIs(verdict.candidate, found[1])
+        self.assertEqual(verdict.degree, 3)
+
+    def test_unproven_carries_the_first_candidate_and_its_points(self) -> None:
+        verdict, found, _ = self.decide_with(
+            [fake("not confirmed", reason="no growth", tag=0),
+             fake("not confirmed", reason="no growth", tag=1)]
+        )
+        self.assertEqual((verdict.outcome, verdict.reason), ("UNPROVEN", "no witness"))
+        self.assertIs(verdict.candidate, found[0])
+        self.assertEqual(verdict.measurements, (Point(0, 0, 0),))
+
+    def test_regression_measuring_goes_on_after_a_run_limit_stop(self) -> None:
+        # Found by the M4 review: a candidate stopped by the per-run limit, with the
+        # total not spent, ended all measuring. Section 5.7 measures "until all are
+        # measured or the total runs out".
+        verdict, found, measure = self.decide_with(
+            [fake("not confirmed", reason="measurement budget", tag=0),
+             fake("exponential", ratio=2.5, tag=1)]
+        )
+        self.assertEqual(measure.call_count, 2)
+        self.assertEqual(verdict.outcome, "EXPONENTIAL")
+        self.assertIs(verdict.candidate, found[1])
+
+    def test_measuring_stops_when_the_total_runs_out(self) -> None:
+        verdict, found, measure = self.decide_with(
+            [fake("not confirmed", reason="measurement budget", out_of_total=True, tag=0),
+             fake("exponential", ratio=2.5, tag=1)]
+        )
+        self.assertEqual(measure.call_count, 1)
+        self.assertEqual((verdict.outcome, verdict.reason), ("UNPROVEN", "measurement budget"))
+        self.assertIs(verdict.candidate, found[0])
+
+    def test_a_run_limit_stop_alone_is_a_measurement_budget(self) -> None:
+        # The steps were still growing faster than linearly when a run hit its limit
+        # (section 5.5), so the budget, not the absence of growth, ended it.
+        verdict, _, measure = self.decide_with(
+            [fake("not confirmed", reason="no growth", tag=0),
+             fake("not confirmed", reason="measurement budget", tag=1)]
+        )
+        self.assertEqual(measure.call_count, 2)
+        self.assertEqual((verdict.outcome, verdict.reason), ("UNPROVEN", "measurement budget"))
+
+
+class ReviewRegressionTests(VerdictTestCase):
+    """Patterns the M4 adversarial review found wrong. CPython timings are the
+    reviewer's, recorded in docs/10-experiments.md section 10."""
+
+    def test_regression_later_branch_exponential_is_found(self) -> None:
+        # The first candidates come from the polynomial left branch and are stopped
+        # by the per-run limit; the (bb|bb)* branch is exponential. CPython,
+        # re.search on 'bbbb' * n + 'a': 0.001, 0.004, 0.014 s for n = 6, 7, 8.
+        verdict = decide("(a|a)*a*a*a*a*a*$|(bb|bb)*$")
+        self.assertEqual(verdict.outcome, "EXPONENTIAL")
+
+    def test_regression_degree_four_is_not_exponential(self) -> None:
+        # The (?:b|b)* loop is never reached after a $ that needs the newline last,
+        # so the growth is the [ab]* chain's, about degree 4: CPython re.search on
+        # '\n' + 'bb' * n takes 0.016, 0.229, 3.46 s for n = 40, 80, 160.
+        verdict = decide("[ab]*[ab]*[ab]*$\n(?:b|b)*c")
+        self.assertNotEqual(verdict.outcome, "EXPONENTIAL")
+
+    def test_regression_degree_is_capped_by_the_prediction(self) -> None:
+        # Steps about (n - 76) ** 2: inside the budget the slope is still falling
+        # (2.82, 2.52) and would round to 3, but theory bounds the degree by d + 1 = 2
+        # (docs/04-theory.md section 9). CPython re.match on 'a' * L: 0.013, 0.052,
+        # 0.230 s for L = 5000, 10000, 20000, four times per doubling.
+        verdict = decide("(?:a|b){76,}a*c", "", "match")
+        self.assertEqual(verdict.outcome, "POLYNOMIAL")
+        self.assertEqual(verdict.degree, 2)
+        self.assertEqual(verdict.predicted_degree, 2)
+
+    def test_regression_widened_bound_not_measured_past_is_unproven(self) -> None:
+        # a{0,1000} is widened to a* for the analysis; the exact program has at most
+        # about 1001 paths, so it is linear past length 1000, but the budget stops the
+        # series near length 421. CPython re.match on 'a' * L: 0.002, 0.004, 0.008,
+        # 0.016 s for L = 2000, 4000, 8000, 16000.
+        verdict = decide("a+a{0,1000}b", "", "match")
+        self.assertEqual((verdict.outcome, verdict.reason), ("UNPROVEN", "measurement budget"))
+
+    def test_unproven_after_measuring_carries_the_predicted_degree(self) -> None:
+        # Section 5.7: predicted_degree is d + 1 whenever T is polynomial.
+        verdict = decide("(.*a){8}$")
+        automaton = build_automaton(build_program(parse("(.*a){8}$"), analysis=True), "search")
+        self.assertEqual(verdict.outcome, "UNPROVEN")
+        self.assertEqual(verdict.predicted_degree, analyse(automaton).degree + 1)
 
 
 if __name__ == "__main__":

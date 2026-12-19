@@ -196,3 +196,25 @@ Slopes are `log(s_b / s_a) / log(L_b / L_a)` over the string length `L = n + 1`.
 - The ten exponential textbook rows were checked the same way with hand-built attack
   strings (pump `a`, `aa`, `x`, `xx`, `ab`, `0` or `00`; a suffix outside the pattern's
   characters): each passes the exponential rule within the first six to seven pumps.
+
+## 10. Patterns from the M4 adversarial review
+
+19 December 2026. A review by independent agents tried to break `verdict.decide`. Step
+counts are from `sisyphus.matcher.run`; CPython timings are the reviewers', on CPython
+3.14.7, each a single run, so only their growth matters.
+
+| Pattern, mode | What was wrong | Evidence | Fix |
+|---|---|---|---|
+| `^(?:\d\|\w)+$`, search | `EXPONENTIAL`, ratio 4.07 | CPython merges an alternation of single characters into one set (`re.DEBUG`: `IN CATEGORY_DIGIT CATEGORY_WORD`); `re.search` on `'00' * n + ' '` is linear, 0.0017 s at `n = 100000` | The parser reproduces CPython's two alternation rewrites (dialect doc) |
+| `[ab]*[ab]*[ab]*$\n(?:b\|b)*c`, search | `EXPONENTIAL`, ratio 2.36 | Matcher steps on `'\n' + 'bb' * n`: 29,695, 62,922, 261,157, 743,917, 3,383,012 at `n = 8, 10, 15, 20, 30`, about `n^4`. Ratios at `n = 1..17`: 3.69, 2.67, 2.19, 1.92, 1.75, 1.63, 1.55, ..., 1.25, falling. CPython `re.search`: 0.016, 0.229, 3.46 s at `n = 40, 80, 160` | Settling rule for ratios (theory section 9) |
+| `b*b*b*b*$\n(?:b\|b)*c`, search | `EXPONENTIAL`, ratio 2.77 | Ratios 4.59, 3.20, 2.55, 2.20, 1.97, 1.81, 1.70, 1.62, falling; CPython 0.24, 6.5, 193 s at `n = 40, 80, 160` (degree 5) | Same |
+| `(?:a\|b){76,}a*c`, match | `POLYNOMIAL` 3 | Matcher steps on `'a' * L`: 303,108, 1,478,540, 6,488,019, 27,141,437 at `L = 421, 842, 1684, 3368`, ratios falling to 4.18; CPython 0.013, 0.052, 0.230 s at `L = 5000, 10000, 20000` | Degree capped at `d + 1` |
+| `a+a{0,1000}b`, match | `POLYNOMIAL` 2 | Matcher steps on `'a' * L`: 2,506,504, 7,513,504, 17,527,504, 37,555,504 at `L = 1000, 2000, 4000, 8000`, linear past 1000; CPython 0.002, 0.004, 0.008, 0.016 s at `L = 2000..16000` | Widened-loop rule |
+| `(a\|a)*a*a*a*a*a*$\|(bb\|bb)*$`, search | `UNPROVEN`, `measurement budget` after one of 11 candidates, 4.22M of 5M steps unspent | The first candidate is stopped by the per-run limit; later `(bb\|bb)*` candidates measure ratios 3.82 and 3.89 with the same shared budget; CPython `re.search` on `'bbbb' * n + 'a'`: 0.001, 0.004, 0.014 s at `n = 6, 7, 8` | Measuring goes on until the total runs out |
+| `(a\|a\|a)+$`, `(\d+\|\w+)+$`, `(a\|a\|a\|a)+$`, search | `UNPROVEN`, `measurement budget` | Ratios per pump 9.88, 9.15, 9.02; 9.47, 9.09, 9.02; 16.65, 16.07: the per-run limit stops the series after three or four points. CPython `re.search(r'(\d+\|\w+)+$', '0' * n + ' ')`: 0.009, 0.086, 0.931, 8.698 s at `n = 10, 12, 14, 16` | Open question T14 |
+
+Exponential series of the ten textbook rows, last ratios before the per-run stop, for
+the settling rule: `(a+)+$` 4.08, 4.02, 4.01, 4.00; `(a|aa)+$` 4.36, 4.27, 4.25;
+`(a|b|ab)*$` 2.33, 2.18, 2.10, 2.06; `(a+)+b|a*c` 3.89, 3.89, 3.95. All settle within 5%
+at a ratio of 2 or more.
+

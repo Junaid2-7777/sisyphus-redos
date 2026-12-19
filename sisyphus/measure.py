@@ -32,6 +32,10 @@ MEASUREMENT_BUDGET = "measurement budget"
 EXPONENTIAL_POINTS = 6
 SMALLEST_RATIO = 1.5
 SMALLEST_MEAN_RATIO = 1.9
+# The last two ratios must agree this closely, relative to the earlier one, and the
+# last must be at least SMALLEST_MEAN_RATIO: an exponential's ratios settle, a
+# polynomial's keep falling.
+RATIO_AGREEMENT = 0.05
 FEWEST_STEPS = 1000
 POLYNOMIAL_POINTS = 3
 SLOPE_AGREEMENT = 0.3
@@ -73,11 +77,15 @@ class Measurement(NamedTuple):
     degree: Optional[int]
     points: Tuple[Point, ...]
     reason: Optional[str]
+    # True if the pattern's total ran out: no later candidate can be measured.
+    out_of_total: bool = False
 
 
 def exponential_fit(points: Sequence[Point]) -> Optional[float]:
     """The geometric mean of the last five ratios, if the last six points (consecutive
-    ``n``) pass the exponential rule; otherwise None."""
+    ``n``) pass the exponential rule; otherwise None. Without the last two conditions,
+    a polynomial of degree 4 or 5 passes at small ``n``: ``L ** 5`` for ``L = 3, 5,
+    ..., 13`` has every ratio above 2 but they fall from 12.9 to 2.31."""
     if len(points) < EXPONENTIAL_POINTS:
         return None
     last = points[-EXPONENTIAL_POINTS:]
@@ -87,7 +95,9 @@ def exponential_fit(points: Sequence[Point]) -> Optional[float]:
     if any(ratio < SMALLEST_RATIO for ratio in ratios):
         return None
     mean = math.exp(sum(math.log(ratio) for ratio in ratios) / len(ratios))
-    if mean < SMALLEST_MEAN_RATIO:
+    if mean < SMALLEST_MEAN_RATIO or ratios[-1] < SMALLEST_MEAN_RATIO:
+        return None
+    if abs(ratios[-1] / ratios[-2] - 1) > RATIO_AGREEMENT:
         return None
     return mean
 
@@ -131,7 +141,9 @@ def measure(
             if ratio is not None:
                 return Measurement(EXPONENTIAL, ratio, None, tuple(points), None)
         if runs.out_of_total:
-            return Measurement(NOT_CONFIRMED, None, None, tuple(points), MEASUREMENT_BUDGET)
+            return Measurement(
+                NOT_CONFIRMED, None, None, tuple(points), MEASUREMENT_BUDGET, True
+            )
     growing: List[Point] = []
     n = 1
     while True:
@@ -152,7 +164,9 @@ def measure(
     slopes = _slopes(growing)
     cut_short = runs.stopped and bool(slopes) and slopes[-1] >= SMALLEST_SLOPE
     reason = MEASUREMENT_BUDGET if runs.out_of_total or cut_short else NO_GROWTH
-    return Measurement(NOT_CONFIRMED, None, None, tuple(growing), reason)
+    return Measurement(
+        NOT_CONFIRMED, None, None, tuple(growing), reason, runs.out_of_total
+    )
 
 
 class _Runs:

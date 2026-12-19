@@ -23,8 +23,10 @@ from sisyphus.verdict import decide
 
 CORPUS = Path(__file__).resolve().parent.parent / "corpus" / "textbook.json"
 
-FIELDS = {"pattern", "mode", "flags", "outcome", "degree", "source"}
+FIELDS = {"pattern", "mode", "flags", "outcome", "degree", "reason", "source"}
 MODES = {"search", "match", "fullmatch"}
+# docs/02-product-spec.md section 3.
+REASONS = {"analysis budget", "too many paths", "no witness", "measurement budget"}
 OUTCOMES = {"LINEAR", "POLYNOMIAL", "EXPONENTIAL", "UNPROVEN", "REJECTED"}
 
 
@@ -49,6 +51,10 @@ class TextbookCorpusTests(unittest.TestCase):
                     self.assertGreaterEqual(row["degree"], 2)
                 else:
                     self.assertIsNone(row["degree"])
+                if row["outcome"] == "UNPROVEN":
+                    self.assertIn(row["reason"], REASONS)
+                else:
+                    self.assertIsNone(row["reason"])
                 self.assertTrue(row["source"])
                 key = (row["pattern"], row["mode"], row["flags"])
                 self.assertNotIn(key, seen)
@@ -61,6 +67,7 @@ class TextbookCorpusTests(unittest.TestCase):
                 self.assertEqual(verdict.outcome, row["outcome"])
                 if row["outcome"] == "POLYNOMIAL":
                     self.assertEqual(verdict.degree, row["degree"])
+                self.assertEqual(verdict.reason, row["reason"])
 
 
 if __name__ == "__main__":

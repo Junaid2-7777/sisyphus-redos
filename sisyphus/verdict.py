@@ -23,6 +23,7 @@ from sisyphus.errors import AnalysisBudgetExceeded, PatternError
 from sisyphus.measure import (
     EXPONENTIAL as EXPONENTIAL_FIT,
     MEASUREMENT_BUDGET,
+    NOT_CONFIRMED,
     POLYNOMIAL as POLYNOMIAL_FIT,
     Measurement,
     Point,
@@ -31,7 +32,7 @@ from sisyphus.measure import (
 )
 from sisyphus.parser import parse
 from sisyphus.paths import most_paths
-from sisyphus.program import build_program
+from sisyphus.program import build_program, widened_bound
 from sisyphus.witness import Candidate, candidates
 
 LINEAR = "LINEAR"
@@ -81,21 +82,33 @@ def decide(pattern: str, flags: str = "", mode: str = "search") -> Verdict:
                 return unproven(TOO_MANY_PATHS)
             return Verdict(pattern, mode, flags, LINEAR)
         found = candidates(automaton, ambiguity, alphabet)
+        widened = widened_bound(parsed.tree)
     except AnalysisBudgetExceeded:
         return unproven(ANALYSIS_BUDGET)
     if not found:
         return unproven(NO_WITNESS)
 
+    predicted = ambiguity.degree + 1 if ambiguity.kind == POLYNOMIAL_T else None
     budget = StepBudget()
     measured = []
-    ran_out = False
+    short = False
     for candidate in found:
         measurement = measure(exact, mode, candidate, budget)
-        measured.append((candidate, measurement))
+        if (
+            measurement.kind == POLYNOMIAL_FIT
+            and widened is not None
+            and measurement.points[-1].length <= widened
+        ):
+            # The series never reached the length where the widened loop's bound
+            # starts to matter, so the growth it saw may not last.
+            measurement = measurement._replace(
+                kind=NOT_CONFIRMED, degree=None, reason=MEASUREMENT_BUDGET
+            )
         if measurement.reason == MEASUREMENT_BUDGET:
-            ran_out = True
+            short = True
+        measured.append((candidate, measurement))
+        if measurement.out_of_total:
             break
-    predicted = ambiguity.degree + 1 if ambiguity.kind == POLYNOMIAL_T else None
 
     best = _best(measured, EXPONENTIAL_FIT, lambda measurement: measurement.ratio)
     if best is not None:
@@ -106,7 +119,14 @@ def decide(pattern: str, flags: str = "", mode: str = "search") -> Verdict:
             candidate=candidate,
             measurements=measurement.points,
         )
-    best = _best(measured, POLYNOMIAL_FIT, lambda measurement: measurement.degree)
+    def degree(measurement: Measurement) -> int:
+        # Theory bounds the degree by d + 1 (docs/04-theory.md section 9); a larger
+        # measured slope is a series that has not settled yet.
+        if predicted is None:
+            return measurement.degree
+        return min(measurement.degree, predicted)
+
+    best = _best(measured, POLYNOMIAL_FIT, degree)
     if best is not None:
         candidate, measurement = best
         note = None
@@ -114,16 +134,17 @@ def decide(pattern: str, flags: str = "", mode: str = "search") -> Verdict:
             note = "measured degree %d, theory predicts %d" % (measurement.degree, predicted)
         return Verdict(
             pattern, mode, flags, POLYNOMIAL,
-            degree=measurement.degree,
+            degree=degree(measurement),
             predicted_degree=predicted,
             candidate=candidate,
             measurements=measurement.points,
             note=note,
         )
-    # A measurement that ran out was not finished, so some candidate went unmeasured.
+    # A budget stop means a candidate was not measured to the end.
     first_candidate, first_measurement = measured[0]
     return unproven(
-        MEASUREMENT_BUDGET if ran_out else NO_WITNESS,
+        MEASUREMENT_BUDGET if short else NO_WITNESS,
+        predicted_degree=predicted,
         candidate=first_candidate,
         measurements=first_measurement.points,
     )

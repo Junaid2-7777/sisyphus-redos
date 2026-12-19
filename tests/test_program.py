@@ -32,7 +32,7 @@ from sisyphus import limits
 from sisyphus.charset import CharSet, word_class
 from sisyphus.errors import TooLarge
 from sisyphus.parser import parse
-from sisyphus.program import Program, build_program
+from sisyphus.program import Program, build_program, widened_bound
 from sisyphus.syntax import (
     BOS,
     DOLLAR,
@@ -668,6 +668,30 @@ class NestingLimitTests(ProgramTestCase):
         ]
         self.assertEqual(initialised, list(range(depth)))
         self.assertEqual(program.loop_count, depth)
+
+
+
+class WidenedBoundTests(unittest.TestCase):
+    """docs/05-architecture.md section 5.2: a counted loop is written out while the
+    copies stay within MAX_COUNTED_COPIES (64), otherwise widened if its body must
+    consume. The bound is the loop's maximum, or its minimum plus one if unbounded."""
+
+    def bound(self, pattern: str):
+        return widened_bound(parse(pattern).tree)
+
+    def test_no_counted_loop_or_small_ones(self) -> None:
+        self.assertIsNone(self.bound("a+b*"))
+        self.assertIsNone(self.bound("a{0,64}"))
+        self.assertIsNone(self.bound("a{63,}"))
+
+    def test_one_widened_loop(self) -> None:
+        self.assertEqual(self.bound("a+a{0,1000}b"), 1000)
+        self.assertEqual(self.bound("a{0,65}"), 65)
+        # Unbounded: 64 + 1 copies are written for {64,}, one over the limit.
+        self.assertEqual(self.bound("a{64,}"), 65)
+
+    def test_largest_of_several(self) -> None:
+        self.assertEqual(self.bound("a{0,100}b{0,300}c{2,5}"), 300)
 
 
 if __name__ == "__main__":

@@ -319,13 +319,21 @@ Measurement turns a candidate into a verdict. The rules are fixed and determinis
 - at least six consecutive values of `n` within the step budget, where each ratio
   `s(n+1) / s(n)` is at least 1.5 and the geometric mean of the last five ratios is at
   least 1.9, and the last of the six is at least 1000 steps, so that small counts do
-  not decide it. The pump counts tried are `1` to `40`: a series that keeps a ratio of
+  not decide it, and
+- the ratios have settled: the last ratio is at least 1.9 and within 5% of the one
+  before it. The pump counts tried are `1` to `40`: a series that keeps a ratio of
   1.5 passes the per-run budget well before 40 (`1.5^40` is about 11 million).
 
 Theory predicts the ratio tends to 2 or more per pump. The thresholds leave room for
-lower-order terms at small `n`. A polynomial cannot pass by accident, because the
-structural EDA finding is required as well: a pattern with IDA only is never reported as
-exponential.
+lower-order terms at small `n`. The EDA finding alone does not keep polynomials out: `T`
+over-approximates, and an EDA the exact program cannot reach leaves only polynomial
+growth. `[ab]*[ab]*[ab]*$\n(?:b|b)*c` has an EDA in `T`, but the `(?:b|b)*` loop is
+never reached after a `$` that needs the newline last; its counts grow about as `L^4`,
+with ratios 3.69, 2.67, 2.19, 1.92, 1.75 at `n = 2..7`, which pass the first three
+conditions. That is why the ratios must settle. A polynomial's ratio between successive
+pumps, `((L + p) / L)^k` for a pump of length `p`, keeps falling, and one of at least
+1.9 that changes by at most 5% needs `L` and `k` so large that the run is far over the
+per-run step budget (found by the M4 review, 19 December 2026).
 
 **Polynomial.** Grows `n` by a factor of about `sqrt(2)`: `n = 1`, then
 `max(n + 1, ceil(sqrt(2) * n))`, giving 1, 2, 3, 5, 8, 12, 17, ..., while inside the
@@ -339,11 +347,23 @@ steps, with slopes 3.04 and 3.76 (measured 19 December 2026).
   three slopes are 3.67, 4.00 and 4.24 by length, against 3.17, 3.63 and 3.97 by `n`.
 - Requires at least three points with `s >= 1000`, the last two slopes within 0.3 of
   each other, and the last slope at least 1.6.
-- The reported degree is the last slope rounded to the nearest integer, halves up.
+- The reported degree is the last slope rounded to the nearest integer, halves up, but
+  never more than the predicted `d + 1` below, which bounds it. A measured slope above
+  the bound is a series that has not settled within the budget: `(?:a|b){76,}a*c` in
+  `match` mode has slopes 2.82 and 2.52 that would round to 3, while its counts grow as
+  `(L - 76)^2` and CPython's times quadruple per doubling. The verdict's note keeps the
+  rounded slope.
+- If the analysis program widened a counted loop (architecture section 5.2), a
+  polynomial fit counts only when its series reached past the loop's bound. Below the
+  bound the exact program can grow faster than it does above it: `a+a{0,1000}b` is
+  quadratic up to length 1000 and linear after, and the budget stops the series near
+  length 421. Such a candidate is not confirmed, with reason `measurement budget`.
 - The ratio reported for an exponential is the geometric mean of the last five ratios.
 
-These thresholds are the starting values of open question T6. They are frozen once the
-textbook corpus passes, and each has a just-inside and a just-outside test.
+These thresholds are the starting values of open question T6, plus the settling rule,
+the degree bound and the widened-loop rule added after the M4 review. Each has a
+just-inside and a just-outside test, or a regression test with the pattern that showed
+the problem.
 
 Expected degree from theory: `d + 1`, where `d` is the chain length from section 5. The
 `+ 1` is the walk itself: `n` characters, each with about `n^d` live paths. Measured

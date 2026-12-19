@@ -4,9 +4,10 @@ Invariant: a candidate is only a candidate. Nothing here decides that a pattern 
 vulnerable; ``measure`` runs each candidate on the reference matcher and only measured
 growth counts (docs/04-theory.md section 8). What this module guarantees is narrower:
 the pump reads the finding's ambiguous loop, the prefix leads to it, and a candidate
-marked ``total_failure`` has a suffix after which no path of T can accept, however many
-pumps came before. That holds because the suffix is found from the union of the
-configurations the pump cycles through, and a larger configuration can only accept more.
+marked ``total_failure`` has a suffix after which no path of T can accept once enough
+pumps came before for the configurations to cycle. That holds because the suffix is
+found from the union of the configurations in the cycle, and a larger configuration can
+only accept more. After fewer pumps the string may still match.
 
 The searches are breadth-first, try one character per atom (``alphabet``), and charge
 their work to ``MAX_SET_SEARCH_STEPS``. The construction is docs/05-architecture.md

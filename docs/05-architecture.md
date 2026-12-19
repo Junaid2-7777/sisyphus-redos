@@ -609,7 +609,8 @@ Implements [04-theory.md](04-theory.md) section 9. Steps come from `matcher.run`
 - `measure(program, mode, candidate, budget) -> Measurement`. `Measurement` holds `kind`
   (`"exponential"`, `"polynomial"` or `"not confirmed"`), `ratio`, `degree`, the
   `points` of the series that decided it, and for `"not confirmed"` a `reason`:
-  `"no growth"` or `"measurement budget"`.
+  `"no growth"` or `"measurement budget"`, and `out_of_total`, true when the pattern's
+  total ran out during it, so that no later candidate can be measured.
 - **Exponential series**, only for a candidate from an `EdaFinding`: `n = 1, 2, 3, ...`
   up to `EXPONENTIAL_PUMPS` (40). It stops as soon as `exponential_fit` succeeds, at the
   first run the per-run budget stops, or when the next attack string would be longer
@@ -686,17 +687,24 @@ if T is finitely ambiguous:
 candidates                     -> UNPROVEN, "analysis budget", on a limit
 no candidates                  -> UNPROVEN, "no witness"
 measure the candidates in order with one StepBudget, until all are measured or the
-total runs out
+total runs out (a measurement's out_of_total)
+a polynomial measurement whose last point is no longer than widened_bound (when a loop
+was widened) counts as not confirmed, "measurement budget"
 any exponential                -> EXPONENTIAL: the highest ratio, first on a tie
-any polynomial                 -> POLYNOMIAL: the highest degree, first on a tie
-otherwise                      -> UNPROVEN, "measurement budget" if the total ran out
-                                  before every candidate was measured, else "no witness"
+any polynomial                 -> POLYNOMIAL: the highest degree, capped at
+                                  predicted_degree, first on a tie
+otherwise                      -> UNPROVEN, "measurement budget" if any measurement
+                                  has that reason, else "no witness"
 ```
 
 - `degree` and `growth_ratio` come from the chosen measurement; `measurements` are its
   points. `predicted_degree` is `ambiguity.degree + 1` when `T` is polynomial
-  ([04-theory.md](04-theory.md) section 9), else `None`. If a `POLYNOMIAL` verdict's
-  measured degree differs from the predicted one, `note` says so.
+  ([04-theory.md](04-theory.md) section 9), else `None`, on `POLYNOMIAL` and on
+  `UNPROVEN` after measuring. A `POLYNOMIAL` verdict's `degree` is the measured degree
+  capped at `predicted_degree`; if the measured (uncapped) degree differs from the
+  predicted one, `note` says so.
+- `program.widened_bound(tree)` is the largest count a widened counted loop stands for
+  (its maximum, or its minimum plus one if unbounded), or `None`.
 - An `UNPROVEN` verdict after measuring carries the first candidate and its points.
 - Order of the stop conditions: a pattern error before a size error before an analysis
   limit, so the same pattern always ends the same way.

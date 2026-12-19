@@ -49,7 +49,7 @@ Every pattern ends in exactly one of these.
 | `LINEAR` | Proven safe: steps are bounded by a constant times input length | Nothing further |
 | `POLYNOMIAL` | Measured growth of `n^k`, with `k >= 2` | Degree `k`, attack string, measurements |
 | `EXPONENTIAL` | Measured growth that multiplies with each extra pump | Growth ratio, attack string, measurements |
-| `UNPROVEN` | Neither proven linear nor measured super-linear | Reason, and the first candidate tried with its measurements, if any. Reasons: `analysis budget` (an analysis limit was hit), `too many paths` (finitely ambiguous, but some string has more than `MAX_LINEAR_PATHS` paths, open question T7), `no witness` (no candidate attack string, or none showed the growth), `measurement budget` (the total measurement steps ran out first) |
+| `UNPROVEN` | Neither proven linear nor measured super-linear | Reason, and the first candidate tried with its measurements, if any. Reasons: `analysis budget` (an analysis limit was hit), `too many paths` (finitely ambiguous, but some string has more than `MAX_LINEAR_PATHS` paths, open question T7), `no witness` (no candidate attack string, or none showed the growth), `measurement budget` (the step budget ended a measurement before it could fit: the total ran out, a run hit its limit while the steps were still growing faster than linearly, or the series stopped short of a widened counted loop's bound) |
 | `REJECTED: syntax` | Not a valid Python regex | Message, position |
 | `REJECTED: unsupported` | Valid Python regex using a construct Sisyphus does not model | Construct name, position |
 | `REJECTED: too large` | A limit on the pattern itself was hit: length, group nesting depth or compiled program size | Which limit, the value reached and the maximum |

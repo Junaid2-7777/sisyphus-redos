@@ -197,6 +197,35 @@ class ExponentialFitTests(unittest.TestCase):
         # Same shape, mean still about 1.99, but the last count is under 1000.
         self.assertIsNone(exponential_fit(consecutive([32, 64, 128, 256, 512, 999])))
 
+    def test_last_ratio_under_one_point_nine_fails(self) -> None:
+        # Ratios 2.2, 2.2, 2.0, 1.9, 1.86 (all exact on these integers): every one at
+        # least 1.5, the mean about 2.03, the last two within 5% of each other, but
+        # the last is under 1.9. A polynomial's ratios keep falling; an exponential's
+        # settle at 1.9 or more (docs/04-theory.md section 9).
+        steps = [100000, 220000, 484000, 968000, 1839200, 3420912]
+        ratios = [b / a for a, b in zip(steps, steps[1:])]
+        for got, wanted in zip(ratios, (2.2, 2.2, 2.0, 1.9, 1.86)):
+            self.assertAlmostEqual(got, wanted, places=12)
+        self.assertIsNone(exponential_fit(consecutive(steps)))
+
+    def test_last_two_ratios_must_agree_within_five_percent(self) -> None:
+        # Ratios 2, 2, 2, 4, then 4 * 1.049 or 4 * 1.051: only the agreement of the
+        # last two decides.
+        base = [1000, 2000, 4000, 8000, 32000]
+        self.assertIsNotNone(exponential_fit(consecutive(base + [32000 * 4.196])))
+        self.assertIsNone(exponential_fit(consecutive(base + [32000 * 4.204])))
+        # And falling by more than 5%: 4 then 3.7.
+        self.assertIsNone(exponential_fit(consecutive(base + [32000 * 3.7])))
+
+    def test_regression_fifth_power_is_not_exponential(self) -> None:
+        # Found by the M4 review: L ** 5 at L = 3, 5, ..., 13 (a two-character pump)
+        # has ratios (5/3) ** 5 = 12.9, 5.38, 3.46, 2.71, 2.31: all above 1.5, mean
+        # above 1.9, last count 371,293. Only the agreement rule rejects it: 2.31 is
+        # 15% below 2.71.
+        steps = [length ** 5 for length in (3, 5, 7, 9, 11, 13)]
+        points = tuple(Point(n, 2 * n + 1, s) for n, s in enumerate(steps, start=1))
+        self.assertIsNone(exponential_fit(points))
+
     def test_five_points_are_too_few(self) -> None:
         # Doubling up to 16384, but only four ratios.
         self.assertIsNone(exponential_fit(consecutive([1024, 2048, 4096, 8192, 16384])))
@@ -322,7 +351,8 @@ def spec_exponential(steps: Sequence[int]) -> Optional[float]:
     ratios = [b / a for a, b in zip(last, last[1:])]
     # The product of the five ratios telescopes to last[-1] / last[0].
     mean = (last[-1] / last[0]) ** 0.2
-    if min(ratios) >= 1.5 and mean >= 1.9 and last[-1] >= 1000:
+    settled = ratios[-1] >= 1.9 and abs(ratios[-1] / ratios[-2] - 1) <= 0.05
+    if min(ratios) >= 1.5 and mean >= 1.9 and last[-1] >= 1000 and settled:
         return mean
     return None
 

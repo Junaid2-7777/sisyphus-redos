@@ -26,7 +26,7 @@ limit compiles on any interpreter.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from sisyphus import limits, syntax
 from sisyphus.charset import CharSet, word_class
@@ -251,6 +251,30 @@ def _plan_loops(tree: syntax.Node) -> List[str]:
                     )
         pending.extend((child, multiplier) for child in reversed(_children(node)))
     return plan
+
+
+def widened_bound(tree: syntax.Node) -> Optional[int]:
+    """The largest count that a widened counted loop of the analysis program stands
+    for (its maximum, or its minimum plus one if unbounded), or None if no loop is
+    widened. Past strings of about this length the exact program can behave unlike
+    the widened one: ``a+a{0,1000}b`` is quadratic up to length 1000 and linear after.
+    Raises ``AnalysisBudgetExceeded`` exactly as ``build_program`` with ``analysis``
+    does."""
+    plan = _plan_loops(tree)
+    repeats: List[syntax.Repeat] = []
+    # The same pre-order as _plan_loops, which makes one plan entry per Repeat.
+    pending: List[syntax.Node] = [tree]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, syntax.Repeat):
+            repeats.append(node)
+        pending.extend(reversed(_children(node)))
+    largest: Optional[int] = None
+    for repeat, how in zip(repeats, plan):
+        if how == _WIDENED:
+            copies = repeat.max if repeat.max is not None else repeat.min + 1
+            largest = copies if largest is None else max(largest, copies)
+    return largest
 
 
 def _is_natural(repeat: syntax.Repeat) -> bool:
