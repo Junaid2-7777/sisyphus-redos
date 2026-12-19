@@ -11,7 +11,12 @@ from __future__ import annotations
 
 import bisect
 import string
-from typing import Callable, Dict, Iterable, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, Iterable, List, Optional, Tuple
+
+from sisyphus import limits
+
+if TYPE_CHECKING:
+    from sisyphus.budget import Budget
 
 MAX_CODE_POINT = 0x10FFFF
 
@@ -217,21 +222,34 @@ class CharSet:
         return "CharSet('[%s]')" % body
 
 
-class Intersections:
-    """Intersection with memory, for one analysis. An automaton reuses a few sets
-    many times, and one intersection of two large Unicode classes walks hundreds of
-    intervals. Kept per analysis, never global, so memory is freed with it."""
+class SetOperations:
+    """Intersection and union charged to a work budget, one unit per interval of each
+    operand, since that is what they walk. Intersections are remembered, because an
+    automaton reuses a few sets many times; a remembered one costs nothing. Memory is
+    bounded by ``MAX_CACHED_INTERVALS``: past it, results are not kept. Made per
+    analysis, never global, so memory is freed with it."""
 
-    def __init__(self) -> None:
+    def __init__(self, work: Budget) -> None:
+        self.work = work
         self._known: Dict[Tuple[CharSet, CharSet], CharSet] = {}
+        # Intervals held by remembered results; an empty result counts one.
+        self._cached = 0
 
-    def __call__(self, first: CharSet, second: CharSet) -> CharSet:
+    def intersect(self, first: CharSet, second: CharSet) -> CharSet:
         key = (first, second)
         found = self._known.get(key)
         if found is None:
+            self.work.spend(len(first.intervals) + len(second.intervals))
             found = first.intersect(second)
-            self._known[key] = found
+            size = max(1, len(found.intervals))
+            if self._cached + size <= limits.MAX_CACHED_INTERVALS:
+                self._known[key] = found
+                self._cached += size
         return found
+
+    def union(self, first: CharSet, second: CharSet) -> CharSet:
+        self.work.spend(len(first.intervals) + len(second.intervals))
+        return first.union(second)
 
 
 def _repr_code_point(code_point: int) -> str:

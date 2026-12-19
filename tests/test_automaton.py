@@ -880,6 +880,67 @@ class LimitTests(AutomatonTestCase):
         # Seven in all; walking each a state's jump separately would make twelve.
         self.assert_walk_steps("(?:a|a|a)b", 7)
 
+    def test_changing_the_loops_a_path_carries_costs_one_step_per_loop(self):
+        # a{0}a{0}b:  0 LOOP_INIT 0   1 LOOP_CHECK 0 (max 0, leave 5)   2-4 body
+        #             5 LOOP_INIT 1   6 LOOP_CHECK 1 (max 0, leave 10)  7-9 body
+        #             10 CHAR b   11 MATCH
+        # From the start: LOOP_INIT 0 (1, then carries loop 0: 1 more), LOOP_CHECK (1),
+        # LOOP_INIT 1 (1, then carries loops 0 and 1: 2 more), LOOP_CHECK (1), CHAR b
+        # (1): 8. After b: MATCH (1). 9 in all.
+        self.assert_walk_steps("a{0}a{0}b", 9)
+
+    def assert_transition_checks(self, pattern: str, checks: int) -> None:
+        program = analysis_program(pattern)
+        with mock.patch.object(limits, "MAX_TRANSITION_CHECKS", checks):
+            build_automaton(program, "match")
+        with mock.patch.object(limits, "MAX_TRANSITION_CHECKS", checks - 1):
+            with self.assertRaises(AnalysisBudgetExceeded) as caught:
+                build_automaton(program, "match")
+        self.assert_budget_error(caught.exception, "MAX_TRANSITION_CHECKS", checks - 1)
+        self.assertEqual(caught.exception.value, checks)
+
+    def test_each_path_end_considered_for_a_state_is_one_check(self):
+        # "ab": the start has one path end (CHAR a), a has one (CHAR b), b has one
+        # (MATCH). 3 checks.
+        self.assert_transition_checks("ab", 3)
+
+    def test_path_ends_are_checked_again_for_every_state_that_reaches_them(self):
+        # (?:a|a|a)b: the start has three ends, the three a's; each of the three a
+        # states has one, CHAR b; b has one, MATCH. 3 + 3 + 1 = 7.
+        self.assert_transition_checks("(?:a|a|a)b", 7)
+
+    def test_wide_alternation_under_a_star_stops_on_transition_checks(self):
+        # Regression from the second M3 review: 1,999 options under a star make 1,999
+        # states, each with 2,000 path ends to consider, 4 million in all. Building
+        # them took over 10 seconds with no limit reached.
+        pattern = "(?:" + "|".join(["a"] * 1999) + ")*"
+        with self.assertRaises(AnalysisBudgetExceeded) as caught:
+            build_automaton(analysis_program(pattern), "match")
+        self.assert_budget_error(caught.exception, "MAX_TRANSITION_CHECKS", 500_000)
+
+    def test_many_loops_carried_stop_on_walk_steps(self):
+        # Regression from the second M3 review: 2,000 loops initialised and never
+        # entered, then 1,024 paths through ten empty alternations, each carrying all
+        # of them through 400 more. Counting one step per instruction, this stayed
+        # inside the budget and took 6 seconds per automaton, since each step copied
+        # the set of loops carried.
+        pattern = "a{0}" * 2000 + "(?:|)" * 10 + "a{0}" * 400
+        with self.assertRaises(AnalysisBudgetExceeded) as caught:
+            build_automaton(analysis_program(pattern), "match")
+        self.assert_budget_error(caught.exception, "MAX_EPSILON_STEPS", 1_000_000)
+
+    def test_character_set_work_is_counted_while_building(self):
+        # "ab", one interval in each of [a], [b] and ANY. The start: [a] & ANY (2).
+        # After a: the label [a] & ANY is remembered from before (0), then [b] & ANY
+        # (2). After b: [b] & ANY, remembered (0). Total 4.
+        program = analysis_program("ab")
+        with mock.patch.object(limits, "MAX_CHARSET_WORK", 4):
+            build_automaton(program, "match")
+        with mock.patch.object(limits, "MAX_CHARSET_WORK", 3):
+            with self.assertRaises(AnalysisBudgetExceeded) as caught:
+                build_automaton(program, "match")
+        self.assert_budget_error(caught.exception, "MAX_CHARSET_WORK", 3)
+
     def test_long_walks_stop_on_the_step_budget(self):
         # Regression from the M3 review: every other limit holds here (1,024 paths
         # from each a state, about 3,000 SAVE instructions on each), yet without a

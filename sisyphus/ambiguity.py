@@ -8,7 +8,11 @@ budget raises ``AnalysisBudgetExceeded``; it never ends in "finite". "polynomial
 reached by measuring, never from this module (docs/04-theory.md section 7).
 
 The tests are the product-graph searches of docs/04-theory.md section 5.1, specified in
-docs/05-architecture.md section 5.3. Every graph algorithm here is iterative.
+docs/05-architecture.md section 5.3. Every graph algorithm here is iterative. Passes
+over T itself are bounded by its transitions, which ``MAX_TRANSITION_CHECKS`` bounds when
+T is built; the searches charge their work to ``MAX_PRODUCT_STEPS`` and
+``MAX_CHARSET_WORK``, and visit only transitions that can take part, so the steps they
+count are the work they do.
 
 T must have at most one transition from a state to any one target. ``build_automaton``
 guarantees it: two ε-paths to the same place take different copies.
@@ -19,10 +23,9 @@ from __future__ import annotations
 from collections import deque
 from typing import Callable, Dict, Hashable, List, NamedTuple, Optional, Sequence, Set, Tuple
 
-from sisyphus import limits
 from sisyphus.automaton import Automaton
-from sisyphus.charset import CharSet, Intersections
-from sisyphus.errors import AnalysisBudgetExceeded
+from sisyphus.budget import Budget
+from sisyphus.charset import CharSet, SetOperations
 
 FINITE = "finite"
 POLYNOMIAL = "polynomial"
@@ -63,7 +66,9 @@ class Ambiguity(NamedTuple):
 
 def analyse(automaton: Automaton) -> Ambiguity:
     """Classify ``automaton``. Raises ``AnalysisBudgetExceeded`` past
-    ``MAX_PAIR_NODES`` or ``MAX_TRIPLE_NODES`` explored product nodes."""
+    ``MAX_PAIR_NODES`` or ``MAX_TRIPLE_NODES`` explored product nodes,
+    ``MAX_PRODUCT_STEPS`` search steps or ``MAX_CHARSET_WORK`` units of character set
+    work."""
     edges = _edges(automaton)
     state_count = len(automaton.states)
     components = _strongly_connected(
@@ -80,15 +85,20 @@ def analyse(automaton: Automaton) -> Ambiguity:
     if not any(cyclic):
         return Ambiguity(FINITE, None, (), (), ())
 
-    intersect = _CountedIntersections(
-        Intersections(), _Budget("MAX_PRODUCT_STEPS", limits.MAX_PRODUCT_STEPS)
-    )
-    reads = _reads(edges)
-    eda = _find_eda(edges, components, component_of, cyclic, intersect, reads)
+    operations = SetOperations(Budget("MAX_CHARSET_WORK"))
+    intersect = _CountedIntersections(operations, Budget("MAX_PRODUCT_STEPS"))
+    reads = _reads(edges, operations)
+    # Per state, its transitions that stay in its own component: the only ones the
+    # pair search, and the first and third paths of the triple search, can take.
+    inside = [
+        [(target, label) for target, label in edges[state] if component_of[target] == home]
+        for state, home in enumerate(component_of)
+    ]
+    eda = _find_eda(inside, components, cyclic, intersect, reads)
     if eda:
         return Ambiguity(EXPONENTIAL, None, tuple(eda), (), ())
 
-    ida = _find_ida(edges, components, component_of, cyclic, intersect, reads)
+    ida = _find_ida(edges, inside, components, component_of, cyclic, intersect, reads)
     if not ida:
         return Ambiguity(FINITE, None, (), (), ())
     chain = _longest_chain(ida, edges, components, component_of)
@@ -98,15 +108,17 @@ def analyse(automaton: Automaton) -> Ambiguity:
 Edges = List[List[Tuple[int, CharSet]]]
 
 
-def _reads(edges: Edges) -> List[CharSet]:
+def _reads(edges: Edges, operations: SetOperations) -> List[CharSet]:
     """Per state, every character some transition out of it reads. Product nodes
     whose states read no character in common have no edges, and this finds them with
-    one intersection instead of one per combination of transitions."""
+    one intersection instead of one per combination of transitions. Equal labels are
+    merged once: many transitions of one state often share a label."""
     reads = []
     for transitions in edges:
-        union = CharSet()
-        for _, label in transitions:
-            union = union.union(label)
+        distinct = list(dict.fromkeys(label for _, label in transitions))
+        union = distinct[0] if distinct else CharSet()
+        for label in distinct[1:]:
+            union = operations.union(union, label)
         reads.append(union)
     return reads
 
@@ -170,36 +182,22 @@ def _strongly_connected(
 
 
 class _CountedIntersections:
-    """Intersection that spends one step of a budget per call: the work of a product
-    search is in these, whatever the number of nodes it visits."""
+    """Intersection that also spends one product search step per call. The searches
+    call it once per combination of transitions they try, so the steps count their
+    loops; the character set work counts the cost of each intersection."""
 
-    def __init__(self, intersect: Intersections, budget: _Budget) -> None:
-        self._intersect = intersect
-        self._budget = budget
+    def __init__(self, operations: SetOperations, steps: Budget) -> None:
+        self._operations = operations
+        self.steps = steps
 
     def __call__(self, first: CharSet, second: CharSet) -> CharSet:
-        self._budget.spend()
-        return self._intersect(first, second)
-
-
-class _Budget:
-    def __init__(self, name: str, maximum: int) -> None:
-        self.name = name
-        self.maximum = maximum
-        self.used = 0
-
-    def spend(self) -> None:
-        self.used += 1
-        if self.used > self.maximum:
-            raise AnalysisBudgetExceeded(
-                limits.LIMIT_NAMES[self.name], self.used, self.maximum
-            )
+        self.steps.spend()
+        return self._operations.intersect(first, second)
 
 
 def _find_eda(
-    edges: Edges,
+    inside: Edges,
     components: List[List[int]],
-    component_of: List[int],
     cyclic: List[bool],
     intersect: _CountedIntersections,
     reads: List[CharSet],
@@ -208,7 +206,7 @@ def _find_eda(
     grown from its diagonal, have a strongly connected part holding both a diagonal
     and an off-diagonal node? Then two paths leave a state together, separate, and
     return to it on the same string."""
-    budget = _Budget("MAX_PAIR_NODES", limits.MAX_PAIR_NODES)
+    budget = Budget("MAX_PAIR_NODES")
     findings: List[EdaFinding] = []
     for index, members in enumerate(components):
         if not cyclic[index]:
@@ -226,12 +224,8 @@ def _find_eda(
                 if first != second and intersect(reads[first], reads[second]).is_empty():
                     product[pair] = found
                     return found
-                for target_a, label_a in edges[first]:
-                    if component_of[target_a] != index:
-                        continue
-                    for target_b, label_b in edges[second]:
-                        if component_of[target_b] != index:
-                            continue
+                for target_a, label_a in inside[first]:
+                    for target_b, label_b in inside[second]:
                         common = intersect(label_a, label_b)
                         if not common.is_empty():
                             found.append(((target_a, target_b), common))
@@ -246,10 +240,10 @@ def _find_eda(
             on_diagonal = sorted(pair for pair in part if pair[0] == pair[1])
             if not on_diagonal or all(pair[0] == pair[1] for pair in part):
                 continue
-            inside = set(part)
+            in_part = set(part)
             home = on_diagonal[0]
-            there = _shortest(home, lambda pair: pair[0] != pair[1], pair_edges, inside)
-            back = _shortest(there[-1][0], lambda pair: pair == home, pair_edges, inside)
+            there = _shortest(home, lambda pair: pair[0] != pair[1], pair_edges, in_part)
+            back = _shortest(there[-1][0], lambda pair: pair == home, pair_edges, in_part)
             steps = there[1:] + back[1:]
             pairs = [home] + [pair for pair, _ in steps]
             findings.append(
@@ -295,6 +289,7 @@ def _shortest(start, is_goal, node_edges, allowed) -> List[tuple]:
 
 def _find_ida(
     edges: Edges,
+    inside: Edges,
     components: List[List[int]],
     component_of: List[int],
     cyclic: List[bool],
@@ -305,7 +300,7 @@ def _find_ida(
     ``p``: is ``(p, q, q)`` reachable from ``(p, p, q)`` in the triple product? Pairs
     inside one component need no search: there IDA would imply EDA, which the caller
     has ruled out. One finding per ordered pair of components is enough."""
-    budget = _Budget("MAX_TRIPLE_NODES", limits.MAX_TRIPLE_NODES)
+    budget = Budget("MAX_TRIPLE_NODES")
     reaches = _component_reach(edges, components, component_of)
     findings: List[IdaFinding] = []
     order = [index for index in range(len(components)) if cyclic[index]]
@@ -317,8 +312,8 @@ def _find_ida(
             if to_index == from_index or not (reaches[from_index] >> to_index) & 1:
                 continue
             finding = _ida_between(
-                edges, components, component_of, reaches, from_index, to_index, budget,
-                intersect, reads,
+                edges, inside, components, component_of, reaches, from_index, to_index,
+                budget, intersect, reads,
             )
             if finding is not None:
                 findings.append(finding)
@@ -344,20 +339,34 @@ def _component_reach(
 
 def _ida_between(
     edges: Edges,
+    inside: Edges,
     components: List[List[int]],
     component_of: List[int],
     reaches: List[int],
     from_index: int,
     to_index: int,
-    budget: _Budget,
+    budget: Budget,
     intersect: _CountedIntersections,
     reads: List[CharSet],
 ) -> Optional[IdaFinding]:
-    def middle_allowed(state: int) -> bool:
-        component = component_of[state]
-        return bool((reaches[from_index] >> component) & 1) and bool(
-            (reaches[component] >> to_index) & 1
-        )
+    # Per middle state, the transitions the middle path may take: to a component
+    # between the two, reachable from the first and reaching the second. Listed when
+    # first needed, one step per transition looked at.
+    middle_moves: Dict[int, List[Tuple[int, CharSet]]] = {}
+
+    def moves_of_middle(state: int) -> List[Tuple[int, CharSet]]:
+        found = middle_moves.get(state)
+        if found is None:
+            found = []
+            for target, label in edges[state]:
+                intersect.steps.spend()
+                component = component_of[target]
+                if (reaches[from_index] >> component) & 1 and (
+                    reaches[component] >> to_index
+                ) & 1:
+                    found.append((target, label))
+            middle_moves[state] = found
+        return found
 
     def triple_edges(triple):
         first, middle, third = triple
@@ -366,18 +375,12 @@ def _ida_between(
             return found
         # The first and third paths are held to one component each, so they are
         # paired first; the middle path, which may be anywhere between, comes last.
-        for target_a, label_a in edges[first]:
-            if component_of[target_a] != from_index:
-                continue
-            for target_c, label_c in edges[third]:
-                if component_of[target_c] != to_index:
-                    continue
+        for target_a, label_a in inside[first]:
+            for target_c, label_c in inside[third]:
                 common = intersect(label_a, label_c)
                 if common.is_empty():
                     continue
-                for target_b, label_b in edges[middle]:
-                    if not middle_allowed(target_b):
-                        continue
+                for target_b, label_b in moves_of_middle(middle):
                     shared = intersect(common, label_b)
                     if not shared.is_empty():
                         found.append(((target_a, target_b, target_c), shared))

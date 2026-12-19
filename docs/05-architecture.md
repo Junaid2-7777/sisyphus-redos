@@ -369,11 +369,21 @@ again only by its `LOOP_INIT`, which sits outside it, so its activations on one 
 bounded by the iterations of the loops around it.
 
 That bounds each walk, not the work: a walk can have up to `MAX_EPSILON_PATHS` paths,
-each as long as the program. So every instruction a walk dispatches counts toward
-`MAX_EPSILON_STEPS`, summed over all the walks of one automaton, and going over raises
-`AnalysisBudgetExceeded`. Walks are cached by their start address after following any
-`JMP`s, since a jump changes nothing a walk carries: the options of an alternation all
-end in a jump to the same place, and share one walk.
+each as long as the program. So every instruction a walk dispatches counts one step
+toward `MAX_EPSILON_STEPS`, summed over all the walks of one automaton. `LOOP_INIT`,
+`LOOP_ITER` and `ITER_OPTIONAL` build new sets of the loops the path carries, which
+copies them, so each also counts one more step per loop in the sets it leaves.
+Going over raises `AnalysisBudgetExceeded`. Walks are cached by their start address
+after following any `JMP`s, since a jump changes nothing a walk carries: the options
+of an alternation all end in a jump to the same place, and share one walk.
+
+A cached walk is still read again by every state that starts it, so each path end
+considered for a state counts one check toward `MAX_TRANSITION_CHECKS`. That also
+bounds the transitions of `T`, and so every later pass over them. Intersections, here
+and in section 5.3, go through `charset.SetOperations`: each one not remembered costs
+one unit of `MAX_CHARSET_WORK` per interval of its two operands, and is remembered
+until the remembered results hold `MAX_CACHED_INTERVALS` intervals. One budget of each
+kind is made per automaton built.
 
 **Ends of a path.** A path from source `s` ends usefully when:
 
@@ -431,10 +441,18 @@ position comes before the attempts at the positions after it.
 
 All graph algorithms are iterative. Exceeding `MAX_PAIR_NODES` or `MAX_TRIPLE_NODES`
 explored product nodes raises `AnalysisBudgetExceeded`. So does exceeding
-`MAX_PRODUCT_STEPS`, which counts the work at the nodes: one step per pair of
-character sets intersected, in either product. A node whose states read no character
-in common (the union of each state's outgoing labels) has no edges, and is settled by
-that one intersection. A pair node counts once per
+`MAX_PRODUCT_STEPS`, which counts the work at the nodes. The searches only loop over
+transitions that can take part: for the pair search and the first and third paths of
+the triple search, each state's transitions inside its own component, listed once;
+for the middle path, the transitions to a component reachable from `p`'s and reaching
+`q`'s, listed for each state the first time a search needs it, one step per
+transition looked at. Each combination of transitions tried is one intersection and
+one step. Before that, a node off the diagonal is checked against what its states
+read (the union of each state's outgoing labels, equal labels merged first): one
+intersection for a pair node, two for a triple node, and a node whose states read no
+character in common has no edges. Diagonal pair nodes skip the check. Unions and
+intersections also count toward `MAX_CHARSET_WORK`, as in section 5.2, with a budget of
+their own per analysis. A pair node counts once per
 component of `T` it is explored in, summed over the components. A triple node counts
 once per search it is reached in, summed over the searches. Every IDA pair of
 components the search finds gets its finding.

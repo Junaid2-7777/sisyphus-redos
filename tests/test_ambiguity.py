@@ -1072,6 +1072,45 @@ class TestBudget(AmbiguityAssertions):
             self.analyse_case(TWO_SEPARATE_FINDINGS)
         self.assert_budget_exceeded(TWO_SEPARATE_FINDINGS, "MAX_TRIPLE_NODES", 3)
 
+    def test_character_set_work_on_a_crossing_into_another_loop(self):
+        # CROSSING_ON_A_INTO_B_LOOP, one interval per label. What each state reads:
+        # 0 has two labels, both [a], so one distinct label and no union; 1 has [b].
+        # Pair product: [b] & [b] (2), [a] & [a] (2). Triple product: [a] & [b] (2),
+        # empty, then that & [a] (0 + 1). 7 in all.
+        case = CROSSING_ON_A_INTO_B_LOOP
+        with patched_limit("MAX_CHARSET_WORK", 7):
+            self.analyse_case(case)
+        self.assert_budget_exceeded(case, "MAX_CHARSET_WORK", 6)
+
+    def test_transitions_that_leave_the_searched_components_cost_nothing(self):
+        # Regression from the second M3 review: a b separates (?:aa)* from a loop of
+        # 251 a's, and the last state of that loop has 1,990 more exits to single
+        # characters. The searches ignore transitions leaving their components, but
+        # walked past every one of them without counting it: 2 minutes, every
+        # budget unspent. Only one word, a^n, can loop in both, and only after the b,
+        # so the answer is finite. The searches now see only the transitions that can
+        # take part, so this costs what the same pattern without the exits costs.
+        pattern = (
+            "(?:aa)*(?:b(?:" + "a" * 251 + ")*"
+            + "".join("|" + chr(0x1000 + k) for k in range(1990)) + ")"
+        )
+        built = build_automaton(build_program(parse(pattern, ""), analysis=True), "match")
+        self.assertEqual(analyse(built).kind, "finite")
+
+    def test_many_large_classes_stop_on_character_set_work(self):
+        # Regression from the second M3 review: two cycles, of 101 and 99 classes, each
+        # class \w without one CJK character, all different. Each pair node intersects
+        # two new 771-interval sets, and every result was remembered: 2.3 GB.
+        first = "".join("[^\\W%s]" % chr(0x4E00 + i) for i in range(101))
+        second = "".join("[^\\W%s]" % chr(0x4E00 + 101 + i) for i in range(99))
+        built = build_automaton(
+            build_program(parse("(?:%s|%s)*" % (first, second), ""), analysis=True),
+            "match",
+        )
+        with self.assertRaises(AnalysisBudgetExceeded) as caught:
+            analyse(built)
+        self.assertEqual(caught.exception.limit, "character set work")
+
     def test_wide_disjoint_loops_finish_within_the_budgets(self):
         # Regression from the M3 review: 40 alternatives in each of two loops on
         # disjoint letters took 110 s while visiting few product nodes, because the

@@ -282,7 +282,15 @@ depends on what it bounds:
   `REJECTED: too large` with the limit's name and value.
 - A limit on the analysis (marked *analysis* below) means the pattern was fine but the
   analysis could not finish: the outcome is `UNPROVEN` with the reason
-  `analysis budget`, never `LINEAR`.
+  `analysis budget`, never `LINEAR`. The one exception is the counted repeat copies:
+  past them a loop whose body cannot match the empty string is widened and the analysis
+  goes on, and only a loop whose body can ends `UNPROVEN`.
+- The analysis limits count work, not only size: every loop in the analysis is either
+  bounded by a size limit or charged to a work limit, one unit per iteration, so that
+  each work limit bounds time. The times given are measured on one machine for the
+  costliest kind of unit, and are a guide, not a promise. The costliest patterns found
+  so far take 3.3 seconds per mode to finish or reach a limit
+  ([12-open-questions.md](12-open-questions.md) T9).
 - The measurement limits end measurement early: `UNPROVEN` with the reason
   `measurement budget` ([05-architecture.md](05-architecture.md) section 5.7).
 - The scan file size skips the file, with a note.
@@ -297,16 +305,16 @@ depends on what it bounds:
 | Automaton states (*analysis*) | 4,000 | Bounds the pair product to 16 million entries at worst |
 | Pair-product nodes explored (*analysis*) | 2,000,000 | Bounds the exponential test |
 | Triple-product nodes explored (*analysis*) | 2,000,000 | Bounds the polynomial test |
-| Product search steps (*analysis*) | 2,000,000 | Bounds the work at the product nodes, which the node limits do not: one step per pair of character sets intersected. About 2.5 seconds at most |
+| Product search steps (*analysis*) | 2,000,000 | Bounds the work at the product nodes, which the node limits do not: one step per combination of transitions tried, and one per check of what a node's states read. About 2.5 seconds at most |
 | Steps per measurement run | 500,000 | Bounds the time to produce a verdict |
 | Total measurement steps per pattern | 5,000,000 | Same. Roughly a few seconds of pure Python at worst |
 | ε-paths from any one point (*analysis*) | 2,000 | Bounds automaton construction on patterns built from nested empty alternatives |
-| ε-walk steps (*analysis*) | 1,000,000 | Bounds the length of those paths, summed over every walk of one automaton. About 2.5 seconds at most |
+| ε-walk steps (*analysis*) | 1,000,000 | Bounds the length of those paths, summed over every walk of one automaton: one step per instruction, and one more per loop the path carries after an instruction that changes them. About 2.5 seconds at most |
+| Automaton transition checks (*analysis*) | 500,000 | Bounds building the transitions of `T`: one check per state and ε-path end considered. Also bounds the number of transitions, which later passes walk. About 1.5 seconds at most |
+| Character set work (*analysis*) | 5,000,000 | Bounds intersections and unions of character sets, which walk the sets' intervals: one unit per interval of each operand, per automaton built and per ambiguity test. A Unicode class such as `\w` has 771 intervals. About 1.5 seconds at most |
+| Cached set intervals | 500,000 | Not an outcome: bounds the memory of remembered intersections. Past it, new results are worked out again each time, and charged again |
 | Candidate attack strings tried | 20 | Bounds measurement work |
 | Scan file size | 5 MiB | Larger files are reported and skipped |
-
-When an analysis limit is hit after parsing succeeded, the outcome is `UNPROVEN` with the
-reason `analysis budget`, not `LINEAR`.
 
 ## 10. Out of scope for this version
 

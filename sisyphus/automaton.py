@@ -13,7 +13,8 @@ keep two ε-paths from one source to the same place as two paths, which is what 
 ``(a+)+`` exponential. The construction is in docs/05-architecture.md section 5.2.
 
 Every walk uses an explicit stack, and both the number of ε-paths from one point and
-the number of states are capped, so construction ends on any program.
+the number of states are capped, so construction ends on any program. Its work is
+charged to three budgets: walk steps, transition checks and character set work.
 """
 
 from __future__ import annotations
@@ -21,7 +22,8 @@ from __future__ import annotations
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
 from sisyphus import limits, syntax
-from sisyphus.charset import CharSet, Intersections
+from sisyphus.budget import Budget
+from sisyphus.charset import CharSet, SetOperations
 from sisyphus.errors import AnalysisBudgetExceeded
 from sisyphus.program import (
     ASSERT,
@@ -85,8 +87,8 @@ class _Side(NamedTuple):
     chars: CharSet
     edge: bool
 
-    def narrow(self, other: _Side, intersect: Intersections) -> _Side:
-        return _Side(intersect(self.chars, other.chars), self.edge and other.edge)
+    def narrow(self, other: _Side, operations: SetOperations) -> _Side:
+        return _Side(operations.intersect(self.chars, other.chars), self.edge and other.edge)
 
     def possible(self) -> bool:
         return self.edge or not self.chars.is_empty()
@@ -109,11 +111,14 @@ class _PathEnd(NamedTuple):
 
 def build_automaton(program: Program, mode: str) -> Automaton:
     """Build ``T`` for an analysis program. Raises ``AnalysisBudgetExceeded`` past
-    ``MAX_EPSILON_PATHS`` ε-paths from one point or ``MAX_AUTOMATON_STATES`` states."""
+    ``MAX_EPSILON_PATHS`` ε-paths from one point, ``MAX_AUTOMATON_STATES`` states,
+    ``MAX_EPSILON_STEPS`` walk steps, ``MAX_TRANSITION_CHECKS`` transition checks or
+    ``MAX_CHARSET_WORK`` units of character set work."""
     if mode not in MODES:
         raise ValueError("mode must be one of %s, not %r" % (", ".join(MODES), mode))
-    intersect = Intersections()
-    walks = _Walks(program, intersect)
+    operations = SetOperations(Budget("MAX_CHARSET_WORK"))
+    checks = Budget("MAX_TRANSITION_CHECKS")
+    walks = _Walks(program, operations)
     states: List[State] = []
     transitions: List[Tuple[Transition, ...]] = []
     accepts: List[Tuple[Accept, ...]] = []
@@ -144,18 +149,21 @@ def build_automaton(program: Program, mode: str) -> Automaton:
         found_accepts: List[Accept] = []
         copies_used: Dict[Tuple[int, CharSet], int] = {}
         for end in walks.from_address(start):
+            checks.spend()
             if consumed is None:
                 if not end.before.edge:
                     continue
                 label: Optional[CharSet] = None
             else:
-                label = intersect(consumed, end.before.chars)
+                label = operations.intersect(consumed, end.before.chars)
                 if label.is_empty():
                     continue
             if end.instruction is None:
                 found_accepts.append(Accept(label, end.after.chars, end.after.edge))
                 continue
-            charset = intersect(program.instructions[end.instruction][1], end.after.chars)
+            charset = operations.intersect(
+                program.instructions[end.instruction][1], end.after.chars
+            )
             if charset.is_empty():
                 continue
             arrival = (end.instruction, charset)
@@ -227,11 +235,11 @@ class _Walks:
     not depend on where the walk came from: the source only filters them, by what it
     allows before the position."""
 
-    def __init__(self, program: Program, intersect: Intersections) -> None:
+    def __init__(self, program: Program, operations: SetOperations) -> None:
         self._program = program
-        self._intersect = intersect
-        # Instructions dispatched by every walk so far, against MAX_EPSILON_STEPS.
-        self._steps = 0
+        self._operations = operations
+        # Shared by every walk of one automaton.
+        self._steps = Budget("MAX_EPSILON_STEPS")
         self._loop_bounds: Dict[int, Tuple[int, Optional[int]]] = {}
         for instruction in program.instructions:
             if instruction[0] == LOOP_CHECK:
@@ -275,13 +283,7 @@ class _Walks:
         while pending:
             pc, fresh, started, before, after = pending.pop()
             while True:
-                self._steps += 1
-                if self._steps > limits.MAX_EPSILON_STEPS:
-                    raise AnalysisBudgetExceeded(
-                        limits.LIMIT_NAMES["MAX_EPSILON_STEPS"],
-                        self._steps,
-                        limits.MAX_EPSILON_STEPS,
-                    )
+                self._steps.spend()
                 instruction = code[pc]
                 op = instruction[0]
                 if op == CHAR or op == MATCH:
@@ -297,6 +299,8 @@ class _Walks:
                 elif op == LOOP_INIT:
                     fresh = fresh | {instruction[1]}
                     started = started - {instruction[1]}
+                    # Building the new sets copies every loop they hold.
+                    self._steps.spend(len(fresh) + len(started))
                     pc += 1
                 elif op == LOOP_CHECK:
                     loop, minimum, maximum, greedy, body, leave = instruction[1:7]
@@ -317,6 +321,7 @@ class _Walks:
                         if loop in started:
                             break
                         started = started | {loop}
+                    self._steps.spend(len(fresh) + len(started))
                     pc += 1
                 elif op == ITER_MANDATORY:
                     pc += 1
@@ -325,13 +330,14 @@ class _Walks:
                     if loop in started:
                         break
                     started = started | {loop}
+                    self._steps.spend(len(fresh) + len(started))
                     pc += 1
                 elif op == ASSERT:
                     branches = self._assertion(instruction[1])
                     live = []
                     for need_before, need_after in branches:
-                        narrowed_before = before.narrow(need_before, self._intersect)
-                        narrowed_after = after.narrow(need_after, self._intersect)
+                        narrowed_before = before.narrow(need_before, self._operations)
+                        narrowed_after = after.narrow(need_after, self._operations)
                         if narrowed_before.possible() and narrowed_after.possible():
                             live.append((narrowed_before, narrowed_after))
                     if not live:

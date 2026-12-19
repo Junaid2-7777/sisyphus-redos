@@ -37,8 +37,21 @@ MAX_TRIPLE_NODES = 2_000_000
 
 # The node limits above bound how many product nodes are visited, not the work at each
 # one, which grows with the transitions of the states involved. This bounds that work:
-# one step per pair of character sets intersected in either product search.
+# one step per combination of transitions tried, and one per check of what a node's
+# states read, in either product search.
 MAX_PRODUCT_STEPS = 2_000_000
+
+# Building T considers every path end of a state's epsilon walk, for every state that
+# shares the walk: one check each. Also bounds the transitions later passes walk.
+MAX_TRANSITION_CHECKS = 500_000
+
+# Intersections and unions walk the intervals of both sets, and a Unicode class has
+# hundreds. One unit per operand interval, per automaton built and per ambiguity test.
+MAX_CHARSET_WORK = 5_000_000
+
+# Not an outcome: remembered intersections stop here, to bound memory. Results past it
+# are worked out, and charged, every time.
+MAX_CACHED_INTERVALS = 500_000
 
 # Bounds one run of the reference matcher on one candidate attack string.
 MAX_STEPS_PER_RUN = 500_000
@@ -50,7 +63,8 @@ MAX_TOTAL_STEPS = 5_000_000
 MAX_EPSILON_PATHS = 2_000
 
 # The path limit above does not bound how long each path is. This bounds the
-# instructions the epsilon walks dispatch while one automaton is built.
+# instructions the epsilon walks dispatch while one automaton is built, plus one per
+# loop a path carries after an instruction that changes them, since that copies them.
 MAX_EPSILON_STEPS = 1_000_000
 
 # Bounds how many candidate attack strings are measured.
@@ -68,6 +82,9 @@ LIMIT_NAMES = {
     "MAX_PAIR_NODES": "pair-product nodes",
     "MAX_TRIPLE_NODES": "triple-product nodes",
     "MAX_PRODUCT_STEPS": "product search steps",
+    "MAX_TRANSITION_CHECKS": "automaton transition checks",
+    "MAX_CHARSET_WORK": "character set work",
+    "MAX_CACHED_INTERVALS": "cached set intervals",
     "MAX_STEPS_PER_RUN": "steps per run",
     "MAX_TOTAL_STEPS": "total steps",
     "MAX_EPSILON_PATHS": "epsilon paths",
