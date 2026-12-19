@@ -510,11 +510,11 @@ to the limits named below and raises `AnalysisBudgetExceeded` past them.
 **Alphabet (`alphabet.py`).** `atoms(automaton) -> Tuple[CharSet, ...]` partitions every
 code point into *atoms*: non-empty sets such that each character set that appears in
 `T` (every state's set, every transition label, every `Accept`'s `label` when not
-`None` and its `next_chars`) either contains an atom or is disjoint from it. Two
+`None` and its `next_chars`, including those of `initial_accepts`) either contains an atom or is disjoint from it. Two
 characters in the same atom are therefore interchangeable everywhere in `T`. The atoms
 are built by refinement: start from the one atom `ANY`; for each distinct set `L` of
 `T`, in the order first met (states, then transitions, then accepts, each in index
-order), replace each atom `A` by `A ∩ L` and `A − L`, dropping empty parts. The result
+order, then `initial_accepts`), replace each atom `A` by `A ∩ L` and `A − L`, dropping empty parts. The result
 is sorted by smallest code point. Set operations are charged to `MAX_CHARSET_WORK`;
 more than `MAX_ALPHABET_ATOMS` atoms raises. A search over strings uses one character
 per atom, `chr(atom.sample())`.
@@ -571,8 +571,11 @@ total-failure search below.
   suffix qualifies if the pumped configuration's flag is false.
 - **Fallback suffixes**, used only when no total-failure suffix exists: the same search
   restricted to the *pumped states* (the states on the finding's paths: both cycles for
-  EDA, all three paths for IDA), with accepts of other states ignored; then the empty
-  suffix.
+  EDA, all three paths for IDA), with accepts of other states ignored; then each
+  one-character suffix, one per atom in order; then the empty suffix. The one-character
+  suffixes cover patterns that always match in the end but are slow on the way:
+  `a*a*a*a*$` in search mode matches the empty string at the end of any input, yet
+  `'a' * n + '!'` costs about `n^4` steps first.
 - **Cost.** Each configuration expanded on one character, and each character read while
   pumping, costs `1 + sum over its states s of (len(transitions[s]) +
   len(accepts[s]))` steps of `MAX_SET_SEARCH_STEPS`; each transition the prefix search
@@ -601,7 +604,8 @@ Implements [04-theory.md](04-theory.md) section 9. Steps come from `matcher.run`
   consecutive `n`: the geometric mean of the last five ratios `s(n+1) / s(n)` if the
   rule holds on the last six points, else `None`.
 - `polynomial_fit(points) -> Optional[Tuple[int, float]]`, a pure function over points
-  at doubling `n`: `(degree, last slope)` if the rule holds, else `None`.
+  in increasing `n`: `(degree, last slope)` if the rule holds, else `None`. Slopes are
+  taken over the attack string's length.
 - `measure(program, mode, candidate, budget) -> Measurement`. `Measurement` holds `kind`
   (`"exponential"`, `"polynomial"` or `"not confirmed"`), `ratio`, `degree`, the
   `points` of the series that decided it, and for `"not confirmed"` a `reason`:
@@ -610,10 +614,17 @@ Implements [04-theory.md](04-theory.md) section 9. Steps come from `matcher.run`
   up to `EXPONENTIAL_PUMPS` (40). It stops as soon as `exponential_fit` succeeds, at the
   first run the per-run budget stops, or when the next attack string would be longer
   than `MAX_ATTACK_LENGTH`.
-- **Polynomial series**, for every candidate not found exponential: `n = 1, 2, 4, 8,
-  ...`, reusing any run the exponential series already made at the same `n`. It stops
-  at the first run the per-run budget stops, or past `MAX_ATTACK_LENGTH`; then
-  `polynomial_fit` decides on all its points.
+- **Polynomial series**, for every candidate not found exponential: `n = 1`, then
+  `max(n + 1, ceil(sqrt(2) * n))` (1, 2, 3, 5, 8, 12, 17, ...), reusing any run the
+  exponential series already made at the same `n`. It stops at the first run the
+  per-run budget stops, past `MAX_ATTACK_LENGTH`, or as soon as the last two slopes
+  between points of at least 1000 steps are both below 1.3 (`SMALLEST_SLOPE -
+  SLOPE_AGREEMENT`); then `polynomial_fit` decides on all its points. The early stop is
+  a cost rule, not a proof: a flat series run to the per-run limit costs about
+  2,000,000 steps, so without it unanchored `(a+)+`, whose candidates are all linear,
+  spends the whole total on its first three candidates. If it fails after the per-run budget stopped the series and the last
+  slope between points of at least 1000 steps was at least 1.6, the reason is
+  `"measurement budget"`; otherwise `"no growth"`.
 - **Running out.** Each run gets `budget.allowance` as its `budget`. A run the matcher
   stops (`BudgetExceeded`) is charged its full allowance and gives no point. If that
   allowance was smaller than `MAX_STEPS_PER_RUN`, the total ran out: the series ends

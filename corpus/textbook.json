@@ -1,0 +1,138 @@
+[
+  {
+    "pattern": "(a+)+$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 2"
+  },
+  {
+    "pattern": "(a|a)*$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 2"
+  },
+  {
+    "pattern": "(a|aa)+$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 2 (about 1.6 per character, so the two-character pump of its EDA finding grows by about 2.6)"
+  },
+  {
+    "pattern": "(a*)*$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 2"
+  },
+  {
+    "pattern": "(x(a*)*)*$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 5.2, the empty-iteration case"
+  },
+  {
+    "pattern": "^(\\w+\\s?)*$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 2"
+  },
+  {
+    "pattern": "(?:x+x+)+y",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 2"
+  },
+  {
+    "pattern": "(a|b|ab)*$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 7"
+  },
+  {
+    "pattern": "(\\d+)*\\.",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 7"
+  },
+  {
+    "pattern": "(a+)+b|a*c",
+    "mode": "search",
+    "flags": "",
+    "outcome": "EXPONENTIAL",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 6, exponential although the input matches"
+  },
+  {
+    "pattern": "\\s+$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "POLYNOMIAL",
+    "degree": 2,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 3, about 4x per doubling"
+  },
+  {
+    "pattern": ".*.*=.*",
+    "mode": "search",
+    "flags": "",
+    "outcome": "POLYNOMIAL",
+    "degree": 3,
+    "source": "docs/06-test-plan.md section 6.3; growth measured on CPython 3.14.7 in docs/10-experiments.md section 3, about 8x per doubling; theory section 9 predicts 4, the measured 3 is the expected verdict"
+  },
+  {
+    "pattern": "a*a*a*a*$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "POLYNOMIAL",
+    "degree": 4,
+    "source": "docs/06-test-plan.md section 6.3 (\"degree 4 or 5\"); degree 4 measured on the reference matcher by the rule of docs/04-theory.md section 9 in docs/10-experiments.md section 9"
+  },
+  {
+    "pattern": "(.*a){8}$",
+    "mode": "search",
+    "flags": "",
+    "outcome": "UNPROVEN",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3 (\"high degree\"); docs/10-experiments.md section 9: within the step budget the slopes do not settle, so the rule of docs/04-theory.md section 9 cannot fit a degree (reason measurement budget)"
+  },
+  {
+    "pattern": "\\s+$",
+    "mode": "fullmatch",
+    "flags": "",
+    "outcome": "LINEAR",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; from theory: without search's retry, T has one path per string"
+  },
+  {
+    "pattern": "(a+)+",
+    "mode": "search",
+    "flags": "",
+    "outcome": "UNPROVEN",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; measured flat in docs/10-experiments.md section 4; open question T1 decided (a): ambiguous patterns are never LINEAR"
+  },
+  {
+    "pattern": "(xa*)*$",
+    "mode": "match",
+    "flags": "",
+    "outcome": "LINEAR",
+    "degree": null,
+    "source": "docs/06-test-plan.md section 6.3; measured flat in docs/10-experiments.md section 5.2; in match mode T is unambiguous"
+  }
+]

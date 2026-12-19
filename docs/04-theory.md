@@ -327,9 +327,16 @@ lower-order terms at small `n`. A polynomial cannot pass by accident, because th
 structural EDA finding is required as well: a pattern with IDA only is never reported as
 exponential.
 
-**Polynomial.** Uses doubling: `n0, 2*n0, 4*n0, ...` while inside the budget.
+**Polynomial.** Grows `n` by a factor of about `sqrt(2)`: `n = 1`, then
+`max(n + 1, ceil(sqrt(2) * n))`, giving 1, 2, 3, 5, 8, 12, 17, ..., while inside the
+budget. Doubling was the first plan, but inside a per-run budget of 500,000 steps it
+gives too few points for degree 4 and up: `a*a*a*a*$` reaches only three points over 1000
+steps, with slopes 3.04 and 3.76 (measured 19 December 2026).
 
-- The local slope is `log2(s(2n) / s(n))`.
+- The local slope between two points is `log(s_b / s_a) / log(L_b / L_a)`, where `L` is
+  the attack string's length. Using the length instead of `n` takes the prefix and
+  suffix into account, which makes the slopes settle sooner: for `a*a*a*a*$` the last
+  three slopes are 3.67, 4.00 and 4.24 by length, against 3.17, 3.63 and 3.97 by `n`.
 - Requires at least three points with `s >= 1000`, the last two slopes within 0.3 of
   each other, and the last slope at least 1.6.
 - The reported degree is the last slope rounded to the nearest integer, halves up.
@@ -344,12 +351,19 @@ checks so far: `\s+$` in `search` mode has `d = 1` and times quadruple on doubli
 `.*.*=.*` has `d = 2` and times go up eightfold on doubling.
 
 If the measured degree and the predicted degree disagree, the verdict reports the
-**measured** one and adds a note. The test suite treats any such disagreement on the
-corpus as a failure to investigate.
+**measured** one and adds a note. The prediction is an upper bound for a failing
+attack: the deepest chain can need characters that make the string match. `.*.*=.*` in
+`search` mode has a chain of `d = 3` (the third `.*` is reached only through `=`), so
+theory predicts 4, but a string with `=` in it matches, and the attack without `=`
+measures degree 3. The test suite treats a measured degree *above* the prediction as a
+failure to investigate; one below it is recorded in the corpus with its note.
 
 **Budget.** Each run stops at the per-run step limit. All runs for one pattern share a
 total limit. A candidate that cannot produce enough points inside the budget is not
-confirmed. That is `UNPROVEN` with reason `measurement budget`.
+confirmed. That is `UNPROVEN` with reason `measurement budget` when the total ran out,
+or when the per-run limit stopped a polynomial series whose last slope was already at
+least 1.6: the steps were growing faster than linearly, but not for long enough to fit.
+A series that stops with a smaller slope shows no growth.
 
 ## 10. Confirming on the real engine
 

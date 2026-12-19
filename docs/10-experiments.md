@@ -156,8 +156,43 @@ To do during the build, as tests.
 - Lazy quantifier variants of every exponential case.
 - Whether CPython's prefix and character-set search optimisations ever lower the degree
   of a polynomial case below what the model predicts.
-- The exact degree of `a*a*a*a*$` and `(.*a){8}$`, using step counts from the reference
-  matcher. The matcher exists (M2), but `tests/test_matcher_experiments.py` only bounds
-  `a*a*a*a*$` (steeper than degree 2, at most degree 5) and does not run `(.*a){8}$`.
+- The exact degree of `a*a*a*a*$` and `(.*a){8}$`: done, as the measurement rules see it
+  on the reference matcher, in section 9.
 - Speed of the reference matcher in steps per second, to set the step budgets from data.
 - Time to build the Unicode class tables on first use.
+
+## 9. Degrees of `a*a*a*a*$` and `(.*a){8}$` on the reference matcher
+
+19 December 2026. Step counts from `sisyphus.matcher.run` on the exact program in
+`search` mode, not timings, for the two textbook rows whose expected verdict the test
+plan leaves open. Attack strings built by hand: no prefix, pump `a`, suffix `b`, which
+is what the witness search of architecture section 5.4 should produce (the label `.`
+samples to `a`; `b` stands for the atom of every other character). Pump counts follow
+architecture section 5.5 (`1, 2, 3, 5, 8, 12, 17, ...`), each run within 500,000 steps,
+and the polynomial rule of [04-theory.md](04-theory.md) section 9 applied by hand.
+Slopes are `log(s_b / s_a) / log(L_b / L_a)` over the string length `L = n + 1`.
+
+| Pattern | n | 1 | 2 | 3 | 5 | 8 | 12 | 17 | next |
+|---|---|---|---|---|---|---|---|---|---|
+| `a*a*a*a*$` | steps | 96 | 247 | 558 | 2,090 | 9,273 | 40,422 | 160,872 | n = 25 over 500,000 |
+| | slope | | 2.33 | 2.83 | 3.26 | 3.67 | 4.00 | 4.24 | |
+| `(.*a){8}$` | steps | 57 | 131 | 285 | 1,233 | 10,164 | 148,326 | | n = 17 over 500,000 |
+| | slope | | 2.05 | 2.70 | 3.61 | 5.20 | 7.29 | | |
+
+- `a*a*a*a*$`: four points of at least 1000 steps, last slopes 4.00 and 4.24, within
+  0.3 of each other, the last above 1.6. **POLYNOMIAL, degree 4** (4.24 rounded). Theory
+  predicts 5 (retry plus four loops), so the verdict carries a note. Prefixes of one to
+  three `a` give last slopes 4.28, 4.32 and 4.35: degree 4 again. Total steps for the
+  series, the stopped run included: 713,558.
+- `(.*a){8}$`: three points of at least 1000 steps, last slopes 5.20 and 7.29, which
+  differ by more than 0.3. The per-run limit stops the series while the slope is still
+  rising, so no degree can be fitted. The same holds for every prefix of zero to eight
+  `a` and every pump of two to eight `a`. By architecture section 5.5 the series was
+  stopped by the per-run limit with a last slope above 1.6: **UNPROVEN, reason
+  `measurement budget`**. Total for one series: 660,196 steps.
+- With the doubling series of the first plan (`n = 1, 2, 4, 8, ...` and slopes over
+  `n`), `a*a*a*a*$` also failed to fit (last slopes 3.04 and 3.76), which is why
+  theory section 9 moved to the `sqrt(2)` series.
+- The ten exponential textbook rows were checked the same way with hand-built attack
+  strings (pump `a`, `aa`, `x`, `xx`, `ab`, `0` or `00`; a suffix outside the pattern's
+  characters): each passes the exponential rule within the first six to seven pumps.
