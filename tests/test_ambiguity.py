@@ -8,8 +8,10 @@ What this module proves:
   finitely ambiguous automata with cycles, polynomial of degree 1, 2 and 3, and
   exponential (docs/06-test-plan.md section 4.5). Several cases differ from an
   ambiguous one only in their labels, so a test that ignored labels would fail them.
-- The degree is the largest number of IDA edges on a chain of components, and the
-  chain is a longest one, in order (docs/05-architecture.md section 5.3, step 3).
+- The degree is the largest number of IDA findings that can follow one another, each
+  starting at a state the previous one's ``q`` can reach, and the chain is a longest
+  such sequence of findings, in order (docs/05-architecture.md section 5.3, step 3).
+  ``a*a*b*b*`` has degree 2 although its two findings share no component.
 - Every ``EdaFinding`` and ``IdaFinding`` is checked against the automaton: its paths
   use real transitions, have equal lengths, start and end where the definition says,
   and its labels are exactly the per-step intersections. Pumping the finding's word is
@@ -59,9 +61,11 @@ from unittest import mock
 
 from sisyphus import ambiguity, limits
 from sisyphus.ambiguity import analyse
-from sisyphus.automaton import Automaton, State, Transition
+from sisyphus.automaton import Automaton, State, Transition, build_automaton
 from sisyphus.charset import CharSet
 from sisyphus.errors import AnalysisBudgetExceeded, SisyphusError
+from sisyphus.parser import parse
+from sisyphus.program import build_program
 from tests import support
 
 # Labels in hand-built automata are drawn from these letters, or are ``ANY``. The
@@ -226,9 +230,10 @@ class Oracle:
     - EDA holds when some ``M(w)[q][q]`` is 2: two paths from ``q`` to ``q`` on ``w``.
     - IDA holds for ``p != q`` when some ``M(w)`` has ``[p][p]``, ``[p][q]`` and
       ``[q][q]`` all at least 1.
-    - The degree is the longest chain, counted in edges, in the graph whose nodes are
-      the strongly connected components and whose edges join two different
-      components that hold an IDA pair (section 5, "Degree").
+    - The degree is the largest ``d`` with IDA pairs ``(p1, q1), ..., (pd, qd)`` where
+      each ``q(i)`` reaches ``p(i+1)`` (or is it): the crossings can follow one another,
+      each on its own stretch of input (section 5, "Degree"). The pairs are states, not
+      components, and the links are plain reachability.
 
     The search is exact over all word lengths, so its answers are not limited to short
     witnesses. ``None`` is returned if the monoid outgrows ``cap``.
@@ -265,13 +270,16 @@ class Oracle:
             return OracleResult("exponential", None, components, component_pairs)
         if not ida_pairs:
             return OracleResult("finite", None, components, component_pairs)
-        longest = {component: 0 for component in components}
-        # The component graph is acyclic, so len(components) rounds of relaxation
-        # reach the longest path from every node.
-        for _ in range(len(components)):
-            for first, second in component_pairs:
-                if longest[second] + 1 > longest[first]:
-                    longest[first] = longest[second] + 1
+        reach = self._reach(automaton, count)
+        pairs = sorted(ida_pairs)
+        # Without EDA, q never reaches p back, so the pairs linked by reachability form
+        # an acyclic graph: len(pairs) rounds of relaxation give every longest chain.
+        longest = {pair: 1 for pair in pairs}
+        for _ in range(len(pairs)):
+            for first in pairs:
+                for second in pairs:
+                    if second[0] in reach[first[1]] and longest[second] + 1 > longest[first]:
+                        longest[first] = longest[second] + 1
         degree = max(longest.values())
         return OracleResult("polynomial", degree, components, component_pairs)
 
@@ -302,7 +310,8 @@ class Oracle:
         return found
 
     @staticmethod
-    def _components(automaton: Automaton, count: int) -> Tuple[FrozenSet[int], ...]:
+    def _reach(automaton: Automaton, count: int) -> List[Set[int]]:
+        """For each state, the states it reaches, itself included."""
         reach = []
         for source in range(count):
             seen = {source}
@@ -314,6 +323,11 @@ class Oracle:
                         seen.add(transition.target)
                         stack.append(transition.target)
             reach.append(seen)
+        return reach
+
+    @staticmethod
+    def _components(automaton: Automaton, count: int) -> Tuple[FrozenSet[int], ...]:
+        reach = Oracle._reach(automaton, count)
         components = []
         assigned: Set[int] = set()
         for state in range(count):
@@ -355,8 +369,9 @@ class Case(NamedTuple):
     edges: Tuple[Edge, ...]
     kind: str
     degree: Optional[int] = None
-    # The expected chain, first component first, or None where it is not pinned.
-    chain: Optional[Tuple[Tuple[int, ...], ...]] = None
+    # The expected chain as (p's component, q's component) per finding, first finding
+    # first, or None where it is not pinned.
+    chain: Optional[Tuple[Tuple[Tuple[int, ...], Tuple[int, ...]], ...]] = None
     state_count: Optional[int] = None
     initial: Tuple[int, ...] = (0,)
     retry: Optional[int] = None
@@ -419,24 +434,24 @@ OUT_OF_PHASE_CROSSING = Case(
 
 # a*a*: w = a, paths 0 0, 0 1, 1 1. a^n has n + 1 paths. Two components, one edge.
 TWO_LOOPS_CHAINED = Case(
-    ((0, "a", 0), (0, "a", 1), (1, "a", 1)), "polynomial", 1, ((0,), (1,))
+    ((0, "a", 0), (0, "a", 1), (1, "a", 1)), "polynomial", 1, (((0,), (1,)),)
 )
 # The crossing passes through state 1, which is on no cycle: w = aa, path 0 1 2.
 CROSSING_THROUGH_ACYCLIC_STATE = Case(
-    ((0, "a", 0), (0, "a", 1), (1, "a", 2), (2, "a", 2)), "polynomial", 1, ((0,), (2,))
+    ((0, "a", 0), (0, "a", 1), (1, "a", 2), (2, "a", 2)), "polynomial", 1, (((0,), (2,)),)
 )
 # p loops on [ab], q on [bc], the crossing on b: w = b^n works. Every step of the
 # finding reads p's loop, q's loop and the same step of the crossing path, so every
 # label of the finding is [ab] & [ab] & [bc] or [ab] & b & [bc], which is b.
 CROSSING_ON_COMMON_LETTER = Case(
-    ((0, "ab", 0), (0, "b", 1), (1, "bc", 1)), "polynomial", 1, ((0,), (1,))
+    ((0, "ab", 0), (0, "b", 1), (1, "bc", 1)), "polynomial", 1, (((0,), (1,)),)
 )
 # a*a*a*: pairs (0, 1), (1, 2) and (0, 2) are IDA; the longest chain 0, 1, 2 has two.
 THREE_LOOPS_CHAINED = Case(
     ((0, "a", 0), (0, "a", 1), (1, "a", 1), (1, "a", 2), (2, "a", 2)),
     "polynomial",
     2,
-    ((0,), (1,), (2,)),
+    (((0,), (1,)), ((1,), (2,)),),
 )
 # a*a*a*a*: three edges on the chain 0, 1, 2, 3.
 FOUR_LOOPS_CHAINED = Case(
@@ -451,7 +466,7 @@ FOUR_LOOPS_CHAINED = Case(
     ),
     "polynomial",
     3,
-    ((0,), (1,), (2,), (3,)),
+    (((0,), (1,)), ((1,), (2,)), ((2,), (3,)),),
 )
 # Components {0, 1} and {2, 3}, each a 2-cycle on a, joined by 1 -a-> 2. Inside a
 # component every state has one transition back into it, so no EDA. p = 0, q = 2,
@@ -460,7 +475,7 @@ TWO_CYCLES_CHAINED = Case(
     ((0, "a", 1), (1, "a", 0), (1, "a", 2), (2, "a", 3), (3, "a", 2)),
     "polynomial",
     1,
-    ((0, 1), (2, 3)),
+    (((0, 1), (2, 3)),),
 )
 # Components {0, 1} and {2, 3}, 2-cycles on a, joined by 0 -a-> 2. Every path from 0
 # to 2 has odd length and every cycle at 0 even length, so the pair (0, 2) alone is
@@ -470,7 +485,7 @@ CROSSING_FROM_THE_OTHER_PHASE = Case(
     ((0, "a", 1), (0, "a", 2), (1, "a", 0), (2, "a", 3), (3, "a", 2)),
     "polynomial",
     1,
-    ((0, 1), (2, 3)),
+    (((0, 1), (2, 3)),),
 )
 # A 2-cycle then a 3-cycle: w must have a length that both cycles divide, so the
 # shortest witness is a^6 (p = 0, q = 2: 0 1 0 1 0 1 2). A search that only tried
@@ -479,7 +494,7 @@ CYCLES_OF_LENGTH_TWO_AND_THREE = Case(
     ((0, "a", 1), (1, "a", 0), (1, "a", 2), (2, "a", 3), (3, "a", 4), (4, "a", 2)),
     "polynomial",
     1,
-    ((0, 1), (2, 3, 4)),
+    (((0, 1), (2, 3, 4)),),
 )
 # All loops on a. A = 0, B = 1, C1 = 2, D = 3, C2 = 4. Branches A B D and
 # A C1 C2 D. Every later loop is reachable from every earlier one on a's, so every
@@ -499,7 +514,7 @@ DIAMOND_OF_LOOPS = Case(
     ),
     "polynomial",
     3,
-    ((0,), (2,), (4,), (3,)),
+    (((0,), (2,)), ((2,), (4,)), ((4,), (3,)),),
 )
 # The same diamond, but C1 and C2 loop on b while A, B, D loop on a and every crossing
 # reads a. IDA needs a word looping at both ends, so any pair with one b-loop and one
@@ -521,7 +536,7 @@ DIAMOND_WITH_LABELS = Case(
     ),
     "polynomial",
     2,
-    ((0,), (1,), (3,)),
+    (((0,), (1,)), ((1,), (3,)),),
 )
 # Search mode of a+: state 0 is CHAR a looping on a, state 1 is RETRY, last in
 # initial, entering 0 on ANY and then looping on ANY, in that priority order (section
@@ -531,9 +546,61 @@ RETRY_BEFORE_LOOP = Case(
     ((0, "a", 0), (1, "ANY", 0), (1, "ANY", 1)),
     "polynomial",
     1,
-    ((1,), (0,)),
+    (((1,), (0,)),),
     initial=(0, 1),
     retry=1,
+)
+
+# a*a*b*b*: IDA pairs (0, 1) on a and (2, 3) on b; no pair mixes the a-loops with the
+# b-loops, since no word loops on both. The two findings share no component, but 1
+# reaches 2 (on b), so they chain: on a^n b^n the first crossing has n + 1 places and
+# the second n + 1, giving (n + 1)^2 paths. Degree 2. Regression: a chain that only
+# joined findings sharing a component reported degree 1 here.
+TWO_FINDINGS_LINKED_BY_A_PATH = Case(
+    (
+        (0, "a", 0),
+        (0, "a", 1),
+        (1, "a", 1),
+        (1, "b", 2),
+        (2, "b", 2),
+        (2, "b", 3),
+        (3, "b", 3),
+    ),
+    "polynomial",
+    2,
+    (((0,), (1,)), ((2,), (3,))),
+)
+# The same link through a state on no cycle: 1 -c-> 2 -c-> 3, then the b-loops.
+TWO_FINDINGS_LINKED_THROUGH_AN_ACYCLIC_STATE = Case(
+    (
+        (0, "a", 0),
+        (0, "a", 1),
+        (1, "a", 1),
+        (1, "c", 2),
+        (2, "c", 3),
+        (3, "b", 3),
+        (3, "b", 4),
+        (4, "b", 4),
+    ),
+    "polynomial",
+    2,
+    (((0,), (1,)), ((3,), (4,))),
+)
+# Two findings on separate branches: c then a*a*, or b then b*b*. 3 cannot reach 2, so
+# no word crosses twice. Degree 1.
+TWO_FINDINGS_ON_SEPARATE_BRANCHES = Case(
+    (
+        (0, "c", 1),
+        (0, "b", 2),
+        (1, "a", 1),
+        (1, "a", 3),
+        (2, "b", 2),
+        (2, "b", 4),
+        (3, "a", 3),
+        (4, "b", 4),
+    ),
+    "polynomial",
+    1,
 )
 
 # (a+)+ shape: from 0 on "aa", 0 0 0 and 0 1 0.
@@ -576,9 +643,11 @@ class AmbiguityAssertions(unittest.TestCase):
         self.assertEqual(result.kind, case.kind)
         self.assertEqual(result.degree, case.degree)
         if case.chain is not None:
+            components = Oracle._components(automaton, len(automaton.states))
+            component_of = {state: c for c in components for state in c}
             self.assertEqual(
-                [frozenset(component) for component in result.chain],
-                [frozenset(component) for component in case.chain],
+                [(component_of[f.p], component_of[f.q]) for f in result.chain],
+                [(frozenset(p), frozenset(q)) for p, q in case.chain],
             )
         self.assert_consistent(automaton, result)
         return result
@@ -603,7 +672,7 @@ class AmbiguityAssertions(unittest.TestCase):
             self.assertIsInstance(result.degree, int)
             self.assertGreaterEqual(result.degree, 1)
             self.assertEqual(result.eda, ())
-            self.assert_chain(result, components)
+            self.assert_chain(automaton, result)
         else:
             self.assertIsNone(result.degree)
             self.assertEqual(result.chain, ())
@@ -620,17 +689,15 @@ class AmbiguityAssertions(unittest.TestCase):
             self.assertNotEqual(component_of[finding.p], component_of[finding.q])
             self.assert_ida_finding(automaton, finding)
 
-    def assert_chain(self, result, components) -> None:
-        chain = [frozenset(component) for component in result.chain]
-        self.assertEqual(len(chain), result.degree + 1)
-        for component in chain:
-            self.assertIn(component, components)
-        linked = set()
-        component_of = {state: c for c in components for state in c}
-        for finding in result.ida:
-            linked.add((component_of[finding.p], component_of[finding.q]))
-        for first, second in zip(chain, chain[1:]):
-            self.assertIn((first, second), linked)
+    def assert_chain(self, automaton: Automaton, result) -> None:
+        """The chain is ``degree`` of the reported findings, each starting at a state
+        the previous one's ``q`` reaches."""
+        self.assertEqual(len(result.chain), result.degree)
+        for finding in result.chain:
+            self.assertIn(finding, result.ida)
+        reach = Oracle._reach(automaton, len(automaton.states))
+        for first, second in zip(result.chain, result.chain[1:]):
+            self.assertIn(second.p, reach[first.q])
 
     def assert_path(
         self, automaton: Automaton, path: Sequence[int], start: int, end: int
@@ -799,6 +866,42 @@ class TestPolynomial(AmbiguityAssertions):
 
     def test_retry_state_before_a_loop(self):
         self.analyse_case(RETRY_BEFORE_LOOP)
+
+    def test_findings_linked_by_a_path_chain(self):
+        result = self.analyse_case(TWO_FINDINGS_LINKED_BY_A_PATH)
+        self.assertEqual(sorted((f.p, f.q) for f in result.ida), [(0, 1), (2, 3)])
+
+    def test_findings_linked_through_an_acyclic_state_chain(self):
+        self.analyse_case(TWO_FINDINGS_LINKED_THROUGH_AN_ACYCLIC_STATE)
+
+    def test_findings_that_cannot_reach_each_other_do_not_chain(self):
+        result = self.analyse_case(TWO_FINDINGS_ON_SEPARATE_BRANCHES)
+        self.assertEqual(sorted((f.p, f.q) for f in result.ida), [(1, 3), (2, 4)])
+
+
+class TestPatternDegrees(unittest.TestCase):
+    """The degree of automata built from patterns, in match mode. Each expected value
+    counts the paths on a^n (or a^n b^n): a chain of d crossings, each free to happen
+    at any of about n places, gives about n^d paths."""
+
+    def degree_of(self, pattern: str) -> Optional[int]:
+        built = build_automaton(build_program(parse(pattern, ""), analysis=True), "match")
+        return analyse(built).degree
+
+    def test_two_loops_on_one_letter(self):
+        # a*a* on a^n: the split point has n + 1 places.
+        self.assertEqual(self.degree_of("a*a*"), 1)
+
+    def test_three_loops_on_one_letter(self):
+        # a*a*a* on a^n: two split points, about n^2 / 2 paths.
+        self.assertEqual(self.degree_of("a*a*a*"), 2)
+
+    def test_two_pairs_of_loops_on_different_letters(self):
+        # a*a*b*b* on a^n b^n: (n + 1)^2 paths. The reference matcher agrees: in
+        # fullmatch mode on a^n b^n followed by "!" its steps grow towards n^3, as for
+        # a*a*a*, and unlike the n^2 of a*a* (review of 19 December 2026).
+        self.assertEqual(self.degree_of("a*a*b*b*"), 2)
+        self.assertEqual(self.degree_of("a*a*xb*b*"), 2)
 
 
 class TestExponential(AmbiguityAssertions):

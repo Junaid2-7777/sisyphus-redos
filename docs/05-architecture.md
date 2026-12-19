@@ -408,9 +408,10 @@ position comes before the attempts at the positions after it.
 - `ida`: a tuple of `IdaFinding(p, q, path_p, path_pq, path_q, labels)`: three paths of
   equal length, `p` to `p`, `p` to `q` and `q` to `q`, and the per-step intersection of
   their labels. At most one finding per ordered pair of components.
-- `chain`: for `"polynomial"`, the components of the longest chain, first to last, each
-  as a tuple of sorted state ids; otherwise empty. Among chains of equal length, the
-  one starting at the component Tarjan's algorithm finishes first.
+- `chain`: for `"polynomial"`, `d` of the findings in `ida`, first to last, each
+  starting at a state the previous one's `q` reaches (step 3); otherwise empty. Among
+  chains of equal length, the one reachable from the component Tarjan's algorithm
+  finishes first.
 
 All graph algorithms are iterative. Exceeding `MAX_PAIR_NODES` or `MAX_TRIPLE_NODES`
 explored product nodes raises `AnalysisBudgetExceeded`. A pair node counts once per
@@ -436,12 +437,20 @@ EDA: kind `"exponential"`.
 different components, `q` reachable from `p`, search the triple product from `(p, p, q)`
 for `(p, q, q)`. The first component of a triple stays in `p`'s component and the third
 in `q`'s; an edge needs a character common to all three labels. Pairs inside one
-component are not searched: there, IDA implies EDA [WS91]. No pair found: kind
-`"finite"`, the proof path to `LINEAR`.
+component are not searched, because there IDA implies EDA: if `p -> p`, `p -> q` and
+`q -> q` all read `w`, and `q -> p` reads `v`, then `p w p w q v p` and `p w q w q v p`
+are two different cycles at `p`, both reading `wwv`. No pair found: kind `"finite"`,
+the proof path to `LINEAR`.
 
-**Step 3: degree.** Build a graph whose nodes are the components of `T` and whose edges
-are the IDA findings between them. It is acyclic, because the components are. The
-largest number of edges on a path is `d`, and the predicted step exponent is `d + 1`.
+**Step 3: degree.** `d` is the most IDA findings that can follow one another, each
+starting at a state the previous one's `q` reaches through any states at all (or at
+that `q` itself). Each crossing then has its own stretch of input, so on a string that
+pumps every finding about `n` times there are about `n^d` paths. In `a*a*b*b*` the
+findings `(a*, a*)` and `(b*, b*)` share no component, yet they chain: `d = 2`, and the
+matcher's steps grow like `n^3`. Computed as a longest path over the components of
+`T`, which form an acyclic graph: from each component, either take a finding that
+starts there (one more) or move along an edge of `T` to another component (no more).
+The predicted step exponent is `d + 1`.
 
 ### 5.4 Witness construction (`witness.py`)
 

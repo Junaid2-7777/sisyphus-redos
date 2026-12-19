@@ -52,12 +52,13 @@ class IdaFinding(NamedTuple):
 
 class Ambiguity(NamedTuple):
     kind: str
-    # For "polynomial": the longest chain of IDA findings, counted in findings.
+    # For "polynomial": the most IDA findings that can follow one another.
     degree: Optional[int]
     eda: Tuple[EdaFinding, ...]
     ida: Tuple[IdaFinding, ...]
-    # For "polynomial": the components along that chain, each as sorted state ids.
-    chain: Tuple[Tuple[int, ...], ...]
+    # For "polynomial": such a sequence of findings, first to last. Each starts at a
+    # state the previous one's q reaches.
+    chain: Tuple[IdaFinding, ...]
 
 
 def analyse(automaton: Automaton) -> Ambiguity:
@@ -87,14 +88,8 @@ def analyse(automaton: Automaton) -> Ambiguity:
     ida = _find_ida(edges, components, component_of, cyclic, intersect)
     if not ida:
         return Ambiguity(FINITE, None, (), (), ())
-    degree, chain = _longest_chain(ida, components, component_of)
-    return Ambiguity(
-        POLYNOMIAL,
-        degree,
-        (),
-        tuple(ida),
-        tuple(tuple(sorted(components[index])) for index in chain),
-    )
+    chain = _longest_chain(ida, edges, components, component_of)
+    return Ambiguity(POLYNOMIAL, len(chain), (), tuple(ida), chain)
 
 
 Edges = List[List[Tuple[int, CharSet]]]
@@ -392,25 +387,46 @@ def _ida_finding(p, q, start, goal, parent) -> IdaFinding:
 
 
 def _longest_chain(
-    findings: List[IdaFinding], components: List[List[int]], component_of: List[int]
-) -> Tuple[int, List[int]]:
-    """The most IDA findings that can follow one another, each starting in the
-    component where the previous one ended, and the components along the way. The
-    graph is acyclic because T's components are."""
-    following: Dict[int, List[int]] = {}
+    findings: List[IdaFinding],
+    edges: Edges,
+    components: List[List[int]],
+    component_of: List[int],
+) -> Tuple[IdaFinding, ...]:
+    """The most IDA findings that can follow one another: each crossing on its own
+    stretch of input, the next one starting at a state the previous one's ``q`` can
+    reach, through any states at all (docs/04-theory.md section 5, "Degree"). In
+    ``a*a*b*b*`` the two findings share no component, yet they chain.
+
+    ``best[c]`` is the longest chain whose first finding starts at a state reachable
+    from component ``c``, itself included. Within a component every state reaches every
+    other, so components are enough. The graph of components is acyclic and Tarjan's
+    order puts every edge's target first, so one pass in index order settles it."""
+    starting_in: Dict[int, List[IdaFinding]] = {}
     for finding in findings:
-        following.setdefault(component_of[finding.p], []).append(component_of[finding.q])
-    # Components are in reverse topological order, so the targets of an edge always
-    # have lower indexes and are finished first.
-    longest = [0] * len(components)
-    next_on_chain: List[Optional[int]] = [None] * len(components)
-    for index in range(len(components)):
-        for target in sorted(following.get(index, ())):
-            if longest[target] + 1 > longest[index]:
-                longest[index] = longest[target] + 1
-                next_on_chain[index] = target
-    best = max(range(len(components)), key=lambda index: (longest[index], -index))
-    chain = [best]
-    while next_on_chain[chain[-1]] is not None:
-        chain.append(next_on_chain[chain[-1]])
-    return longest[best], chain
+        starting_in.setdefault(component_of[finding.p], []).append(finding)
+    best_length = [0] * len(components)
+    # How the best chain from each component goes on: a finding taken here, or a move
+    # to another component, or nothing.
+    best_step: List[Optional[Tuple[str, object]]] = [None] * len(components)
+    for index, members in enumerate(components):
+        for finding in starting_in.get(index, ()):
+            length = 1 + best_length[component_of[finding.q]]
+            if length > best_length[index]:
+                best_length[index] = length
+                best_step[index] = ("finding", finding)
+        for state in sorted(members):
+            for target, _ in edges[state]:
+                following = component_of[target]
+                if following != index and best_length[following] > best_length[index]:
+                    best_length[index] = best_length[following]
+                    best_step[index] = ("move", following)
+    chain: List[IdaFinding] = []
+    index = max(range(len(components)), key=lambda c: (best_length[c], -c))
+    while best_step[index] is not None:
+        kind, value = best_step[index]
+        if kind == "finding":
+            chain.append(value)
+            index = component_of[value.q]
+        else:
+            index = value
+    return tuple(chain)

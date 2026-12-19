@@ -171,7 +171,9 @@ EDA implies IDA. So "no IDA" alone means finite ambiguity.
 
 **Degree.** When IDA holds without EDA, the degree `d` is the largest number of IDA
 crossings that can be chained one after another, each on its own stretch of input
-[WS91]. `a*a*a*` has two chained crossings, `d = 2`.
+[WS91]. `a*a*a*` has two chained crossings, `d = 2`. The crossings need not share a
+loop: one only has to be able to reach the next. `a*a*b*b*` also has `d = 2`, with
+`(n + 1)^2` paths on `a^n b^n`.
 
 ### 5.1 How the criteria are tested
 
