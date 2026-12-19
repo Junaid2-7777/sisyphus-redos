@@ -318,7 +318,9 @@ Measurement turns a candidate into a verdict. The rules are fixed and determinis
 - the structural EDA finding for this candidate, and
 - at least six consecutive values of `n` within the step budget, where each ratio
   `s(n+1) / s(n)` is at least 1.5 and the geometric mean of the last five ratios is at
-  least 1.9.
+  least 1.9, and the last of the six is at least 1000 steps, so that small counts do
+  not decide it. The pump counts tried are `1` to `40`: a series that keeps a ratio of
+  1.5 passes the per-run budget well before 40 (`1.5^40` is about 11 million).
 
 Theory predicts the ratio tends to 2 or more per pump. The thresholds leave room for
 lower-order terms at small `n`. A polynomial cannot pass by accident, because the
@@ -330,7 +332,11 @@ exponential.
 - The local slope is `log2(s(2n) / s(n))`.
 - Requires at least three points with `s >= 1000`, the last two slopes within 0.3 of
   each other, and the last slope at least 1.6.
-- The reported degree is the last slope rounded to the nearest integer.
+- The reported degree is the last slope rounded to the nearest integer, halves up.
+- The ratio reported for an exponential is the geometric mean of the last five ratios.
+
+These thresholds are the starting values of open question T6. They are frozen once the
+textbook corpus passes, and each has a just-inside and a just-outside test.
 
 Expected degree from theory: `d + 1`, where `d` is the chain length from section 5. The
 `+ 1` is the walk itself: `n` characters, each with about `n^d` live paths. Measured

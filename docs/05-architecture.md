@@ -36,8 +36,10 @@ sisyphus-redos/
     matcher.py              # reference backtracking matcher with step counter
     automaton.py            # instructions -> automaton T
     ambiguity.py            # EDA and IDA tests on T
+    alphabet.py             # atoms: the characters T cannot tell apart
+    paths.py                # most paths on one string, for the LINEAR rule
     witness.py              # prefix, pump, suffix construction
-    measure.py              # growth measurement and classification
+    measure.py              # step budget, runs on the matcher, growth classification
     confirm.py              # run the attack on the host re in a child process
     verdict.py              # result types, the decision procedure, JSON
     report.py               # text rendering
@@ -500,32 +502,123 @@ matcher's steps grow like `n^3`. Computed as a longest path over the components 
 starts there (one more) or move along an edge of `T` to another component (no more).
 The predicted step exponent is `d + 1`.
 
-### 5.4 Witness construction (`witness.py`)
+### 5.4 Witness construction (`alphabet.py`, `paths.py`, `witness.py`)
 
-For each finding, build a candidate `(prefix, pumps, bridges, suffix)`.
+Three small modules turn an ambiguity finding into attack strings. Each charges its work
+to the limits named below and raises `AnalysisBudgetExceeded` past them.
 
-- **Pump.** Walk the recorded product path and pick `sample()` from each label
-  intersection.
-- **Prefix.** Breadth-first search in `T` from its `initial` states to the pivot state (`T` has no `START` state: `initial` lists the states the program start reaches before any character, section 4.4, so a pivot among them has the empty prefix), preferring
-  paths that do not pass an `accepts_anywhere` state.
-- **Suffix.** Compute the set of states the matcher can be in after the prefix and any
-  number of pumps: iterate the subset until it repeats, and take the union. Then
-  breadth-first search over subsets for a string after which no state is accepting and
-  none was `accepts_anywhere` along the way. The alphabet for this search is one sample
-  character from each atom of the partition induced by the character sets in `T`, plus
-  the empty suffix. The search is capped.
-- **Fallback suffixes** when total failure is impossible: suffixes that kill the pumped
-  component only, and the empty suffix.
-- **Bridges** (tier 2): for chained polynomial findings, shortest strings connecting one
-  pump's end state to the next pump's start state.
+**Alphabet (`alphabet.py`).** `atoms(automaton) -> Tuple[CharSet, ...]` partitions every
+code point into *atoms*: non-empty sets such that each character set that appears in
+`T` (every state's set, every transition label, every `Accept`'s `label` when not
+`None` and its `next_chars`) either contains an atom or is disjoint from it. Two
+characters in the same atom are therefore interchangeable everywhere in `T`. The atoms
+are built by refinement: start from the one atom `ANY`; for each distinct set `L` of
+`T`, in the order first met (states, then transitions, then accepts, each in index
+order), replace each atom `A` by `A ∩ L` and `A − L`, dropping empty parts. The result
+is sorted by smallest code point. Set operations are charged to `MAX_CHARSET_WORK`;
+more than `MAX_ALPHABET_ATOMS` atoms raises. A search over strings uses one character
+per atom, `chr(atom.sample())`.
 
-Up to 20 candidates per pattern, ordered: EDA before IDA, shorter pumps first.
+**Path bound (`paths.py`).** For a finitely ambiguous `T` (no IDA), `most_paths(automaton,
+atoms, cap) -> Optional[int]` returns the most paths `T` has on any one string, or
+`None` if some string has more than `cap`. A *count vector* maps each state to the
+number of paths of `T` that end there. The vector for the empty string counts each entry
+of `automaton.initial` once (a state listed twice counts twice). Reading a character `c`
+maps a vector `v` to `v'(t) = sum over states s and transitions s -> t whose label
+contains c of v(s)`. The number of paths on a string is the sum of its vector, `RETRY`
+included. A breadth-first search over the distinct non-zero vectors reachable with one
+character per atom finds the largest sum; it ends because finite ambiguity bounds every
+entry. Expanding one vector on one atom costs `1 + sum over its states s of
+len(transitions[s])` steps of `MAX_SET_SEARCH_STEPS`.
+
+**Candidates (`witness.py`).** `candidates(automaton, ambiguity, atoms) ->
+Tuple[Candidate, ...]`. A `Candidate` holds `prefix`, `pump` and `suffix` strings, the
+`finding` it came from, and `total_failure`, true when the suffix comes from the
+total-failure search below.
+
+- **Pump.** One character per entry of the finding's `labels`:
+  `chr(label.sample())`. For an `EdaFinding` that is the word of its two cycles; for an
+  `IdaFinding` the word of its three paths.
+- **Pivot.** The state the pump starts from: `state` for EDA, `p` for IDA.
+- **Prefix.** The shortest string that takes some path from an entry of
+  `automaton.initial` to the pivot: a breadth-first search over states, trying each
+  state's transitions in priority order and reading `chr(label.sample())` on each. The
+  search first avoids passing through any *accepts-anywhere* state other than the
+  pivot: a state with an `Accept` whose `next_chars` is every character and whose
+  `at_end` is true, so that any path through it can succeed whatever follows. If that
+  finds nothing, it searches again without the restriction. A pivot in
+  `automaton.initial` has the empty prefix.
+- **Configurations.** A configuration is `(states, pending, pending_end)`: the set of
+  states the paths are in, the characters that would let an accept fire if read next,
+  and whether ending the string here would let one fire. The start configuration is
+  `(set(initial), union of next_chars of initial_accepts, any at_end of
+  initial_accepts)`. Reading `c` from `(S, P, E)` gives `(S', P', E')`: `S'` the targets
+  of transitions from `S` whose label contains `c`; `P'` the union of `next_chars` and
+  `E'` the `or` of `at_end` over the accepts `a` of states in `S` with `c` in
+  `a.label`. Reading `c` *fires an accept* if `c` is in `P`; ending the string fires one
+  if `E` is true.
+- **Pumped configuration.** Read the prefix, then the pump repeatedly, from the start
+  configuration (accepts may fire here: only the suffix must avoid them), until the
+  configuration after a whole pump repeats one seen after an earlier whole pump. The
+  pumped configuration is the union of the configurations in that cycle: the union of
+  the state sets and of the pending sets, and the `or` of the pending flags. Every
+  configuration after many pumps is contained in it, and a larger configuration can
+  only fire more accepts, so a suffix that fires nothing from it fires nothing after
+  any large number of pumps.
+- **Total-failure suffix.** The shortest string `y`, by breadth-first search from the
+  pumped configuration over one character per atom (atoms in order), such that no
+  character of `y` fires an accept and ending after `y` fires none either. The empty
+  suffix qualifies if the pumped configuration's flag is false.
+- **Fallback suffixes**, used only when no total-failure suffix exists: the same search
+  restricted to the *pumped states* (the states on the finding's paths: both cycles for
+  EDA, all three paths for IDA), with accepts of other states ignored; then the empty
+  suffix.
+- **Cost.** Each configuration expanded on one character, and each character read while
+  pumping, costs `1 + sum over its states s of (len(transitions[s]) +
+  len(accepts[s]))` steps of `MAX_SET_SEARCH_STEPS`; each transition the prefix search
+  looks at costs one.
+- **Order.** Findings in the order `ambiguity` gives them (EDA findings for an
+  exponential `T`, IDA findings for a polynomial one), stably sorted by pump length.
+  Each finding gives its total-failure candidate, or else its fallback candidates. A
+  candidate equal in prefix, pump and suffix to an earlier one is dropped. At most
+  `MAX_CANDIDATES` are kept. A finding whose pivot no prefix reaches, or whose pump has
+  an empty label, gives none.
+
+Bridges between the pumps of a chained polynomial finding are tier 2 and not built: the
+single-pump string can underestimate the degree ([04-theory.md](04-theory.md) section
+11).
 
 ### 5.5 Measurement (`measure.py`)
 
-Implements [04-theory.md](04-theory.md) section 9 exactly. Inputs: the exact program, a
-candidate, the budgets. Output: the list of `(n, length, steps)` points and a
-classification of `exponential(ratio)`, `polynomial(degree)` or `not confirmed(reason)`.
+Implements [04-theory.md](04-theory.md) section 9. Steps come from `matcher.run` on the
+**exact** program, never the analysis one.
+
+- `StepBudget` holds the steps left for one pattern and mode: its `allowance` is the
+  smaller of `MAX_STEPS_PER_RUN` and the balance, and `try_spend(steps)` charges a
+  positive count up to the allowance, or refuses without changing the balance.
+- `Point(n, length, steps)` is one run on `prefix + pump * n + suffix`.
+- `exponential_fit(points) -> Optional[float]`, a pure function over points with
+  consecutive `n`: the geometric mean of the last five ratios `s(n+1) / s(n)` if the
+  rule holds on the last six points, else `None`.
+- `polynomial_fit(points) -> Optional[Tuple[int, float]]`, a pure function over points
+  at doubling `n`: `(degree, last slope)` if the rule holds, else `None`.
+- `measure(program, mode, candidate, budget) -> Measurement`. `Measurement` holds `kind`
+  (`"exponential"`, `"polynomial"` or `"not confirmed"`), `ratio`, `degree`, the
+  `points` of the series that decided it, and for `"not confirmed"` a `reason`:
+  `"no growth"` or `"measurement budget"`.
+- **Exponential series**, only for a candidate from an `EdaFinding`: `n = 1, 2, 3, ...`
+  up to `EXPONENTIAL_PUMPS` (40). It stops as soon as `exponential_fit` succeeds, at the
+  first run the per-run budget stops, or when the next attack string would be longer
+  than `MAX_ATTACK_LENGTH`.
+- **Polynomial series**, for every candidate not found exponential: `n = 1, 2, 4, 8,
+  ...`, reusing any run the exponential series already made at the same `n`. It stops
+  at the first run the per-run budget stops, or past `MAX_ATTACK_LENGTH`; then
+  `polynomial_fit` decides on all its points.
+- **Running out.** Each run gets `budget.allowance` as its `budget`. A run the matcher
+  stops (`BudgetExceeded`) is charged its full allowance and gives no point. If that
+  allowance was smaller than `MAX_STEPS_PER_RUN`, the total ran out: the series ends
+  and, unless the fit already succeeded, the measurement is `"not confirmed"` with
+  reason `"measurement budget"`.
 
 ### 5.6 Reference matcher (`matcher.py`)
 
@@ -563,18 +656,43 @@ import `automaton`, `ambiguity`, `witness` or `measure`.
 
 ### 5.7 Decision procedure (`verdict.py`)
 
+`decide(pattern, flags="", mode="search") -> Verdict`. `flags` and `mode` are assumed
+valid (the command line checks them). A `Verdict` holds `pattern`, `mode`, `flags`,
+`outcome`, `reason`, `degree`, `predicted_degree`, `growth_ratio`, `candidate`,
+`measurements` (a tuple of `Point`), `note` and `error`; fields that do not apply are
+`None` (`measurements` is empty).
+
 ```
-parse                      -> REJECTED on error
-compile the exact program  -> REJECTED: too large on limit
-compile the analysis program, build T, test ambiguity
-                           -> UNPROVEN (reason: analysis budget) on limit
-if no IDA:                    LINEAR
-build candidates
-measure candidates in order
-if any is exponential:        EXPONENTIAL  (the one with the highest ratio)
-elif any is polynomial:       POLYNOMIAL   (the one with the highest degree)
-else:                         UNPROVEN     (reason: no witness / measurement budget)
+parse                          -> REJECTED (error) on PatternError
+compile the exact program      -> REJECTED (error) on TooLarge
+analysis program, T, ambiguity, atoms
+                               -> UNPROVEN, reason "analysis budget", on a limit
+if T is finitely ambiguous:
+    K = most_paths(T, atoms, MAX_LINEAR_PATHS)
+                               -> UNPROVEN, "analysis budget", on a limit
+    K is None                  -> UNPROVEN, "too many paths"
+    otherwise                  -> LINEAR
+candidates                     -> UNPROVEN, "analysis budget", on a limit
+no candidates                  -> UNPROVEN, "no witness"
+measure the candidates in order with one StepBudget, until all are measured or the
+total runs out
+any exponential                -> EXPONENTIAL: the highest ratio, first on a tie
+any polynomial                 -> POLYNOMIAL: the highest degree, first on a tie
+otherwise                      -> UNPROVEN, "measurement budget" if the total ran out
+                                  before every candidate was measured, else "no witness"
 ```
+
+- `degree` and `growth_ratio` come from the chosen measurement; `measurements` are its
+  points. `predicted_degree` is `ambiguity.degree + 1` when `T` is polynomial
+  ([04-theory.md](04-theory.md) section 9), else `None`. If a `POLYNOMIAL` verdict's
+  measured degree differs from the predicted one, `note` says so.
+- An `UNPROVEN` verdict after measuring carries the first candidate and its points.
+- Order of the stop conditions: a pattern error before a size error before an analysis
+  limit, so the same pattern always ends the same way.
+- `MAX_LINEAR_PATHS` is the T7 rule: a finitely ambiguous `T` can still have so many
+  paths on one string that the matcher's constant is huge (`(?:a?){30}a{30}`). `LINEAR`
+  is a proof of `C * (n + 1)` with `C` at most `MAX_LINEAR_PATHS` times the work per
+  path step, and patterns above it are `UNPROVEN` with reason `too many paths`.
 
 ### 5.8 Host confirmation (`confirm.py`)
 

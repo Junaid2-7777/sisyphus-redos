@@ -63,9 +63,12 @@ tests/
   test_automaton_vs_matcher.py  # path counts agree; fuzz F5
   test_budget.py                # work budgets and counted character set operations
   test_ambiguity.py
-  test_witness.py               # not written yet from here on (M4 onward), except test_cli.py, which is a stub
-  test_measure.py
-  test_verdict_textbook.py
+  test_alphabet.py              # atoms of T
+  test_paths.py                 # most paths on one string (the LINEAR rule, T7)
+  test_witness.py               # prefix, pump, suffix candidates
+  test_measure.py               # step budget, series, exponential and polynomial fits
+  test_verdict.py               # the decision procedure on small cases
+  test_verdict_textbook.py      # corpus/textbook.json; not written yet from here on (M5 onward), except test_cli.py, which is a stub
   test_verdict_incidents.py
   test_verdict_safe.py
   test_linear_bound.py
@@ -153,6 +156,9 @@ tests/
 
 ### 4.6 Witness and measurement
 
+- Step accounting. Check charges below, at and above each limit. Refused requests
+  leave the balance unchanged, even when interleaved with valid charges in any order.
+  An exhausted budget grants zero steps. Separate budgets have independent balances.
 - For every positive verdict in the corpus: prefix + pump + suffix is a real string, and
   re-measuring it in the test at lengths different from those the tool used shows the
   same class.

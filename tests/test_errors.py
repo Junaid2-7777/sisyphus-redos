@@ -465,30 +465,39 @@ class LongPatternWindowTests(unittest.TestCase):
 
 
 class LimitsTests(unittest.TestCase):
+    # docs/02-product-spec.md section 9.
+    EXPECTED = {
+        "MAX_PATTERN_LENGTH": 10000,
+        "MAX_NESTING_DEPTH": 200,
+        "MAX_PROGRAM_SIZE": 20000,
+        "MAX_COUNTED_COPIES": 64,
+        "MAX_AUTOMATON_STATES": 4000,
+        "MAX_PAIR_NODES": 2000000,
+        "MAX_TRIPLE_NODES": 2000000,
+        "MAX_PRODUCT_STEPS": 2000000,
+        "MAX_TRANSITION_CHECKS": 500000,
+        "MAX_CHARSET_WORK": 5000000,
+        "MAX_CACHED_INTERVALS": 500000,
+        "MAX_STEPS_PER_RUN": 500000,
+        "MAX_TOTAL_STEPS": 5000000,
+        "MAX_EPSILON_PATHS": 2000,
+        "MAX_EPSILON_STEPS": 1000000,
+        "MAX_CANDIDATES": 20,
+        "MAX_ALPHABET_ATOMS": 256,
+        "MAX_SET_SEARCH_STEPS": 5000000,
+        "MAX_LINEAR_PATHS": 100,
+        "MAX_ATTACK_LENGTH": 500000,
+        "MAX_SCAN_FILE_BYTES": 5242880,
+    }
+
     def test_limit_values_match_the_spec_table(self):
-        # docs/02-product-spec.md section 9.
-        expected = {
-            "MAX_PATTERN_LENGTH": 10000,
-            "MAX_NESTING_DEPTH": 200,
-            "MAX_PROGRAM_SIZE": 20000,
-            "MAX_COUNTED_COPIES": 64,
-            "MAX_AUTOMATON_STATES": 4000,
-            "MAX_PAIR_NODES": 2000000,
-            "MAX_TRIPLE_NODES": 2000000,
-            "MAX_PRODUCT_STEPS": 2000000,
-            "MAX_TRANSITION_CHECKS": 500000,
-            "MAX_CHARSET_WORK": 5000000,
-            "MAX_CACHED_INTERVALS": 500000,
-            "MAX_STEPS_PER_RUN": 500000,
-            "MAX_TOTAL_STEPS": 5000000,
-            "MAX_EPSILON_PATHS": 2000,
-            "MAX_EPSILON_STEPS": 1000000,
-            "MAX_CANDIDATES": 20,
-            "MAX_SCAN_FILE_BYTES": 5242880,
-        }
-        for name, value in expected.items():
+        for name, value in self.EXPECTED.items():
             with self.subTest(name=name):
                 self.assertEqual(getattr(limits, name), value)
+
+    def test_every_limit_value_is_pinned(self):
+        constants = {name for name in dir(limits) if name.startswith("MAX_")}
+        self.assertEqual(constants, set(self.EXPECTED))
 
     def test_every_limit_has_a_human_name_and_no_name_is_orphaned(self):
         constants = {name for name in dir(limits) if name.startswith("MAX_")}

@@ -49,7 +49,7 @@ Every pattern ends in exactly one of these.
 | `LINEAR` | Proven safe: steps are bounded by a constant times input length | Nothing further |
 | `POLYNOMIAL` | Measured growth of `n^k`, with `k >= 2` | Degree `k`, attack string, measurements |
 | `EXPONENTIAL` | Measured growth that multiplies with each extra pump | Growth ratio, attack string, measurements |
-| `UNPROVEN` | The structure allows super-linear cost, but no attack string reproduced it within budget | Reason, the best candidate tried |
+| `UNPROVEN` | Neither proven linear nor measured super-linear | Reason, and the first candidate tried with its measurements, if any. Reasons: `analysis budget` (an analysis limit was hit), `too many paths` (finitely ambiguous, but some string has more than `MAX_LINEAR_PATHS` paths, open question T7), `no witness` (no candidate attack string, or none showed the growth), `measurement budget` (the total measurement steps ran out first) |
 | `REJECTED: syntax` | Not a valid Python regex | Message, position |
 | `REJECTED: unsupported` | Valid Python regex using a construct Sisyphus does not model | Construct name, position |
 | `REJECTED: too large` | A limit on the pattern itself was hit: length, group nesting depth or compiled program size | Which limit, the value reached and the maximum |
@@ -314,6 +314,10 @@ depends on what it bounds:
 | Character set work (*analysis*) | 5,000,000 | Bounds intersections and unions of character sets, which walk the sets' intervals: one unit per interval of each operand, per automaton built and per ambiguity test, and one per interval of a set compared with an equal one the first time it is met. A Unicode class such as `\w` has 771 intervals. About 1.5 seconds at most |
 | Cached set intervals | 500,000 | Not an outcome: bounds the memory of remembered intersections. Past it, new results are worked out again each time, and charged again |
 | Candidate attack strings tried | 20 | Bounds measurement work |
+| Alphabet atoms (*analysis*) | 256 | Bounds the characters the witness and path searches try at each step ([05-architecture.md](05-architecture.md) section 5.4) |
+| State set search steps (*analysis*) | 5,000,000 | Bounds the path-count search behind `LINEAR` and the prefix, pump and suffix searches: one step per configuration expanded on one character, plus one per transition and accept of its states |
+| Paths on one string for `LINEAR` | 100 | Not a budget: a finitely ambiguous pattern with more paths than this on some string is `UNPROVEN` with reason `too many paths` (open question T7) |
+| Attack string length | 500,000 characters | Ends a measurement series: longer strings are not built |
 | Scan file size | 5 MiB | Larger files are reported and skipped |
 
 ## 10. Out of scope for this version

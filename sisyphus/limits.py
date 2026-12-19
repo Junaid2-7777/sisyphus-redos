@@ -70,6 +70,19 @@ MAX_EPSILON_STEPS = 1_000_000
 # Bounds how many candidate attack strings are measured.
 MAX_CANDIDATES = 20
 
+# Bounds the characters the witness and path searches try at each step: one per atom.
+MAX_ALPHABET_ATOMS = 256
+
+# Bounds the path-count search behind LINEAR and the prefix, pump and suffix searches.
+MAX_SET_SEARCH_STEPS = 5_000_000
+
+# A finitely ambiguous pattern with more paths than this on one string is not called
+# LINEAR: its constant is too large to be a useful proof (open question T7).
+MAX_LINEAR_PATHS = 100
+
+# Measurement series stop before building a longer attack string.
+MAX_ATTACK_LENGTH = 500_000
+
 # Larger files are reported and skipped by `scan`, not read into memory.
 MAX_SCAN_FILE_BYTES = 5 * 1024 * 1024
 
@@ -90,5 +103,9 @@ LIMIT_NAMES = {
     "MAX_EPSILON_PATHS": "epsilon paths",
     "MAX_EPSILON_STEPS": "epsilon walk steps",
     "MAX_CANDIDATES": "candidates",
+    "MAX_ALPHABET_ATOMS": "alphabet atoms",
+    "MAX_SET_SEARCH_STEPS": "state set search steps",
+    "MAX_LINEAR_PATHS": "paths on one string",
+    "MAX_ATTACK_LENGTH": "attack string length",
     "MAX_SCAN_FILE_BYTES": "scan file size",
 }

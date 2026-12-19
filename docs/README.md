@@ -65,3 +65,4 @@ remove the `docs/internal/` line from `.gitignore` to commit them; AI agents mus
 - [x] Planning docs written
 - [ ] Every team member registered on the contest form
 - [x] Product code started: milestones M0 to M3 done (limits, errors, charset, syntax, scanner, parser, program, matcher, automaton, ambiguity, budget); see [07-build-schedule.md](07-build-schedule.md) section 8
+- [ ] M4 started. Only the step budget in `measure.py` and its tests are in place. The textbook exit test is outstanding.
