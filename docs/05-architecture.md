@@ -42,8 +42,8 @@ sisyphus-redos/
     witness.py              # prefix, pump, suffix construction
     measure.py              # step budget, runs on the matcher, growth classification
     confirm.py              # run the attack on the host re in a child process
-    verdict.py              # result types, the decision procedure, JSON
-    report.py               # text rendering
+    verdict.py              # result types and decision procedure
+    report.py               # text and JSON rendering
     scan.py                 # find regexes in Python source
     limits.py               # every limit as a named constant
     budget.py               # Budget: units of work spent against one limit; raises AnalysisBudgetExceeded past it
@@ -744,6 +744,18 @@ means the empty pattern. In both cases the longest valid encoding plus CRLF
 fits in `4 * MAX_PATTERN_LENGTH + 2` bytes. A larger read stops after one extra
 byte, before decoding a possibly incomplete UTF-8 character. An `InputTooLarge`
 error carries the decoded pattern only if the reader received it in full.
+
+### 5.11 Reports
+
+Both renderers take a result as data. Only the text renderer adds separators
+to numbers and escapes the display text. The JSON renderer preserves numbers
+and raw strings, leaving escaping to the standard library. In schema 1 the
+`confirmation` key is always present, with a null value when unused. The
+explanation uses the supplied reason and note. A result with neither has
+no explanation. No source locations are inferred from the pattern.
+
+The M5 formatter currently emits no generated inputs. Its `witness` field
+is null. The full report specified in the product spec remains incomplete.
 
 ## 6. Design decisions
 

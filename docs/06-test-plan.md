@@ -76,6 +76,7 @@ tests/
   test_hostile_input.py
   test_pattern_input.py       # UTF-8, line endings, bounded reads and EOF
   test_cli.py
+  test_report.py              # text formatting and exit statuses for fixed results
   test_json_schema.py
   test_scan.py
   test_determinism.py

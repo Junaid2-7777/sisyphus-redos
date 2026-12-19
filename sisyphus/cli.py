@@ -13,8 +13,24 @@ import sys
 from typing import Sequence
 
 from sisyphus import __version__
+from sisyphus.verdict import EXPONENTIAL, LINEAR, POLYNOMIAL, REJECTED, UNPROVEN
 
 EXIT_USAGE = 2
+
+
+def exit_code(outcome: str, fail_on: str = "polynomial") -> int:
+    """An inconclusive result stays distinct at either severity threshold."""
+    if outcome == REJECTED:
+        return EXIT_USAGE
+    if outcome == UNPROVEN:
+        return 3
+    if outcome == LINEAR:
+        return 0
+    if outcome == EXPONENTIAL:
+        return 1
+    if outcome == POLYNOMIAL:
+        return 1 if fail_on == "polynomial" else 0
+    raise ValueError("unknown outcome")
 
 
 class _ArgumentParser(argparse.ArgumentParser):

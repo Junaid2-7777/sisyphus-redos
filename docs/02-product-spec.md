@@ -234,8 +234,8 @@ Rules for the text output:
 
 One JSON object per `check`, or one object with a `results` array for `scan`. Keys are
 always present and always in this order. Output is byte-identical for identical input,
-with no timestamps and no machine-specific paths, except inside `confirmation`, which is
-present only with `--confirm`.
+with no timestamps and no machine-specific paths, except inside `confirmation`.
+That key is null unless confirmation was requested.
 
 ```json
 {

@@ -1,0 +1,70 @@
+"""Render a supplied result without reclassifying it or running a pattern.
+
+Text is safe on an ASCII console. JSON escapes the original strings once, so
+decoding it preserves character offsets. Neither format prints generated inputs.
+"""
+
+from __future__ import annotations
+
+import json
+
+from sisyphus import __version__
+from sisyphus.errors import error_to_json, escape_for_display, render_error
+from sisyphus.verdict import Verdict
+
+
+def _display(value: str) -> str:
+    return escape_for_display(value)[0]
+
+
+def render_text(result: Verdict) -> str:
+    """Return the human-readable report without a trailing newline."""
+    if result.error is not None:
+        return render_error(result.error, result.pattern)
+
+    lines = [
+        "pattern   " + (_display(result.pattern) or "''"),
+        "mode      " + result.mode,
+    ]
+    if result.flags:
+        lines.append("flags     " + result.flags)
+    lines.append("verdict   " + result.outcome)
+    if result.degree is not None:
+        lines.append("growth    degree %d" % result.degree)
+    if result.growth_ratio is not None:
+        lines.append("growth    ratio %.6g" % result.growth_ratio)
+    if result.reason:
+        lines.append("reason    " + _display(result.reason))
+    if result.note:
+        lines.append("note      " + _display(result.note))
+    if result.measurements:
+        lines.extend(("", "Reference matcher", "       n       length         steps"))
+        for point in result.measurements:
+            lines.append(f"{point.n:8,d} {point.length:12,d} {point.steps:13,d}")
+    return "\n".join(lines)
+
+
+def render_json(result: Verdict) -> str:
+    """Preserve the field order of docs/02 section 8 on every outcome."""
+    summary = " ".join(text for text in (result.reason, result.note) if text)
+    # A result need not carry source positions. Never invent a span from its text.
+    explanation = {"summary": summary, "spans": []} if summary else None
+    data = {
+        "schema_version": 1,
+        "tool_version": __version__,
+        "pattern": result.pattern,
+        "mode": result.mode,
+        "flags": result.flags,
+        "outcome": result.outcome,
+        "degree": result.degree,
+        "growth_ratio": result.growth_ratio,
+        "witness": None,
+        "measurements": [
+            {"n": point.n, "length": point.length, "steps": point.steps}
+            for point in result.measurements
+        ],
+        "explanation": explanation,
+        "error": error_to_json(result.error) if result.error is not None else None,
+        "confirmation": None,
+    }
+    return json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
