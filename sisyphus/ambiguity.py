@@ -115,7 +115,8 @@ def _reads(edges: Edges, operations: SetOperations) -> List[CharSet]:
     merged once: many transitions of one state often share a label."""
     reads = []
     for transitions in edges:
-        distinct = list(dict.fromkeys(label for _, label in transitions))
+        labels = (operations.canonical(label) for _, label in transitions)
+        distinct = list(dict.fromkeys(labels))
         union = distinct[0] if distinct else CharSet()
         for label in distinct[1:]:
             union = operations.union(union, label)

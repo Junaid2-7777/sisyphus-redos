@@ -224,23 +224,64 @@ class CharSet:
 
 class SetOperations:
     """Intersection and union charged to a work budget, one unit per interval of each
-    operand, since that is what they walk. Intersections are remembered, because an
-    automaton reuses a few sets many times; a remembered one costs nothing. Memory is
-    bounded by ``MAX_CACHED_INTERVALS``: past it, results are not kept. Made per
-    analysis, never global, so memory is freed with it."""
+    operand, since that is what they walk. Made per analysis, never global, so its
+    memory is freed with it.
+
+    Equal sets are made one object. The first time an operand is met, it is looked
+    up by content; if an equal set is already known and is another object, that
+    lookup compared them interval by interval, and costs the operand's intervals once.
+    After that the object is known, and every lookup is by identity. Results are made
+    the known set they equal, at no extra cost, since computing them walked at least
+    as many intervals as comparing them does.
+
+    Intersections are remembered, by the identity of the two known sets, because an
+    automaton reuses a few sets many times; a remembered one costs nothing. Results
+    stop being remembered once they hold ``MAX_CACHED_INTERVALS`` intervals.
+    """
 
     def __init__(self, work: Budget) -> None:
         self.work = work
-        self._known: Dict[Tuple[CharSet, CharSet], CharSet] = {}
+        self._known: Dict[Tuple[int, int], CharSet] = {}
         # Intervals held by remembered results; an empty result counts one.
         self._cached = 0
+        # Content -> the one object kept for it.
+        self._by_content: Dict[CharSet, CharSet] = {}
+        # id of every object met -> the object kept for its content. ``_met`` keeps
+        # those objects alive, so that no id is reused for another set.
+        self._by_id: Dict[int, CharSet] = {}
+        self._met: List[CharSet] = []
+
+    def canonical(self, charset: CharSet) -> CharSet:
+        """The one object kept for ``charset``'s content."""
+        found = self._by_id.get(id(charset))
+        if found is None:
+            found = self._by_content.get(charset)
+            if found is None:
+                self._by_content[charset] = charset
+                found = charset
+            else:
+                self.work.spend(len(charset.intervals))
+            self._by_id[id(charset)] = found
+            self._met.append(charset)
+        return found
+
+    def _result(self, charset: CharSet) -> CharSet:
+        found = self._by_content.get(charset)
+        if found is None:
+            self._by_content[charset] = charset
+            self._by_id[id(charset)] = charset
+            self._met.append(charset)
+            found = charset
+        return found
 
     def intersect(self, first: CharSet, second: CharSet) -> CharSet:
-        key = (first, second)
+        first = self.canonical(first)
+        second = self.canonical(second)
+        key = (id(first), id(second))
         found = self._known.get(key)
         if found is None:
             self.work.spend(len(first.intervals) + len(second.intervals))
-            found = first.intersect(second)
+            found = self._result(first.intersect(second))
             size = max(1, len(found.intervals))
             if self._cached + size <= limits.MAX_CACHED_INTERVALS:
                 self._known[key] = found
@@ -248,8 +289,10 @@ class SetOperations:
         return found
 
     def union(self, first: CharSet, second: CharSet) -> CharSet:
+        first = self.canonical(first)
+        second = self.canonical(second)
         self.work.spend(len(first.intervals) + len(second.intervals))
-        return first.union(second)
+        return self._result(first.union(second))
 
 
 def _repr_code_point(code_point: int) -> str:

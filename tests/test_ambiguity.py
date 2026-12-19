@@ -638,6 +638,14 @@ ONE_LOOP_INTO_TWO = Case(
     (((0,), (2,)),),
 )
 
+# A crossing from 0 into 1 on a, with a dead end 0 -b-> 2 the middle path may not take.
+MIDDLE_PATH_WITH_A_DEAD_END = Case(
+    ((0, "a", 0), (0, "a", 1), (1, "a", 1), (0, "b", 2)),
+    "polynomial",
+    1,
+    (((0,), (1,)),),
+)
+
 LOOP_AND_TWO_CYCLE = Case(((0, "a", 0), (0, "a", 1), (1, "a", 0)), "exponential")
 # Two copies of one state, each going to both copies: on "aa" from 0, 0 0 0 and
 # 0 1 0.
@@ -1073,14 +1081,55 @@ class TestBudget(AmbiguityAssertions):
         self.assert_budget_exceeded(TWO_SEPARATE_FINDINGS, "MAX_TRIPLE_NODES", 3)
 
     def test_character_set_work_on_a_crossing_into_another_loop(self):
-        # CROSSING_ON_A_INTO_B_LOOP, one interval per label. What each state reads:
-        # 0 has two labels, both [a], so one distinct label and no union; 1 has [b].
-        # Pair product: [b] & [b] (2), [a] & [a] (2). Triple product: [a] & [b] (2),
-        # empty, then that & [a] (0 + 1). 7 in all.
+        # CROSSING_ON_A_INTO_B_LOOP, one interval per label, each label its own object.
+        # What each state reads: 0 has two labels, both [a]; the second is equal to the
+        # first but another object, so meeting it costs its interval (1) and they merge
+        # with no union. 1 reads [b]. Pair product: [b] & [b] (2), [a] & [a] (2).
+        # Triple product: [a] & [b] (2), empty, then that & [a] (0 + 1). 8 in all.
         case = CROSSING_ON_A_INTO_B_LOOP
-        with patched_limit("MAX_CHARSET_WORK", 7):
+        with patched_limit("MAX_CHARSET_WORK", 8):
             self.analyse_case(case)
-        self.assert_budget_exceeded(case, "MAX_CHARSET_WORK", 6)
+        self.assert_budget_exceeded(case, "MAX_CHARSET_WORK", 7)
+
+    def test_off_diagonal_pair_nodes_check_what_their_states_read(self):
+        # FORK_THAT_CANNOT_REJOIN: 0 -a-> 1, 0 -a-> 2, 1 -b-> 0, 2 -c-> 0, one
+        # component, so no IDA search. Steps: (0, 0) tries 2 x 2 combinations (4),
+        # reaching (1, 1), (1, 2), (2, 1) and (2, 2). (1, 1) and (2, 2) try one each
+        # (2). (1, 2) and (2, 1) check what their states read, [b] against [c], one
+        # step each and nothing in common (2). 8 steps.
+        # Set work: the second [a] label meets the first (1). [a] & [a] (2), the
+        # other three combinations then remembered (0). [b] & [b] (2), [c] & [c] (2),
+        # [b] & [c] (2), [c] & [b] (2). 11.
+        case = FORK_THAT_CANNOT_REJOIN
+        with patched_limit("MAX_PRODUCT_STEPS", 8), patched_limit("MAX_CHARSET_WORK", 11):
+            self.analyse_case(case)
+        self.assert_budget_exceeded(case, "MAX_PRODUCT_STEPS", 7)
+        self.assert_budget_exceeded(case, "MAX_CHARSET_WORK", 10)
+
+    def test_union_of_what_a_state_reads_is_charged(self):
+        # LOOPS_ON_A_THEN_B: 0 -a-> 0, 0 -b-> 1, 1 -b-> 1. Components {1}, {0}.
+        # What each state reads: [a] | [b] (2) for 0; for 1, its [b] label meets the
+        # equal [b] of 0 -b-> 1 (1). Pair product: [b] & [b] (2), [a] & [a] (2).
+        # Triple from (0, 0, 1): [a-b] & [b] (2), then [b] & [a-b] (2); then the one
+        # combination of the first and third paths, [a] & [b] (2), empty. 13.
+        # Steps: 1 + 1 for the pair nodes, 2 for the check, 1 combination: 5.
+        case = LOOPS_ON_A_THEN_B
+        with patched_limit("MAX_CHARSET_WORK", 13), patched_limit("MAX_PRODUCT_STEPS", 5):
+            self.analyse_case(case)
+        self.assert_budget_exceeded(case, "MAX_CHARSET_WORK", 12)
+        self.assert_budget_exceeded(case, "MAX_PRODUCT_STEPS", 4)
+
+    def test_middle_moves_are_listed_one_step_per_transition(self):
+        # 0 -a-> 0, 0 -a-> 1, 1 -a-> 1, 0 -b-> 2. Components {1}, {2}, {0}; {2} has no
+        # cycle. Pair product: (1, 1) and (0, 0), one combination each (2). Triple
+        # from (0, 0, 1): what the states read, [a-b] & [a] then [a] & [a-b] (2); the
+        # first and third paths, [a] & [a] (1); the middle path from 0 looks at its
+        # three transitions (3) and keeps 0 -> 0 and 0 -> 1, since {2} cannot reach
+        # {1}; each is tried (2), and (0, 1, 1) is the goal. 10 steps.
+        case = MIDDLE_PATH_WITH_A_DEAD_END
+        with patched_limit("MAX_PRODUCT_STEPS", 10):
+            self.analyse_case(case)
+        self.assert_budget_exceeded(case, "MAX_PRODUCT_STEPS", 9)
 
     def test_transitions_that_leave_the_searched_components_cost_nothing(self):
         # Regression from the second M3 review: a b separates (?:aa)* from a loop of

@@ -21,6 +21,9 @@ from sisyphus.errors import AnalysisBudgetExceeded, SisyphusError
 ACE = CharSet.of("ace")
 # Two intervals: [a-b], [e].
 ABE = CharSet.of("abe")
+A = CharSet.of("a")
+B = CharSet.of("b")
+C = CharSet.of("c")
 
 
 class BudgetTests(unittest.TestCase):
@@ -101,14 +104,46 @@ class SetOperationsTests(unittest.TestCase):
 
     def test_an_empty_result_still_counts_one_toward_the_cache(self):
         # [a] & [b] is empty. Each entry counts at least one, so a cache of 1 holds
-        # it and nothing else.
+        # it and nothing else: [a] & [c] costs 2 each time.
         with mock.patch.object(limits, "MAX_CACHED_INTERVALS", 1):
             operations = self.operations()
-            operations.intersect(CharSet.of("a"), CharSet.of("b"))
-            operations.intersect(CharSet.of("a"), CharSet.of("b"))
-            operations.intersect(CharSet.of("a"), CharSet.of("c"))
-            operations.intersect(CharSet.of("a"), CharSet.of("c"))
-        self.assertEqual(operations.work.used, 2 + 2 + 2)
+            operations.intersect(A, B)
+            operations.intersect(A, B)
+            operations.intersect(A, C)
+            operations.intersect(A, C)
+        self.assertEqual(operations.work.used, 2 + 0 + 2 + 2)
+
+    def test_an_equal_set_that_is_another_object_costs_its_intervals_once(self):
+        # Regression from the third M3 review: finding a remembered result for a set
+        # equal to a known one, but a different object, compares the two interval by
+        # interval, and that cost nothing. With large classes it took 30 seconds.
+        # Now the first meeting costs the set's intervals (3 for [a], [c], [e]), and
+        # after that the object is known and costs nothing.
+        operations = self.operations()
+        operations.intersect(ACE, ABE)
+        other_ace = CharSet.of("ace")
+        operations.intersect(other_ace, ABE)
+        operations.intersect(other_ace, ABE)
+        operations.intersect(CharSet.of("ace"), ABE)
+        self.assertEqual(operations.work.used, 5 + 3 + 0 + 3)
+
+    def test_results_equal_to_a_known_set_are_that_set(self):
+        # So that passing a result back in finds it without comparing: [a-e] & [c]
+        # is [c], equal to C, and comes back as C itself, at no extra cost.
+        operations = self.operations()
+        operations.intersect(C, A)
+        result = operations.intersect(CharSet.range(ord("a"), ord("e")), C)
+        self.assertIs(result, C)
+        operations.intersect(result, A)
+        self.assertEqual(operations.work.used, 2 + 2)
+
+    def test_canonical_gives_one_object_per_content(self):
+        operations = self.operations()
+        first = operations.canonical(CharSet.of("xy"))
+        second = operations.canonical(CharSet.of("xy"))
+        self.assertIs(first, second)
+        # [x-y] is one interval: the second meeting costs 1.
+        self.assertEqual(operations.work.used, 1)
 
 
 if __name__ == "__main__":

@@ -382,8 +382,11 @@ considered for a state counts one check toward `MAX_TRANSITION_CHECKS`. That als
 bounds the transitions of `T`, and so every later pass over them. Intersections, here
 and in section 5.3, go through `charset.SetOperations`: each one not remembered costs
 one unit of `MAX_CHARSET_WORK` per interval of its two operands, and is remembered
-until the remembered results hold `MAX_CACHED_INTERVALS` intervals. One budget of each
-kind is made per automaton built.
+until the remembered results hold `MAX_CACHED_INTERVALS` intervals. Equal sets are made
+one object, so that finding a remembered result is a lookup by identity: an operand
+met for the first time that equals a known set but is another object costs its
+intervals once, for the comparison, and results come back as the known set they
+equal. One budget of each kind is made per automaton built.
 
 **Ends of a path.** A path from source `s` ends usefully when:
 

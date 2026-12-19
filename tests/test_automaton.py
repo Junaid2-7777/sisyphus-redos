@@ -889,6 +889,36 @@ class LimitTests(AutomatonTestCase):
         # (1): 8. After b: MATCH (1). 9 in all.
         self.assert_walk_steps("a{0}a{0}b", 9)
 
+    def test_loop_iterations_charge_the_loops_carried(self):
+        # (?:a{0})*b:  0 LOOP_INIT 0   1 LOOP_CHECK 0 (min 0, unbounded, body 2,
+        #   leave 9)   2 LOOP_ITER 0   3 LOOP_INIT 1   4 LOOP_CHECK 1 (max 0, leave 8)
+        #   5 LOOP_ITER 1   6 CHAR a   7 JMP 4   8 JMP 1   9 CHAR b   10 MATCH
+        # From the start, step by step: LOOP_INIT 0, 1 + 1 (fresh {0}): 2. LOOP_CHECK 0,
+        # count 0, takes the body and keeps 9: 3. LOOP_ITER 0, 1 + 1 (fresh {},
+        # started {0}): 5. LOOP_INIT 1, 1 + 2 (fresh {1}, started {0}): 8. LOOP_CHECK 1,
+        # max 0, leaves to 8: 9. JMP: 10. LOOP_CHECK 0 keeps 9 and takes the body: 11.
+        # LOOP_ITER 0 is an empty iteration, refused before it changes anything: 12.
+        # The two kept paths reach CHAR b: 14. Both b states share the walk after b:
+        # MATCH, 15.
+        self.assert_walk_steps("(?:a{0})*b", 15)
+
+    def test_optional_copies_charge_the_loops_carried(self):
+        # a{0,2}b:  0 LOOP_INIT 0   1 SPLIT 2, 7   2 ITER_OPTIONAL 0   3 CHAR a
+        #           4 SPLIT 5, 7   5 ITER_OPTIONAL 0   6 CHAR a   7 CHAR b   8 MATCH
+        # From the start: LOOP_INIT 1 + 1 (fresh {0}); SPLIT 1; ITER_OPTIONAL 1 + 2
+        # (fresh {0}, started {0}); CHAR a 1; then CHAR b 1: 8. After the first a:
+        # SPLIT 1; ITER_OPTIONAL 1 + 1 (started {0}); CHAR a 1; CHAR b 1: 5. After the
+        # second a: CHAR b, 1. After b: MATCH, 1. 15 in all.
+        self.assert_walk_steps("a{0,2}b", 15)
+
+    def test_mandatory_then_optional_copies(self):
+        # a{1,2}b:  0 LOOP_INIT 0   1 ITER_MANDATORY 0   2 CHAR a   3 SPLIT 4, 6
+        #           4 ITER_OPTIONAL 0   5 CHAR a   6 CHAR b   7 MATCH
+        # From the start: LOOP_INIT 1 + 1; ITER_MANDATORY 1; CHAR a 1: 4. After the
+        # first a: SPLIT 1; ITER_OPTIONAL 1 + 1; CHAR a 1; CHAR b 1: 5. After the
+        # second a: 1. After b: 1. 11 in all.
+        self.assert_walk_steps("a{1,2}b", 11)
+
     def assert_transition_checks(self, pattern: str, checks: int) -> None:
         program = analysis_program(pattern)
         with mock.patch.object(limits, "MAX_TRANSITION_CHECKS", checks):
@@ -908,6 +938,14 @@ class LimitTests(AutomatonTestCase):
         # (?:a|a|a)b: the start has three ends, the three a's; each of the three a
         # states has one, CHAR b; b has one, MATCH. 3 + 3 + 1 = 7.
         self.assert_transition_checks("(?:a|a|a)b", 7)
+
+    def test_path_ends_that_are_dropped_still_cost_a_check(self):
+        # \Ba:  0 ASSERT NOT_WORD_BOUNDARY   1 CHAR a   2 MATCH
+        # The start has two path ends at CHAR a, one per branch of \B. The first wants
+        # a word character before, which the start of the string is not: dropped. The
+        # second wants a non-word character after, and a is a word character: an empty
+        # set, dropped. 2 checks, and no states.
+        self.assert_transition_checks("\\Ba", 2)
 
     def test_wide_alternation_under_a_star_stops_on_transition_checks(self):
         # Regression from the second M3 review: 1,999 options under a star make 1,999
@@ -940,6 +978,40 @@ class LimitTests(AutomatonTestCase):
             with self.assertRaises(AnalysisBudgetExceeded) as caught:
                 build_automaton(program, "match")
         self.assert_budget_error(caught.exception, "MAX_CHARSET_WORK", 3)
+
+    def test_character_set_work_through_an_assertion(self):
+        # a$\nb:  0 CHAR a   1 ASSERT DOLLAR   2 CHAR \n   3 CHAR b   4 MATCH
+        # Every set here has one interval. The start: [a] & ANY (2), whose result is
+        # [a] itself. After a, the walk from 1: $ narrows ANY & ANY (2) before and
+        # ANY & [\n] (2) after; then the end at CHAR \n: label [a] & ANY, remembered
+        # (0); the program's [\n] is equal to the [\n] of $ but another object, so
+        # meeting it costs its interval (1), then [\n] & [\n] (2). After \n: label
+        # [\n] & ANY (2), then [b] & ANY (2). After b: [b] & ANY, remembered (0).
+        # 2 + 2 + 2 + 1 + 2 + 2 + 2 = 13.
+        program = analysis_program("a$\nb")
+        with mock.patch.object(limits, "MAX_CHARSET_WORK", 13):
+            build_automaton(program, "match")
+        with mock.patch.object(limits, "MAX_CHARSET_WORK", 12):
+            with self.assertRaises(AnalysisBudgetExceeded) as caught:
+                build_automaton(program, "match")
+        self.assert_budget_error(caught.exception, "MAX_CHARSET_WORK", 12)
+        self.assertEqual(caught.exception.value, 13)
+
+    def test_large_equal_classes_cost_their_comparison(self):
+        # Regression from the third M3 review: a 4,500-interval class, each state's
+        # set equal to it but another object, so every remembered intersection
+        # compared 4,500 intervals for free: 30 seconds before the transition checks
+        # ran out. Now the first comparison of each object is charged.
+        pattern = (
+            "(?:[" + "".join(chr(0x100 + 2 * i) for i in range(4500)) + "](?:"
+            + "|" * 900 + "))*"
+        )
+        with self.assertRaises(AnalysisBudgetExceeded) as caught:
+            build_automaton(analysis_program(pattern), "match")
+        self.assertIn(
+            caught.exception.limit,
+            (limits.LIMIT_NAMES["MAX_CHARSET_WORK"], limits.LIMIT_NAMES["MAX_TRANSITION_CHECKS"]),
+        )
 
     def test_long_walks_stop_on_the_step_budget(self):
         # Regression from the M3 review: every other limit holds here (1,024 paths

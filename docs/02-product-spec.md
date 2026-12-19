@@ -288,9 +288,9 @@ depends on what it bounds:
 - The analysis limits count work, not only size: every loop in the analysis is either
   bounded by a size limit or charged to a work limit, one unit per iteration, so that
   each work limit bounds time. The times given are measured on one machine for the
-  costliest kind of unit, and are a guide, not a promise. The costliest patterns found
-  so far take 3.3 seconds per mode to finish or reach a limit
-  ([12-open-questions.md](12-open-questions.md) T9).
+  costliest kind of unit, and are a guide, not a promise: some units cost more than
+  others, and the costliest patterns found so far take up to about 7 seconds per mode
+  to reach a limit ([12-open-questions.md](12-open-questions.md) T9).
 - The measurement limits end measurement early: `UNPROVEN` with the reason
   `measurement budget` ([05-architecture.md](05-architecture.md) section 5.7).
 - The scan file size skips the file, with a note.
@@ -311,7 +311,7 @@ depends on what it bounds:
 | ε-paths from any one point (*analysis*) | 2,000 | Bounds automaton construction on patterns built from nested empty alternatives |
 | ε-walk steps (*analysis*) | 1,000,000 | Bounds the length of those paths, summed over every walk of one automaton: one step per instruction, and one more per loop the path carries after an instruction that changes them. About 2.5 seconds at most |
 | Automaton transition checks (*analysis*) | 500,000 | Bounds building the transitions of `T`: one check per state and ε-path end considered. Also bounds the number of transitions, which later passes walk. About 1.5 seconds at most |
-| Character set work (*analysis*) | 5,000,000 | Bounds intersections and unions of character sets, which walk the sets' intervals: one unit per interval of each operand, per automaton built and per ambiguity test. A Unicode class such as `\w` has 771 intervals. About 1.5 seconds at most |
+| Character set work (*analysis*) | 5,000,000 | Bounds intersections and unions of character sets, which walk the sets' intervals: one unit per interval of each operand, per automaton built and per ambiguity test, and one per interval of a set compared with an equal one the first time it is met. A Unicode class such as `\w` has 771 intervals. About 1.5 seconds at most |
 | Cached set intervals | 500,000 | Not an outcome: bounds the memory of remembered intersections. Past it, new results are worked out again each time, and charged again |
 | Candidate attack strings tried | 20 | Bounds measurement work |
 | Scan file size | 5 MiB | Larger files are reported and skipped |
