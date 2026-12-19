@@ -13,9 +13,12 @@ are observations of CPython's real `re` module, not output from Sisyphus.
 | Method | Each timing is one `re.search(pattern, pump * n + suffix)` in a fresh child process started with `-I`, timed with `time.perf_counter()` inside the child. The parent enforces a timeout |
 | Precision | One run per point, so individual values are rough. The conclusions below rely only on growth across points, which is unambiguous in every case |
 
-These were throwaway one-off commands. Nothing from them is in the repository. During the
-build they are re-created as `tests/test_host_confirmation.py` so the results can be
-reproduced on any machine.
+These were throwaway one-off commands; the timing scripts are not in the repository.
+The growth classes are reproduced in reference-matcher step counts by
+`tests/test_matcher_experiments.py` (M2), every row except `(a+)++$` and `(?>a+)+$`,
+which use rejected syntax, and `(.*a){8}$`, which is beyond that module's step budget
+(its docstring gives the reasons). The host timings are still to be re-created as
+`tests/test_host_confirmation.py` so they can be reproduced on any machine.
 
 ## 2. Does CPython 3.14 still backtrack catastrophically?
 
@@ -154,6 +157,7 @@ To do during the build, as tests.
 - Whether CPython's prefix and character-set search optimisations ever lower the degree
   of a polynomial case below what the model predicts.
 - The exact degree of `a*a*a*a*$` and `(.*a){8}$`, using step counts from the reference
-  matcher once it exists.
+  matcher. The matcher exists (M2), but `tests/test_matcher_experiments.py` only bounds
+  `a*a*a*a*$` (steeper than degree 2, at most degree 5) and does not run `(.*a){8}$`.
 - Speed of the reference matcher in steps per second, to set the step budgets from data.
 - Time to build the Unicode class tables on first use.

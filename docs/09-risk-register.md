@@ -26,7 +26,7 @@ impact are judgements on a scale of low, medium, high. Reviewed at every milesto
 | R1 | A crafted pattern makes the analyser itself blow up. A ReDoS checker with a denial of service bug would be the worst possible finding | Medium | High | Every loop has a counter and a limit. No wall-clock dependence. Hostile "huge" tests with a watchdog. Fuzz property F8 | Find the unbounded loop, add the counter, add the pattern as a test |
 | R2 | `RecursionError` on deep nesting | Medium | High | No recursion over input-sized structures anywhere. Nesting-depth limit. Test with 10,000 nested groups | Convert the offending walk to an explicit stack |
 | R3 | A traceback reaches the user | Medium | High | Single top-level handler. Fuzz property F9 | Fix the cause. The handler is a net, not a fix |
-| R4 | Memory exhaustion in the product searches | Medium | Medium | Budgets on explored nodes, sized for a few hundred MB at worst | Lower the budgets. Outcome becomes `UNPROVEN: analysis budget` |
+| R4 | Memory exhaustion in the product searches | Medium | Medium | Budgets on explored nodes (`MAX_PAIR_NODES`, `MAX_TRIPLE_NODES`) and on the work at each node (`MAX_PRODUCT_STEPS`, `MAX_CHARSET_WORK`, with `MAX_CACHED_INTERVALS` capping remembered intersections). The worst input found so far peaks at about 650 MB within every limit (open question T9) | Lower the budgets (T9 option b). Outcome becomes `UNPROVEN: analysis budget` |
 | R5 | Windows console cannot print a character and the program dies with an encoding error | Medium | High | ASCII-only output by default. Attack strings printed escaped. Output stream configured to replace unencodable characters | Test on Windows in CI with a legacy code page set |
 | R6 | Shell quoting mangles a judge's pattern and the result looks like our bug | High | Medium | Interactive prompt, `--stdin`, `--pattern-file`. README shows these first for anything with special characters | The echoed pattern in the output shows what was received |
 | R7 | `--confirm` leaves a runaway child process | Low | Medium | Timeout with kill. Child started without a shell | Test that the child is gone after a timeout |
@@ -74,3 +74,15 @@ impact are judgements on a scale of low, medium, high. Reviewed at every milesto
    a regex.
 3. **S1.** The core is real computer science on a three-day clock. The defence is a
    narrow dialect done completely, with everything outside it rejected by name.
+
+## 7. Review after M3 (19 December 2026)
+
+| # | What happened |
+|---|---|
+| C1 | Prevention in place: `tests/test_automaton_vs_matcher.py` checks path counts against the matcher (about 4.7 million random cases in review). The linear-bound test comes with verdicts in M4 |
+| C2 | Mitigated: the engine source was read and V1 and V2 verified. The matcher differential agrees with `re` apart from two documented version rows |
+| C3, C7 | Happened: the IDA chain undercounted the degree (`a*a*b*b*` gave 1, not 2). Fixed in `6e6502e` with regression tests. `tests/test_ambiguity.py` checks against an independent oracle |
+| C9 | Happened in M1: review found four crash or slow-path bugs in the parser, fixed with regression tests (`342b0d0`, `becff65`) |
+| C10 | Happened: version-table boundaries inferred from 3.10, 3.12 and 3.14 were wrong on 3.9, 3.11 and 3.13. CI caught them, fixed in `7c47c52` and `8310811` |
+| R1 | Happened in M3: inputs within every limit took minutes and gigabytes. Every loop of the analysis is now charged to a limit (`d35e484`, `c76cd32`, `1704ac1`). The worst found still takes 5.5 to 6.7 s per mode and about 650 MB (T9) |
+| S1 | Not happened: M2 and M3 finished ahead of their targets |

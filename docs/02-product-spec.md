@@ -52,7 +52,7 @@ Every pattern ends in exactly one of these.
 | `UNPROVEN` | The structure allows super-linear cost, but no attack string reproduced it within budget | Reason, the best candidate tried |
 | `REJECTED: syntax` | Not a valid Python regex | Message, position |
 | `REJECTED: unsupported` | Valid Python regex using a construct Sisyphus does not model | Construct name, position |
-| `REJECTED: too large` | A size or work limit was hit | Which limit, its value |
+| `REJECTED: too large` | A limit on the pattern itself was hit: length, group nesting depth or compiled program size | Which limit, the value reached and the maximum |
 
 `UNPROVEN` is expected to be rare. Its rate on the test corpus is measured and published
 in the README. It is never folded into `LINEAR`.
@@ -91,7 +91,7 @@ python -m sisyphus check --pattern-file F   # pattern read from a file
 | Option | Default | Meaning |
 |---|---|---|
 | `--mode {search,match,fullmatch}` | `search` | See section 4 |
-| `--flags LETTERS` | none | Any of `a`, `m`, `s`, `x`. `i` is rejected in version 1 unless tier 2 lands |
+| `--flags LETTERS` | none | Any of `a`, `m`, `s`, `u`, `x`. `u` is accepted and ignored. `i` is rejected as unsupported in version 1 unless tier 2 lands |
 | `--confirm` | off | Also run the attack on this machine's `re` module and report what happened |
 | `--json` | off | Machine-readable output, schema in section 8 |
 | `--fail-on {polynomial,exponential}` | `polynomial` | Lowest severity that makes the exit code 1 |
@@ -301,7 +301,7 @@ depends on what it bounds:
 | Group nesting depth | 200 | The parser is iterative, but the tree walkers need a bound |
 | Compiled program size | 20,000 instructions | Bounds matcher and analysis memory |
 | Counted repeat expanded in analysis (*analysis*) | 64 copies, then widened | See [05-architecture.md](05-architecture.md) section 6.3 |
-| Analysis program size (*analysis*) | 20,000 instructions | Written-out copies can make it larger than the exact program |
+| Analysis program size (*analysis*) | 20,000 instructions, the same constant `MAX_PROGRAM_SIZE` as the compiled program size | Written-out copies can make it larger than the exact program |
 | Automaton states (*analysis*) | 4,000 | Bounds the pair product to 16 million entries at worst |
 | Pair-product nodes explored (*analysis*) | 2,000,000 | Bounds the exponential test |
 | Triple-product nodes explored (*analysis*) | 2,000,000 | Bounds the polynomial test |

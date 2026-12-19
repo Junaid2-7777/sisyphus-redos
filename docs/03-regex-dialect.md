@@ -113,8 +113,7 @@ Given with `--flags` or as a leading `(?...)` group at the very start of the pat
 | `\b` | Word boundary: exactly one of the neighbouring characters is a `\w` character. The string edges count as non-word |
 | `\B` | Not a word boundary |
 
-If tier 1b does not land, `\b` and `\B` move to the rejected list in section 4 with the
-feature name `word boundary`.
+`\b` and `\B` are already built: the parser, the program, the reference matcher (checked against `re`) and the automaton all handle them. If tier 1b is cut anyway, they move to the rejected list in section 4 with the feature name `word boundary`, and that support has to be taken out of the code and tests.
 
 ## 4. Rejected as unsupported
 
@@ -136,8 +135,12 @@ each has a test.
 
 ## 5. Error messages
 
-Every rejection has the same four parts: kind, message, the pattern, and a caret under
-the position. Positions are zero-based character offsets into the pattern as given.
+Every rejection has a kind and a message. When it has a position, the pattern is echoed
+with a caret under that position. Some rejections have no position: the pattern length
+and compiled program size limits, `i` given through `--flags`, and the syntax errors
+CPython reports without one (marked "no position" in section 5.1, plus "looks too much
+behind" and a number too long for `int()`, section 6). These print no echo and no caret;
+an unsupported one still ends with its "Sisyphus does not analyse" line. Positions are zero-based character offsets into the pattern as given.
 
 ```
 error: syntax: nothing to repeat
@@ -208,6 +211,17 @@ finds Python's documentation.
 | `(?t)` | unknown extension ?t. The template flag was removed in 3.13; see section 6 |
 | `(?a)(?u)` | ASCII and UNICODE flags are incompatible (no position: CPython raises `ValueError` here) |
 | `(?<=a\|bb)` | look-behind requires fixed-width pattern (no position: CPython finds this while compiling) |
+| `\1` with no group 1, `(?(2)a)` | invalid group reference 1 (or 2) |
+| `(a\1)` | cannot refer to an open group |
+| `(?P=n)` with no group `n` | unknown group name 'n' |
+| `(?(0)a)` | bad group number |
+| `(?Px)`, `(?<x)` | unknown extension ?Px, unknown extension ?<x |
+| `(?m`, `(?-`, `(?-m` | missing -, : or ), missing flag, missing : |
+| `(?au)` | bad inline flags: flags 'a', 'u' and 'L' are incompatible |
+| `(?-a:x)` | bad inline flags: cannot turn off flags 'a', 'u' and 'L' |
+| `(?m-m:x)` | bad inline flags: flag turned on and off |
+| `()(?(1)a\|b\|c)` | conditional backref with more than two branches |
+| `(?<=(a)\1)` | cannot refer to group defined in the same lookbehind subpattern |
 | `--flags q` | Not a pattern error. Usage error from the command line |
 
 ### 5.2 Hostile input that is not a regex problem
@@ -224,7 +238,7 @@ finds Python's documentation.
 | Thousands of nested groups | `too large: nesting depth`, with no recursion error |
 | `(((...)))` deep enough to break a recursive parser | Same. The parser uses an explicit stack |
 | `a{1000000}` | Parses, and compiles to one counted loop, the same size as `a*`: counted repeats are not unrolled in the program. The analysis widens it ([05-architecture.md](05-architecture.md) section 6.3) |
-| `(a{1,50}){1,50}` | Parses. Analysis widens it. See [05-architecture.md](05-architecture.md) section 6.3 |
+| `(a{1,50}){1,50}` | Parses. The analysis writes the outer repeat out as 50 copies and widens the inner one to `a+`, because 50 times 50 copies is over the budget of 64. See [05-architecture.md](05-architecture.md) section 6.3 |
 
 ## 6. Version differences
 

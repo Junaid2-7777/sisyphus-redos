@@ -1,7 +1,9 @@
 # Sisyphus planning docs
 
-Everything decided, researched and measured before the first line of product code.
-Written 18 December 2026, about four hours after kickoff.
+Everything decided, researched and measured for Sisyphus. First written 18 December
+2026, about four hours after kickoff, before any product code; kept up to date during
+the build, so each doc describes the code as it is and the plan for what is not built
+yet.
 
 ## Sisyphus in one paragraph
 
@@ -51,8 +53,9 @@ It is an entry in the **Precision** lane of Code Olympics Winter Championship 20
 The files in `docs/internal/` are about winning the contest, not about the software:
 research on past winners and the judging panel, how each idea was scored, and why this
 lane was chosen. The repository is public and judges read it, so these files are
-excluded by `.gitignore` to keep that reading out of the submission. Remove the
-`docs/internal/` line from `.gitignore` if you want them committed.
+excluded by `.gitignore` to keep that reading out of the submission. The owner can
+remove the `docs/internal/` line from `.gitignore` to commit them; AI agents must not
+(AGENTS.md hard rule 6).
 
 ## Status
 
@@ -61,4 +64,4 @@ excluded by `.gitignore` to keep that reading out of the submission. Remove the
 - [x] Core technical assumptions measured on CPython 3.14.7
 - [x] Planning docs written
 - [ ] Every team member registered on the contest form
-- [ ] Product code started
+- [x] Product code started: milestones M0 to M3 done (limits, errors, charset, syntax, scanner, parser, program, matcher, automaton, ambiguity, budget); see [07-build-schedule.md](07-build-schedule.md) section 8

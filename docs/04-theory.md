@@ -117,8 +117,11 @@ optional empty iteration. That is why `(x(a*)+)*$` is exponential, like `(x(a*)*
 
 Define a finite automaton `T` that describes every path the matcher can take.
 
-- **States.** One state for each way of arriving at a `CHAR` instruction, plus a `START`
-  state. "Way of arriving" matters: if two different ε-paths lead from the same place to
+- **States.** One state for each way of arriving at a `CHAR` instruction, plus a notional `START`
+  state for the program start. (The implementation keeps no `START` state: `T`'s
+  `initial` list holds the states the program start reaches by an ε-path, one entry per
+  ε-path, and `initial_accepts` the accepts from it; [05-architecture.md](05-architecture.md)
+  section 4.4.) "Way of arriving" matters: if two different ε-paths lead from the same place to
   the same `CHAR`, they are two different matcher paths, so they must be two different
   states. (Section 5.2 of [05-architecture.md](05-architecture.md) gives the exact
   construction.)

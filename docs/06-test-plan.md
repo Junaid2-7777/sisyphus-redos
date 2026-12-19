@@ -37,7 +37,7 @@ Two optional deeper runs, also one command each:
 | Command | What it adds | Time |
 |---|---|---|
 | `python -m unittest -v` | Per-test names, to read alongside the claims ledger | Same |
-| `SISYPHUS_FUZZ=200000 python -m unittest tests.test_fuzz` | Raises fuzz iterations from the default | Minutes |
+| `SISYPHUS_FUZZ=200000 python -m unittest` | Sets the iteration count of every fuzz family to this value, in place of each module's default. `SISYPHUS_FUZZ_SEED` changes the seed (default 20261219) | Minutes |
 | `SISYPHUS_HOST=1 python -m unittest tests.test_host_confirmation` | Runs attacks against the real `re` with timeouts | About a minute |
 
 On Windows the variable is set with `set` or `$env:` first. The README shows both forms.
@@ -47,19 +47,23 @@ On Windows the variable is set with `set` or `$env:` first. The README shows bot
 ```
 tests/
   __init__.py
-  support.py                    # generators, oracle helpers, corpus loader
+  support.py                    # re oracle, version table, generators, seed patterns; corpus loader to come
   test_charset.py
+  test_syntax.py                # tree equality, hashing and repr at the nesting limit
+  test_errors.py                # error types, JSON error object, caret rendering, limit values and names
   test_parser_accepts.py
   test_parser_rejects.py
-  test_parser_vs_re.py          # differential, syntax
+  test_parser_vs_re.py          # differential, syntax; fuzz F1 to F3
   test_program.py
+  test_program_analysis.py      # analysis program: written-out and widened counted repeats
   test_matcher_semantics.py
-  test_matcher_vs_re.py         # differential, match results
+  test_matcher_vs_re.py         # differential, match results; fuzz F4
   test_matcher_experiments.py   # every measured case in 10-experiments.md, in step counts
   test_automaton.py
-  test_automaton_vs_matcher.py  # path counts agree
+  test_automaton_vs_matcher.py  # path counts agree; fuzz F5
+  test_budget.py                # work budgets and counted character set operations
   test_ambiguity.py
-  test_witness.py
+  test_witness.py               # not written yet from here on (M4 onward), except test_cli.py, which is a stub
   test_measure.py
   test_verdict_textbook.py
   test_verdict_incidents.py
@@ -86,8 +90,9 @@ tests/
   negation, double negation, De Morgan.
 - Edges: empty set, full set, code point 0, code point `0x10FFFF`, surrogates.
 - `sample()` is deterministic and always a member.
-- **Oracle test:** for every code point, membership in our `DIGIT`, `SPACE`, `WORD` and
-  their ASCII variants equals what `re.fullmatch` says for `\d`, `\s`, `\w`.
+- **Oracle test:** for every code point, membership in `digit_class`, `space_class` and
+  `word_class`, with `ascii_only` false and true, equals what `re` matches for `\d`,
+  `\s`, `\w` without and with `re.ASCII`.
 
 ### 4.2 Parser
 
@@ -111,7 +116,8 @@ tests/
 - The empty-iteration rule: each measured case from [10-experiments.md](10-experiments.md).
 - Backtracking restores loop state and captures (patterns designed to fail deep and
   succeed on a later alternative).
-- Step budget: raising at exactly the limit, never one step later.
+- Step budget: a run needing exactly `budget` steps completes; the run that would
+  dispatch step `budget + 1` raises `BudgetExceeded` with `steps == budget`.
 - **Differential test against `re`:** for each pattern and each of `search`, `match`,
   `fullmatch`, on inputs drawn from the pattern's own alphabet plus boundary characters:
   same match or no match, same span. Group spans compared as well where both sides
@@ -258,7 +264,7 @@ Every syntax error in [03-regex-dialect.md](03-regex-dialect.md) section 5.1, pl
 | 10,000 nested groups | `too large: nesting depth`. No `RecursionError` |
 | 5,000 alternatives `a\|a\|a...` | Verdict or `too large`. No hang |
 | `a{1000000}`, `(a{1000}){1000}`, `((a{50}){50}){50}` | `too large` or widened analysis. Bounded time |
-| `(a?){200}a{200}`, `(a\|b\|c\|d)*` repeated in sequence 100 times | Bounded by the product budgets. Outcome may be `UNPROVEN: analysis budget` |
+| `(a?){200}a{200}`, `(a\|b\|c\|d)*` repeated in sequence 100 times | Bounded by the analysis budgets. `(a?){200}a{200}` stops at the counted repeat copies limit, because `a?` can match the empty string and so cannot be widened: `UNPROVEN: analysis budget` |
 | `[\u0000-\U0010FFFF]`, classes with thousands of ranges | Handled by interval arithmetic |
 | `scan` on a 6 MB file | Reported and skipped |
 | `--max-steps` at 1, and at a very large value | Honoured. At 1, positive verdicts become `UNPROVEN: measurement budget` |
@@ -352,7 +358,7 @@ pattern text, which also tests that printing and parsing are inverse.
 
 | Property | Statement |
 |---|---|
-| F1 | Parsing any string either returns a tree or raises a `SisyphusError` with a position inside the pattern |
+| F1 | Parsing any string either returns a tree or raises a `PatternError` whose position is either absent or between 0 and the pattern's length (one past the end allowed) |
 | F2 | The three differential syntax rules hold against `re.compile` |
 | F3 | Printing a tree and parsing it again gives an equal tree |
 | F4 | The reference matcher agrees with `re` on match and span, in all three modes |
@@ -377,7 +383,7 @@ pattern that triggered it.
 ```
 | ID   | Claim                                                   | Tests                                             |
 |------|---------------------------------------------------------|---------------------------------------------------|
-| C-07 | A backreference is rejected as unsupported, with its position | test_parser_rejects.test_backreference_is_unsupported |
+| C-07 | A backreference is rejected as unsupported, with its position | tests.test_parser_rejects.UnsupportedFeatureTests.test_numbered_backreference |
 ```
 
 `test_claims_ledger.py` enforces:

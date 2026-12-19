@@ -1,6 +1,6 @@
 # Sources
 
-Everything consulted during planning. All pages were read on 18 December 2026.
+Everything consulted during planning and the build. Pages in the planning sections were read on 18 December 2026; later reads carry their own date.
 
 ## Contest
 
@@ -52,8 +52,10 @@ Found through search during idea vetting. Not yet read in depth.
 
 ## Papers cited in the theory file
 
-Cited from memory. Each must be looked up and its details confirmed before appearing in
-the README. Tracked as V4 in [12-open-questions.md](12-open-questions.md).
+Cited from memory at planning time. Each must be looked up and its details confirmed
+before appearing in the README. Tracked as V4 in [12-open-questions.md](12-open-questions.md).
+Weber and Seidl 1991 and Allauzen, Mohri and Rastogi 2008 have since been read (see
+"Read during the build"); the other two have not.
 
 - Weber and Seidl, "On the degree of ambiguity of finite automata", 1991.
 - Allauzen, Mohri and Rastogi, "General algorithms for testing the ambiguity of finite
@@ -63,9 +65,23 @@ the README. Tracked as V4 in [12-open-questions.md](12-open-questions.md).
 - Wüstholz, Olivo, Heule and Dillig, "Static detection of DoS vulnerabilities in
   programs that use regular expressions", 2017.
 
-## To be added during the build
+## Read during the build
+
+| Source | Read | Used for |
+|---|---|---|
+| https://github.com/python/cpython/blob/v3.14.0/Modules/_sre/sre_lib.h | 19 Dec 2026 | Empty-iteration rule in `MAX_UNTIL`, `MIN_UNTIL` and `REPEAT` (V1, V2; theory section 3.1) |
+| https://github.com/python/cpython/blob/v3.9.0/Modules/sre_lib.h | 19 Dec 2026 | The same rule on 3.9 (V1, V2) |
+| https://fmazowiecki.github.io/course/WS91.pdf | 19 Dec 2026 | Weber and Seidl 1991, scan of the published article: theorems 3.1, 4.1, 4.2 and (IDA_d) (V5, V6). The publisher's copy, doi 10.1016/0304-3975(91)90381-B, refused automated access |
+| https://arxiv.org/abs/0802.3254 | 19 Dec 2026 | Allauzen, Mohri and Rastogi 2008: Proposition 1 and Definition 2(c) (V5, V6) |
+| https://pypi.org/pypi/sisyphus/json | 19 Dec 2026 | The name `sisyphus` is taken (Q9). The same JSON page for `sisyphus-redos`, `sisyphus-regex` and `sisyphus-cli` returned 404 |
+| https://github.com/mkorenkov/sisyphus | 19 Dec 2026 | Home page listed by the existing `sisyphus` package; returns 404 (Q9) |
+| https://peps.python.org/pep-0541/ | 19 Dec 2026 | Rules for reclaiming an abandoned PyPI name (Q9) |
+| https://docs.python.org/3/howto/curses.html | 19 Dec 2026 | The Windows build of Python has no `curses` (product spec section 13) |
+| https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences | 19 Dec 2026 | Virtual terminal mode and 24-bit colour sequences on Windows (product spec section 13) |
+| https://no-color.org/ | 19 Dec 2026 | The `NO_COLOR` convention (product spec section 13) |
+
+## Still to be added during the build
 
 - CPython documentation for the `re` module, for syntax and semantics.
-- CPython source for the regex engine's loop operators, for the empty-iteration rule.
-- Python changelogs for 3.9 to 3.14, for version differences.
+- Python changelogs for 3.9 to 3.14, for version differences (V7).
 - The primary post-mortem or advisory for every entry in the incident corpus.

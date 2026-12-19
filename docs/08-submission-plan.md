@@ -132,17 +132,21 @@ answer without looking:
 |---|---|
 | `charset` | Why intervals and not sets of characters? What does the normal form guarantee? |
 | `parser` | How is a literal `{` told from a quantifier? Why is there no recursion? |
-| `program` | What do `LOOP_INIT`, `LOOP_CHECK` and `LOOP_ITER` each do? What is the empty-iteration rule and where is it enforced? |
+| `program` | What do `LOOP_INIT`, `LOOP_CHECK` and `LOOP_ITER` each do? What is the empty-iteration rule and where is it enforced? How does the analysis program differ from the exact one: when is a counted repeat written out, when is it widened, and why is widening safe? |
 | `matcher` | What is the trail for? What counts as a step? |
 | `automaton` | What is a state? Why do some instructions get two copies? Why are dead ends kept? |
 | `ambiguity` | What are EDA and IDA, in one sentence each? Why does "no IDA" mean linear? |
+| `budget` | What does one unit count for each work limit? Why does hitting a limit end `UNPROVEN` and never `LINEAR`? |
 | `witness` | Why does an attack need a suffix? What happens when no failing suffix exists? |
 | `measure` | Why steps and not seconds? What are the thresholds and where do they come from? |
 | `verdict` | When is the answer `UNPROVEN`, and why is that not folded into `LINEAR`? |
 
 [04-theory.md](04-theory.md) is written as the study guide for these.
 
-## 7. Repository hygiene before going public
+## 7. Repository hygiene before the final submission
+
+The repository has been public from the start (open question Q3), so every item applies
+to everything already pushed.
 
 - [ ] "About" description and topics set: `regex`, `redos`, `security`, `static-analysis`, `python`
 - [ ] Default branch is `main` and is green
