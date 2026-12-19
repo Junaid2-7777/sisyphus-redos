@@ -124,16 +124,21 @@ def build_automaton(program: Program, mode: str) -> Automaton:
     accepts: List[Tuple[Accept, ...]] = []
     state_ids: Dict[Tuple[int, CharSet, int], int] = {}
 
+    def make_room() -> None:
+        # >=, not ==: RETRY is added outside state_id, so the count can pass the limit
+        # by one between calls.
+        if len(states) >= limits.MAX_AUTOMATON_STATES:
+            raise AnalysisBudgetExceeded(
+                limits.LIMIT_NAMES["MAX_AUTOMATON_STATES"],
+                len(states) + 1,
+                limits.MAX_AUTOMATON_STATES,
+            )
+
     def state_id(instruction: int, charset: CharSet, copy: int) -> int:
         key = (instruction, charset, copy)
         found = state_ids.get(key)
         if found is None:
-            if len(states) == limits.MAX_AUTOMATON_STATES:
-                raise AnalysisBudgetExceeded(
-                    limits.LIMIT_NAMES["MAX_AUTOMATON_STATES"],
-                    len(states) + 1,
-                    limits.MAX_AUTOMATON_STATES,
-                )
+            make_room()
             found = len(states)
             state_ids[key] = found
             states.append(State(instruction, charset, copy))
@@ -176,6 +181,7 @@ def build_automaton(program: Program, mode: str) -> Automaton:
     initial = [target for target, _ in start_edges]
     retry: Optional[int] = None
     if mode == "search":
+        make_room()
         retry = len(states)
         states.append(State(None, ANY, 1))
         initial.append(retry)

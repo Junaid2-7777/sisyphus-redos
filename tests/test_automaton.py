@@ -853,6 +853,17 @@ class LimitTests(AutomatonTestCase):
             build_automaton(analysis_program("a" * 4000), "search")
         self.assert_budget_error(caught.exception, "MAX_AUTOMATON_STATES", 4000)
 
+    def test_regression_state_limit_cannot_be_jumped_by_retry(self):
+        # Found by the M4 verdict tests: the check was len(states) == limit, and RETRY
+        # was appended without it. With a limit of 1, "abc" in search mode has its one
+        # initial state, then RETRY makes 2, and the equality never held again: T grew
+        # to 4 states. RETRY must count like any other state.
+        program = analysis_program("abc")
+        with mock.patch.object(limits, "MAX_AUTOMATON_STATES", 1):
+            with self.assertRaises(AnalysisBudgetExceeded) as caught:
+                build_automaton(program, "search")
+        self.assert_budget_error(caught.exception, "MAX_AUTOMATON_STATES", 1)
+
     def assert_walk_steps(self, pattern: str, steps: int) -> None:
         """Building ``pattern`` dispatches exactly ``steps`` walk instructions: it
         builds with that budget and fails with one less."""
