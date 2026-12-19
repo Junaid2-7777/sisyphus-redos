@@ -274,24 +274,36 @@ For rejected patterns, `outcome` is `"REJECTED"` and `error` is:
 
 ## 9. Limits
 
-Every limit is a named constant, has a test at the boundary, and produces
-`REJECTED: too large` with the limit's name and value. None of them is a time limit, so
-behaviour is the same on a fast and a slow machine.
+Every limit is a named constant and has a test at the boundary. None of them is a time
+limit, so behaviour is the same on a fast and a slow machine. What hitting one means
+depends on what it bounds:
+
+- A limit on the pattern itself (length, nesting, compiled program size) produces
+  `REJECTED: too large` with the limit's name and value.
+- A limit on the analysis (marked *analysis* below) means the pattern was fine but the
+  analysis could not finish: the outcome is `UNPROVEN` with the reason
+  `analysis budget`, never `LINEAR`.
+- The measurement limits end measurement early: `UNPROVEN` with the reason
+  `measurement budget` ([05-architecture.md](05-architecture.md) section 5.7).
+- The scan file size skips the file, with a note.
 
 | Limit | Default | Why it exists |
 |---|---|---|
 | Pattern length | 10,000 characters | Bounds parser work and memory |
 | Group nesting depth | 200 | The parser is iterative, but the tree walkers need a bound |
 | Compiled program size | 20,000 instructions | Bounds matcher and analysis memory |
-| Counted repeat expanded in analysis | 64 copies, then widened | See [05-architecture.md](05-architecture.md) section 6.3 |
-| Automaton states | 4,000 | Bounds the pair product to 16 million entries at worst |
-| Pair-product nodes explored | 2,000,000 | Bounds the exponential test |
-| Triple-product nodes explored | 2,000,000 | Bounds the polynomial test |
+| Counted repeat expanded in analysis (*analysis*) | 64 copies, then widened | See [05-architecture.md](05-architecture.md) section 6.3 |
+| Analysis program size (*analysis*) | 20,000 instructions | Written-out copies can make it larger than the exact program |
+| Automaton states (*analysis*) | 4,000 | Bounds the pair product to 16 million entries at worst |
+| Pair-product nodes explored (*analysis*) | 2,000,000 | Bounds the exponential test |
+| Triple-product nodes explored (*analysis*) | 2,000,000 | Bounds the polynomial test |
+| Product search steps (*analysis*) | 2,000,000 | Bounds the work at the product nodes, which the node limits do not: one step per pair of character sets intersected. About 2.5 seconds at most |
 | Steps per measurement run | 500,000 | Bounds the time to produce a verdict |
 | Total measurement steps per pattern | 5,000,000 | Same. Roughly a few seconds of pure Python at worst |
-| ε-paths from any one point | 2,000 | Bounds automaton construction on patterns built from nested empty alternatives |
+| ε-paths from any one point (*analysis*) | 2,000 | Bounds automaton construction on patterns built from nested empty alternatives |
+| ε-walk steps (*analysis*) | 1,000,000 | Bounds the length of those paths, summed over every walk of one automaton. About 2.5 seconds at most |
 | Candidate attack strings tried | 20 | Bounds measurement work |
-| Scan file size | 5 MB | Larger files are reported and skipped |
+| Scan file size | 5 MiB | Larger files are reported and skipped |
 
 When an analysis limit is hit after parsing succeeded, the outcome is `UNPROVEN` with the
 reason `analysis budget`, not `LINEAR`.

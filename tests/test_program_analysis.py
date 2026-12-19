@@ -676,6 +676,25 @@ class CopyBudgetTests(AnalysisTestCase):
         )
         self.assert_widened(program, [0, 1])
 
+    def test_loops_inside_a_widened_loop_keep_the_outer_written_out_copies(self):
+        # Regression from the M3 review, which found docs/05 section 4.3 saying the
+        # loops inside a widened loop count with a multiplier of 1. They count with the
+        # copies of the written-out loops around them: a widened loop adds none of its
+        # own, but the copies outside it are still there.
+        # Outer {2}: 2, total 2. Middle {70}: 70 * 2 = 140 > 64; its body ends in b,
+        # so it is widened (loop 1). Inner {31}: 31 * 2 = 62, total 64: written out.
+        program = build_program(parse("(?:(?:(?:a?){31}b){70}){2}"), analysis=True)
+        self.assert_widened(program, [1])
+
+    def test_inner_loop_under_a_widened_loop_still_overflows_by_the_outer_copies(self):
+        # As above with {32}: 32 * 2 = 64, total 66 > 64. Its body a? can match the
+        # empty string, so it cannot be widened. With a multiplier of 1 it would cost
+        # 32, total 34, and be written out.
+        error = self.assert_budget_exceeded(
+            "(?:(?:(?:a?){32}b){70}){2}", "counted repeat copies"
+        )
+        self.assertEqual(error.value, 66)
+
 
 # ---------------------------------------------------------------------------------
 # Widening.

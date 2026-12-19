@@ -137,7 +137,9 @@ itself. It models the engine giving up at one start position and retrying at the
 
 Two simplifications are made, both on the safe side (section 7):
 
-- Counted repeats with large bounds are widened to unbounded loops.
+- A counted repeat is written out as copies of its body, up to a total of 64 copies.
+  Beyond that it is widened to an unbounded loop, but only if its body cannot match
+  the empty string; otherwise the analysis stops and the answer is `UNPROVEN`.
 - `$` is treated as "end of string, or before any newline".
 
 ## 5. Ambiguity
@@ -247,7 +249,7 @@ So the rule throughout the design is: **over-approximate, then measure.**
 
 | Simplification | Why every real path keeps a distinct image |
 |---|---|
-| `x{m,n}` with a large bound is analysed as `x*` | A real path does some number of rounds. The loop can do the same number |
+| `x{m,n}` over the copy budget, with `x` unable to match the empty string, is analysed as `x*` (`m = 0`) or `x+` (`m >= 1`) | Every round consumes a character, so the empty-iteration rule never refuses one, and every choice the real loop makes is still open. A real path does some number of rounds; the loop can do the same number. If `x` can match the empty string this fails: `(?:a?){100}` reads one `a` in 100 ways, `(?:a?)*` in one. So the analysis stops there instead |
 | `$` analysed as "end, or before any `\n`" | Only adds places where a path may continue |
 | A character set replaced by a larger one | Only adds transitions |
 

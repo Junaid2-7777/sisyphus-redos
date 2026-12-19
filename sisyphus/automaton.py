@@ -85,8 +85,8 @@ class _Side(NamedTuple):
     chars: CharSet
     edge: bool
 
-    def narrow(self, other: _Side) -> _Side:
-        return _Side(self.chars.intersect(other.chars), self.edge and other.edge)
+    def narrow(self, other: _Side, intersect: Intersections) -> _Side:
+        return _Side(intersect(self.chars, other.chars), self.edge and other.edge)
 
     def possible(self) -> bool:
         return self.edge or not self.chars.is_empty()
@@ -112,8 +112,8 @@ def build_automaton(program: Program, mode: str) -> Automaton:
     ``MAX_EPSILON_PATHS`` ε-paths from one point or ``MAX_AUTOMATON_STATES`` states."""
     if mode not in MODES:
         raise ValueError("mode must be one of %s, not %r" % (", ".join(MODES), mode))
-    walks = _Walks(program)
     intersect = Intersections()
+    walks = _Walks(program, intersect)
     states: List[State] = []
     transitions: List[Tuple[Transition, ...]] = []
     accepts: List[Tuple[Accept, ...]] = []
@@ -227,8 +227,11 @@ class _Walks:
     not depend on where the walk came from: the source only filters them, by what it
     allows before the position."""
 
-    def __init__(self, program: Program) -> None:
+    def __init__(self, program: Program, intersect: Intersections) -> None:
         self._program = program
+        self._intersect = intersect
+        # Instructions dispatched by every walk so far, against MAX_EPSILON_STEPS.
+        self._steps = 0
         self._loop_bounds: Dict[int, Tuple[int, Optional[int]]] = {}
         for instruction in program.instructions:
             if instruction[0] == LOOP_CHECK:
@@ -242,6 +245,14 @@ class _Walks:
         self._cache: Dict[int, Tuple[_PathEnd, ...]] = {}
 
     def from_address(self, start: int) -> Tuple[_PathEnd, ...]:
+        code = self._program.instructions
+        # A JMP changes nothing a walk carries, so walks that differ only by the jumps
+        # before them are the same walk. Every option of an alternation ends with a JMP
+        # to the same place, and this lets them share it.
+        for _ in range(len(code)):
+            if code[start][0] != JMP:
+                break
+            start = code[start][1]
         found = self._cache.get(start)
         if found is None:
             found = self._walk(start)
@@ -264,6 +275,13 @@ class _Walks:
         while pending:
             pc, fresh, started, before, after = pending.pop()
             while True:
+                self._steps += 1
+                if self._steps > limits.MAX_EPSILON_STEPS:
+                    raise AnalysisBudgetExceeded(
+                        limits.LIMIT_NAMES["MAX_EPSILON_STEPS"],
+                        self._steps,
+                        limits.MAX_EPSILON_STEPS,
+                    )
                 instruction = code[pc]
                 op = instruction[0]
                 if op == CHAR or op == MATCH:
@@ -312,8 +330,8 @@ class _Walks:
                     branches = self._assertion(instruction[1])
                     live = []
                     for need_before, need_after in branches:
-                        narrowed_before = before.narrow(need_before)
-                        narrowed_after = after.narrow(need_after)
+                        narrowed_before = before.narrow(need_before, self._intersect)
+                        narrowed_after = after.narrow(need_after, self._intersect)
                         if narrowed_before.possible() and narrowed_after.possible():
                             live.append((narrowed_before, narrowed_after))
                     if not live:

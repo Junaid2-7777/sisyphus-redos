@@ -16,8 +16,10 @@ MAX_PATTERN_LENGTH = 10_000
 # The parser uses an explicit stack, but later tree walks still need a bound on depth.
 MAX_NESTING_DEPTH = 200
 
-# Bounds matcher and analysis memory. Counted repeats are not unrolled in the program,
-# so this is reached by long patterns, such as thousands of `a?`, not by `a{1000000}`.
+# Bounds matcher and analysis memory. Counted repeats are not unrolled in the exact
+# program, so it is reached by long patterns, such as thousands of `a?`, not by
+# `a{1000000}`. The analysis program writes counted repeats out as copies, up to
+# MAX_COUNTED_COPIES, so a long body inside a counted repeat can reach it there.
 MAX_PROGRAM_SIZE = 20_000
 
 # Counted repeats beyond this many copies are widened rather than unrolled
@@ -33,6 +35,11 @@ MAX_PAIR_NODES = 2_000_000
 # Bounds the search for the polynomial ambiguity criterion.
 MAX_TRIPLE_NODES = 2_000_000
 
+# The node limits above bound how many product nodes are visited, not the work at each
+# one, which grows with the transitions of the states involved. This bounds that work:
+# one step per pair of character sets intersected in either product search.
+MAX_PRODUCT_STEPS = 2_000_000
+
 # Bounds one run of the reference matcher on one candidate attack string.
 MAX_STEPS_PER_RUN = 500_000
 
@@ -41,6 +48,10 @@ MAX_TOTAL_STEPS = 5_000_000
 
 # Nested empty alternatives can multiply epsilon paths; this stops the blow-up.
 MAX_EPSILON_PATHS = 2_000
+
+# The path limit above does not bound how long each path is. This bounds the
+# instructions the epsilon walks dispatch while one automaton is built.
+MAX_EPSILON_STEPS = 1_000_000
 
 # Bounds how many candidate attack strings are measured.
 MAX_CANDIDATES = 20
@@ -56,9 +67,11 @@ LIMIT_NAMES = {
     "MAX_AUTOMATON_STATES": "automaton states",
     "MAX_PAIR_NODES": "pair-product nodes",
     "MAX_TRIPLE_NODES": "triple-product nodes",
+    "MAX_PRODUCT_STEPS": "product search steps",
     "MAX_STEPS_PER_RUN": "steps per run",
     "MAX_TOTAL_STEPS": "total steps",
     "MAX_EPSILON_PATHS": "epsilon paths",
+    "MAX_EPSILON_STEPS": "epsilon walk steps",
     "MAX_CANDIDATES": "candidates",
     "MAX_SCAN_FILE_BYTES": "scan file size",
 }

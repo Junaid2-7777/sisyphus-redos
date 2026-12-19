@@ -994,6 +994,28 @@ class TestBudget(AmbiguityAssertions):
         with patched_limit("MAX_PAIR_NODES", 10):
             self.analyse_case(TEN_CYCLE)
 
+    def test_product_steps_exactly_at_budget_complete(self):
+        # TEN_CYCLE: each of the 10 diagonal pair nodes has one combination of
+        # transitions, so one intersection each. With one component there is no IDA
+        # search. 10 steps in all.
+        with patched_limit("MAX_PRODUCT_STEPS", 10):
+            self.analyse_case(TEN_CYCLE)
+
+    def test_product_steps_one_over_budget_raise(self):
+        self.assert_budget_exceeded(TEN_CYCLE, "MAX_PRODUCT_STEPS", 9)
+
+    def test_wide_disjoint_loops_finish_within_the_budgets(self):
+        # Regression from the M3 review: 40 alternatives in each of two loops on
+        # disjoint letters took 110 s while visiting few product nodes, because the
+        # work per node was not counted. No word loops in both, so it is finite.
+        first = "|".join(chr(0x100 + i) for i in range(40))
+        second = "|".join(chr(0x400 + i) for i in range(40))
+        built = build_automaton(
+            build_program(parse("(?:%s)*(?:%s)*" % (first, second), ""), analysis=True),
+            "match",
+        )
+        self.assertEqual(analyse(built).kind, "finite")
+
     def test_triple_product_over_budget_raises_instead_of_finite(self):
         # Every triple search visits 35 nodes, so 10 is exceeded whether the budget
         # counts one search or all of them.

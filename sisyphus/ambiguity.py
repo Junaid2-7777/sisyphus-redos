@@ -80,12 +80,15 @@ def analyse(automaton: Automaton) -> Ambiguity:
     if not any(cyclic):
         return Ambiguity(FINITE, None, (), (), ())
 
-    intersect = Intersections()
-    eda = _find_eda(edges, components, component_of, cyclic, intersect)
+    intersect = _CountedIntersections(
+        Intersections(), _Budget("MAX_PRODUCT_STEPS", limits.MAX_PRODUCT_STEPS)
+    )
+    reads = _reads(edges)
+    eda = _find_eda(edges, components, component_of, cyclic, intersect, reads)
     if eda:
         return Ambiguity(EXPONENTIAL, None, tuple(eda), (), ())
 
-    ida = _find_ida(edges, components, component_of, cyclic, intersect)
+    ida = _find_ida(edges, components, component_of, cyclic, intersect, reads)
     if not ida:
         return Ambiguity(FINITE, None, (), (), ())
     chain = _longest_chain(ida, edges, components, component_of)
@@ -93,6 +96,19 @@ def analyse(automaton: Automaton) -> Ambiguity:
 
 
 Edges = List[List[Tuple[int, CharSet]]]
+
+
+def _reads(edges: Edges) -> List[CharSet]:
+    """Per state, every character some transition out of it reads. Product nodes
+    whose states read no character in common have no edges, and this finds them with
+    one intersection instead of one per combination of transitions."""
+    reads = []
+    for transitions in edges:
+        union = CharSet()
+        for _, label in transitions:
+            union = union.union(label)
+        reads.append(union)
+    return reads
 
 
 def _edges(automaton: Automaton) -> Edges:
@@ -153,6 +169,19 @@ def _strongly_connected(
     return components
 
 
+class _CountedIntersections:
+    """Intersection that spends one step of a budget per call: the work of a product
+    search is in these, whatever the number of nodes it visits."""
+
+    def __init__(self, intersect: Intersections, budget: _Budget) -> None:
+        self._intersect = intersect
+        self._budget = budget
+
+    def __call__(self, first: CharSet, second: CharSet) -> CharSet:
+        self._budget.spend()
+        return self._intersect(first, second)
+
+
 class _Budget:
     def __init__(self, name: str, maximum: int) -> None:
         self.name = name
@@ -172,7 +201,8 @@ def _find_eda(
     components: List[List[int]],
     component_of: List[int],
     cyclic: List[bool],
-    intersect: Intersections,
+    intersect: _CountedIntersections,
+    reads: List[CharSet],
 ) -> List[EdaFinding]:
     """Per component of T: does the pair product, restricted to the component and
     grown from its diagonal, have a strongly connected part holding both a diagonal
@@ -193,6 +223,9 @@ def _find_eda(
                 budget.spend()
                 found = []
                 first, second = pair
+                if first != second and intersect(reads[first], reads[second]).is_empty():
+                    product[pair] = found
+                    return found
                 for target_a, label_a in edges[first]:
                     if component_of[target_a] != index:
                         continue
@@ -265,7 +298,8 @@ def _find_ida(
     components: List[List[int]],
     component_of: List[int],
     cyclic: List[bool],
-    intersect: Intersections,
+    intersect: _CountedIntersections,
+    reads: List[CharSet],
 ) -> List[IdaFinding]:
     """For cyclic ``p`` and ``q`` in different components, with ``q`` reachable from
     ``p``: is ``(p, q, q)`` reachable from ``(p, p, q)`` in the triple product? Pairs
@@ -275,15 +309,16 @@ def _find_ida(
     reaches = _component_reach(edges, components, component_of)
     findings: List[IdaFinding] = []
     order = [index for index in range(len(components)) if cyclic[index]]
-    # Components are in reverse topological order, so a later index never reaches an
-    # earlier one; going from high to low visits sources before what they reach.
+    # Components are in reverse topological order: every edge points to a lower index,
+    # so a lower index never reaches a higher one. Going from high to low visits a
+    # component before the ones it reaches.
     for from_index in reversed(order):
         for to_index in reversed(order):
             if to_index == from_index or not (reaches[from_index] >> to_index) & 1:
                 continue
             finding = _ida_between(
                 edges, components, component_of, reaches, from_index, to_index, budget,
-                intersect,
+                intersect, reads,
             )
             if finding is not None:
                 findings.append(finding)
@@ -315,7 +350,8 @@ def _ida_between(
     from_index: int,
     to_index: int,
     budget: _Budget,
-    intersect: Intersections,
+    intersect: _CountedIntersections,
+    reads: List[CharSet],
 ) -> Optional[IdaFinding]:
     def middle_allowed(state: int) -> bool:
         component = component_of[state]
@@ -326,19 +362,23 @@ def _ida_between(
     def triple_edges(triple):
         first, middle, third = triple
         found = []
+        if intersect(intersect(reads[first], reads[third]), reads[middle]).is_empty():
+            return found
+        # The first and third paths are held to one component each, so they are
+        # paired first; the middle path, which may be anywhere between, comes last.
         for target_a, label_a in edges[first]:
             if component_of[target_a] != from_index:
                 continue
-            for target_b, label_b in edges[middle]:
-                if not middle_allowed(target_b):
+            for target_c, label_c in edges[third]:
+                if component_of[target_c] != to_index:
                     continue
-                common = intersect(label_a, label_b)
+                common = intersect(label_a, label_c)
                 if common.is_empty():
                     continue
-                for target_c, label_c in edges[third]:
-                    if component_of[target_c] != to_index:
+                for target_b, label_b in edges[middle]:
+                    if not middle_allowed(target_b):
                         continue
-                    shared = intersect(common, label_c)
+                    shared = intersect(common, label_b)
                     if not shared.is_empty():
                         found.append(((target_a, target_b, target_c), shared))
         return found

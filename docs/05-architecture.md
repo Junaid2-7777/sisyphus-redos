@@ -130,9 +130,9 @@ so a tree at the nesting limit cannot exhaust the interpreter stack.
 
 ### 4.3 Program (`program.py`)
 
-`build_program(parsed: ParsedPattern) -> Program`. A `Program` holds `instructions`, a
-tuple of plain tuples whose first element is the opcode string, plus `group_count`,
-`loop_count` and `word`, the `CharSet` that `\b` and `\B` treat as word characters
+`build_program(parsed: ParsedPattern, analysis: bool = False) -> Program`. A `Program`
+holds `instructions`, a tuple of plain tuples whose first element is the opcode string,
+plus `group_count`, `loop_count`, `widened` (see "The analysis program") and `word`, the `CharSet` that `\b` and `\B` treat as word characters
 (`\w` under the pattern's ASCII flag or not). Addresses are indexes into
 `instructions`.
 
@@ -179,8 +179,8 @@ exit:
 ```
 
 The program ends with `MATCH`. Group 0 has no slots: the matcher knows where the match
-started and where `MATCH` was reached. Counted repeats are not unrolled, so `a{1000}`
-is the same size as `a*`. A program longer than `MAX_PROGRAM_SIZE` instructions raises
+started and where `MATCH` was reached. Counted repeats are not unrolled in the exact
+program, so `a{1000}` is the same size as `a*`. A program longer than `MAX_PROGRAM_SIZE` instructions raises
 `TooLarge` naming the program size.
 
 Compilation is iterative, driven by an explicit work stack, so nesting depth cannot
@@ -226,8 +226,9 @@ exit:
   written-out counted loop around it. Counted loops are taken in the order their
   `LOOP_INIT` appears, and each is written out if adding its cost keeps the running
   total at most `MAX_COUNTED_COPIES` (64). A loop that does not fit adds nothing, so a
-  later, smaller one may still be written out. The loops inside a widened loop count
-  with a multiplier of 1.
+  later, smaller one may still be written out. A widened loop adds no copies of its
+  own, so the loops inside it are charged only the copies of the written-out loops
+  around it.
 - **Widening.** A counted loop over the budget becomes the natural loop with minimum
   `min(m, 1)` and no maximum, if its body cannot match the empty string. Every real path
   then has a distinct image: each iteration consumes a character, so the empty-iteration
@@ -361,9 +362,18 @@ The two branches of a boundary assertion are walked as two ε-paths, in the orde
 table. For any actual pair of characters at most one of them holds, so they never count
 a real path twice.
 
-The walk terminates: an optional iteration can start once per loop per walk, mandatory
-iterations of a natural loop happen at most once per activation, and expanded copies
-are acyclic.
+The walk terminates, by induction on nesting depth. An optional iteration can start
+at most once per activation of its loop on one walk, a mandatory one of a natural loop
+at most once per activation, and written-out copies are acyclic. A loop is activated
+again only by its `LOOP_INIT`, which sits outside it, so its activations on one walk are
+bounded by the iterations of the loops around it.
+
+That bounds each walk, not the work: a walk can have up to `MAX_EPSILON_PATHS` paths,
+each as long as the program. So every instruction a walk dispatches counts toward
+`MAX_EPSILON_STEPS`, summed over all the walks of one automaton, and going over raises
+`AnalysisBudgetExceeded`. Walks are cached by their start address after following any
+`JMP`s, since a jump changes nothing a walk carries: the options of an alternation all
+end in a jump to the same place, and share one walk.
 
 **Ends of a path.** A path from source `s` ends usefully when:
 
@@ -414,7 +424,11 @@ position comes before the attempts at the positions after it.
   finishes first.
 
 All graph algorithms are iterative. Exceeding `MAX_PAIR_NODES` or `MAX_TRIPLE_NODES`
-explored product nodes raises `AnalysisBudgetExceeded`. A pair node counts once per
+explored product nodes raises `AnalysisBudgetExceeded`. So does exceeding
+`MAX_PRODUCT_STEPS`, which counts the work at the nodes: one step per pair of
+character sets intersected, in either product. A node whose states read no character
+in common (the union of each state's outgoing labels) has no edges, and is settled by
+that one intersection. A pair node counts once per
 component of `T` it is explored in, summed over the components. A triple node counts
 once per search it is reached in, summed over the searches. Every IDA pair of
 components the search finds gets its finding.
@@ -517,15 +531,15 @@ import `automaton`, `ambiguity`, `witness` or `measure`.
 
 ```
 parse                      -> REJECTED on error
-compile both programs      -> REJECTED: too large on limit
-build T                    -> REJECTED: too large on limit
+compile the exact program  -> REJECTED: too large on limit
+compile the analysis program, build T, test ambiguity
+                           -> UNPROVEN (reason: analysis budget) on limit
 if no IDA:                    LINEAR
 build candidates
 measure candidates in order
 if any is exponential:        EXPONENTIAL  (the one with the highest ratio)
 elif any is polynomial:       POLYNOMIAL   (the one with the highest degree)
 else:                         UNPROVEN     (reason: no witness / measurement budget)
-analysis budget exceeded:     UNPROVEN     (reason: analysis budget)
 ```
 
 ### 5.8 Host confirmation (`confirm.py`)

@@ -36,10 +36,11 @@ from __future__ import annotations
 
 import collections
 import unittest
+from unittest import mock
 from typing import Dict, List, Optional, Tuple
 
 from sisyphus import limits
-from sisyphus.automaton import build_automaton, count_consumptions
+from sisyphus.automaton import Accept, build_automaton, count_consumptions
 from sisyphus.charset import MAX_CODE_POINT, CharSet
 from sisyphus.errors import AnalysisBudgetExceeded, SisyphusError
 from sisyphus.parser import parse
@@ -81,9 +82,10 @@ def char_addresses(program: Program) -> List[int]:
 
 def canonical(automaton, program: Program) -> dict:
     """T with state ids replaced by keys, so that a test does not depend on the
-    breadth-first numbering. Accepts are compared as sets: docs/05-architecture.md
-    section 4.4 fixes neither their order nor whether two epsilon paths to MATCH with
-    the same label and conditions give one entry or two."""
+    breadth-first numbering. Accepts are compared as sets here, to keep each case
+    short; docs/05-architecture.md section 4.4 also fixes their order and multiplicity
+    (one entry per epsilon path, in priority order), and ``AcceptOrderTests`` checks
+    that on cases chosen for it."""
     addresses = char_addresses(program)
 
     def key(state_id: int) -> Key:
@@ -850,6 +852,79 @@ class LimitTests(AutomatonTestCase):
         with self.assertRaises(AnalysisBudgetExceeded) as caught:
             build_automaton(analysis_program("a" * 4000), "search")
         self.assert_budget_error(caught.exception, "MAX_AUTOMATON_STATES", 4000)
+
+    def assert_walk_steps(self, pattern: str, steps: int) -> None:
+        """Building ``pattern`` dispatches exactly ``steps`` walk instructions: it
+        builds with that budget and fails with one less."""
+        program = analysis_program(pattern)
+        with mock.patch.object(limits, "MAX_EPSILON_STEPS", steps):
+            build_automaton(program, "match")
+        with mock.patch.object(limits, "MAX_EPSILON_STEPS", steps - 1):
+            with self.assertRaises(AnalysisBudgetExceeded) as caught:
+                build_automaton(program, "match")
+        self.assert_budget_error(caught.exception, "MAX_EPSILON_STEPS", steps - 1)
+        self.assertEqual(caught.exception.value, steps)
+
+    def test_epsilon_steps_count_every_dispatched_instruction(self):
+        # "ab": the walk from the start dispatches CHAR a; the one after a dispatches
+        # CHAR b; the one after b dispatches MATCH. Three walks of one step.
+        self.assert_walk_steps("ab", 3)
+
+    def test_alternatives_that_rejoin_share_one_walk(self):
+        # (?:a|a|a)b compiles to
+        #   0 SPLIT 1,3   1 CHAR a   2 JMP 7   3 SPLIT 4,6   4 CHAR a   5 JMP 7
+        #   6 CHAR a   7 CHAR b   8 MATCH
+        # From the start: SPLIT 0, CHAR 1; SPLIT 3, CHAR 4; CHAR 6: five steps. The
+        # three a states continue at 2, 5 and 7, which all lead to 7 through jumps
+        # only, so they share one walk: CHAR 7, one step. After b: MATCH, one step.
+        # Seven in all; walking each a state's jump separately would make twelve.
+        self.assert_walk_steps("(?:a|a|a)b", 7)
+
+    def test_long_walks_stop_on_the_step_budget(self):
+        # Regression from the M3 review: every other limit holds here (1,024 paths
+        # from each a state, about 3,000 SAVE instructions on each), yet without a
+        # bound on walk length building T took minutes. 1,024 * 3,000 is over the
+        # 1,000,000 steps allowed.
+        pattern = "(?:" + "|".join(["a"] * 50) + ")" + "(?:|)" * 10 + "()" * 1500 + "b"
+        with self.assertRaises(AnalysisBudgetExceeded) as caught:
+            build_automaton(analysis_program(pattern), "match")
+        self.assert_budget_error(caught.exception, "MAX_EPSILON_STEPS", 1_000_000)
+
+
+class AcceptOrderTests(unittest.TestCase):
+    """docs/05-architecture.md section 4.4: one Accept per epsilon path to MATCH, in
+    priority order, even when two are equal."""
+
+    def test_two_equal_paths_from_the_start_give_two_initial_accepts(self):
+        # (?:|):  0 SPLIT 1,2   1 JMP 2   2 MATCH
+        # Two paths reach MATCH with nothing required on either side.
+        automaton = build_automaton(analysis_program("(?:|)"), "match")
+        self.assertEqual(
+            list(automaton.initial_accepts), [Accept(None, ANY, True), Accept(None, ANY, True)]
+        )
+
+    def test_two_equal_paths_after_a_state_give_two_accepts(self):
+        # a(?:|):  0 CHAR a   1 SPLIT 2,3   2 JMP 3   3 MATCH
+        automaton = build_automaton(analysis_program("a(?:|)"), "match")
+        self.assertEqual(
+            list(automaton.accepts[0]), [Accept(SET_A, ANY, True), Accept(SET_A, ANY, True)]
+        )
+
+    def test_accepts_follow_priority_order(self):
+        # a(?:$|\b):  0 CHAR a   1 SPLIT 2,4   2 ASSERT DOLLAR   3 JMP 5
+        #             4 ASSERT WORD_BOUNDARY   5 MATCH
+        # First option: $ wants a newline or the end next. Second option: \b after a
+        # word character a wants a non-word character or the end next; its other
+        # branch wants a non-word character before, which a is not, so it is dropped.
+        program = analysis_program("a(?:$|\\b)")
+        automaton = build_automaton(program, "match")
+        self.assertEqual(
+            list(automaton.accepts[0]),
+            [
+                Accept(SET_A, CharSet.of("\n"), True),
+                Accept(SET_A, program.word.negate(), True),
+            ],
+        )
 
 
 class DeterminismTests(unittest.TestCase):
