@@ -136,3 +136,5 @@ One line per session. Time in UTC.
 | Fri 18 Dec, 18:00 | Kickoff |
 | Fri 18 Dec, 21:00 to 23:00 | Research, idea and lane chosen, name chosen, planning docs written on branch `docs/planning`. CPython 3.14.7 measurements taken |
 | Fri 18 Dec, 22:20 onward | M0 and M1 on branch `build/core`: skeleton, CI workflow, errors, limits, charset, parser with accept, reject and differential tests (484 tests, green on 3.10, 3.12, 3.14). CI not yet run: nothing pushed |
+| Fri 18 Dec, 23:10 to 23:40 | First CI runs. Fixed the 3.9, 3.11 and 3.13 cells (Linux 3.9 runner, version boundaries measured in CI). All 18 cells green; `main` fast-forwarded to `build/core` |
+| Fri 18 Dec 23:45 to Sat 19 Dec 01:30 | M2 done, ahead of its Sat 20:00 target: `program` and `matcher`, 787 tests green on 3.10 to 3.14 locally and on all 18 CI cells. The matcher agrees with `re` in all three modes, apart from two documented version differences. Every measured case in the experiments file reproduces in step counts |
