@@ -223,7 +223,7 @@ finds Python's documentation.
 | Pattern longer than the limit | `too large`, before any parsing work is done |
 | Thousands of nested groups | `too large: nesting depth`, with no recursion error |
 | `(((...)))` deep enough to break a recursive parser | Same. The parser uses an explicit stack |
-| `a{1000000}` | Parses. Hits the program-size limit: `too large` |
+| `a{1000000}` | Parses, and compiles to one counted loop, the same size as `a*`: counted repeats are not unrolled in the program. The analysis widens it ([05-architecture.md](05-architecture.md) section 6.3) |
 | `(a{1,50}){1,50}` | Parses. Analysis widens it. See [05-architecture.md](05-architecture.md) section 6.3 |
 
 ## 6. Version differences
@@ -257,8 +257,8 @@ in CI on 19 December 2026 (GitHub Actions runs 50409344807 and 50410667908) agai
 3.9.13, 3.9.25, 3.10.11, 3.10.22, 3.11.9, 3.11.18, 3.12.10, 3.12.16, 3.13.17, 3.13.18,
 3.14.10 and 3.14.11. Every boundary in the "Changed in" column is between two adjacent
 minor versions that were both run. The two matching rows were measured locally on
-3.10.22, 3.11.17, 3.12.15, 3.13.16 and 3.14.7, and their 3.9 cells are left to CI; they
-live in `MATCH_VERSION_TABLE` in `tests/test_matcher_vs_re.py`. The table in `tests/support.py` is the source of truth.
+3.10.22, 3.11.17, 3.12.15, 3.13.16 and 3.14.7 and in CI (run 50418923281) on the same
+twelve interpreters as above; they live in `MATCH_VERSION_TABLE` in `tests/test_matcher_vs_re.py`. The table in `tests/support.py` is the source of truth.
 
 ## 7. Semantics the reference matcher must reproduce
 

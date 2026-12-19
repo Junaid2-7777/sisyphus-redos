@@ -63,6 +63,7 @@ The pattern is compiled to a small instruction set (full list in
 | `CHAR set` | Consume one character belonging to `set`, or fail |
 | `SPLIT a, b` | A choice: continue at `a`, remember `b` |
 | `JMP a` | Continue at `a` |
+| `LOOP_CHECK` | A loop's choice: run another iteration or leave, by the loop's minimum, maximum and greediness |
 | `ASSERT kind` | Check a zero-width condition such as start of string, or fail |
 | `LOOP_INIT`, `LOOP_ITER` | Bookkeeping for loops, including the empty-iteration rule below |
 | `SAVE k` | Record a group boundary |
@@ -79,10 +80,17 @@ A loop whose body can match the empty string, such as the outer loop in `(a*)*`,
 spin forever without consuming anything. Every engine has a rule to stop this, and the
 rules differ. The rule changes the number of paths, so it must be modelled exactly.
 
-CPython's rule, as we read its engine and as our experiments bear out:
+CPython's rule, as its engine states it and as our experiments bear out:
 
-> A loop may not start a new iteration at the same input position where its previous
-> iteration started.
+> Once a loop has run its minimum number of iterations, it may not start a new
+> iteration at the input position where its previous such iteration started.
+
+The source is the `MAX_UNTIL` (greedy) and `MIN_UNTIL` (lazy) operators in CPython's
+`sre_lib.h` ([3.14.0](https://github.com/python/cpython/blob/v3.14.0/Modules/_sre/sre_lib.h), [3.9.0](https://github.com/python/cpython/blob/v3.9.0/Modules/sre_lib.h)). Both compare the position with the loop's
+`last_ptr` only once the count has reached the minimum, and set `last_ptr` only when
+starting such an iteration. `REPEAT`, which starts each activation of the loop, resets
+`last_ptr`, so a loop entered afresh, for example in the next iteration of an outer
+loop, has no previous iteration.
 
 Consequences:
 

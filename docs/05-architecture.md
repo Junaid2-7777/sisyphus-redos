@@ -332,7 +332,7 @@ classification of `exponential(ratio)`, `polynomial(degree)` or `not confirmed(r
 ### 5.6 Reference matcher (`matcher.py`)
 
 `run(program, text, mode="search", budget=MAX_STEPS_PER_RUN) -> RunResult`, where
-`mode` is `"search"`, `"match"` or `"fullmatch"` and `RunResult` is a named tuple of
+`budget` is at least 0, `mode` is `"search"`, `"match"` or `"fullmatch"` and `RunResult` is a named tuple of
 `match` (a `Match` or `None`) and `steps`. `Match` is a named tuple of `span`, a
 `(start, end)` pair, and `groups`, a tuple with one entry per capturing group: a
 `(start, end)` pair, or `None` if the group did not take part. These mirror

@@ -22,8 +22,8 @@ Nothing in this list may appear in the README as fact until it has been checked.
 
 | # | Statement | Where it is used | How to verify |
 |---|---|---|---|
-| V1 | CPython's rule: a loop may not start a new iteration at the position where its previous iteration started | Theory 3.1, architecture `LOOP_ITER` | Read the loop operators in CPython's regex engine source. Confirm with the differential test |
-| V2 | Lazy loops follow the same empty-iteration rule as greedy ones | Matcher | Same |
+| V1 | CPython's rule: once a loop has run its minimum, it may not start a new iteration at the position where its previous such iteration started | Theory 3.1, architecture `LOOP_ITER` | **Verified 19 December 2026.** `MAX_UNTIL` and `REPEAT` in `sre_lib.h` at [v3.14.0](https://github.com/python/cpython/blob/v3.14.0/Modules/_sre/sre_lib.h) and [v3.9.0](https://github.com/python/cpython/blob/v3.9.0/Modules/sre_lib.h). The matcher differential agrees with `re` on 3.10 to 3.14 |
+| V2 | Lazy loops follow the same empty-iteration rule as greedy ones | Matcher | **Verified 19 December 2026.** `MIN_UNTIL` in the same files makes the same check |
 | V3 | The exact text of the Stack Overflow 2016 and Cloudflare 2019 regexes | Incident corpus | Copy from each company's own post-mortem. Record the URL and date |
 | V4 | Bibliographic details of the five references in the theory file | Theory section 12, README | Look up each paper |
 | V5 | "No IDA implies finite ambiguity" applies to our automaton as stated | The `LINEAR` proof | Re-read the theorem's hypotheses in the source paper. Section 6 of the theory gives our reading |
