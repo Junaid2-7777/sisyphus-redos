@@ -242,6 +242,8 @@ change in CPython does not show up as a bug in Sisyphus.
 | `(?t)` template flag | Accepted | 3.13 | Unknown extension ?t | Syntax error |
 | `\U` with a value of `0x80000000` or more | `OverflowError`, no position | 3.13 | Bad escape | Syntax error "bad escape" |
 | `\z` | Bad escape | 3.14 | Accepted, same as `\Z` | Unsupported |
+| `\B` on the empty string (a matching difference) | Never matches | 3.14 | Matches | Matches |
+| Group spans after backtracking out of a lazy loop, `(a*)+?a` on `a` (a matching difference) | A group can keep a start from an abandoned path: group 1 is `(1, 0)` | 3.11 | Spans as the successful path left them: `(0, 0)` | As 3.11 and later |
 
 Two facts about `int()` sit outside the table because Sisyphus and `re` agree on them
 on every interpreter. A repeat count longer than 4,300 digits makes `re` raise
@@ -254,7 +256,9 @@ Verified locally on 18 December 2026 against CPython 3.10.22, 3.12.15 and 3.14.7
 in CI on 19 December 2026 (GitHub Actions runs 50409344807 and 50410667908) against
 3.9.13, 3.9.25, 3.10.11, 3.10.22, 3.11.9, 3.11.18, 3.12.10, 3.12.16, 3.13.17, 3.13.18,
 3.14.10 and 3.14.11. Every boundary in the "Changed in" column is between two adjacent
-minor versions that were both run. The table in `tests/support.py` is the source of truth.
+minor versions that were both run. The two matching rows were measured locally on
+3.10.22, 3.11.17, 3.12.15, 3.13.16 and 3.14.7, and their 3.9 cells are left to CI; they
+live in `MATCH_VERSION_TABLE` in `tests/test_matcher_vs_re.py`. The table in `tests/support.py` is the source of truth.
 
 ## 7. Semantics the reference matcher must reproduce
 

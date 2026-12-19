@@ -55,6 +55,7 @@ tests/
   test_program.py
   test_matcher_semantics.py
   test_matcher_vs_re.py         # differential, match results
+  test_matcher_experiments.py   # every measured case in 10-experiments.md, in step counts
   test_automaton.py
   test_automaton_vs_matcher.py  # path counts agree
   test_ambiguity.py

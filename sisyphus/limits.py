@@ -16,7 +16,8 @@ MAX_PATTERN_LENGTH = 10_000
 # The parser uses an explicit stack, but later tree walks still need a bound on depth.
 MAX_NESTING_DEPTH = 200
 
-# Bounds matcher and analysis memory; `a{1000000}` parses but stops here.
+# Bounds matcher and analysis memory. Counted repeats are not unrolled in the program,
+# so this is reached by long patterns, such as thousands of `a?`, not by `a{1000000}`.
 MAX_PROGRAM_SIZE = 20_000
 
 # Counted repeats beyond this many copies are widened rather than unrolled
