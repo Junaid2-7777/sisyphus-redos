@@ -99,7 +99,11 @@ ECMAScript's rule is different (an empty iteration fails outright), which is one
 Sisyphus claims results for Python's dialect only.
 
 Iterations below a loop's minimum count are exempt from the rule: `(a*){3}` must run its
-body three times even if each is empty.
+body three times even if each is empty. They also do not count as "the previous
+iteration": only an iteration beyond the minimum records where it started. So `(a*)+`
+at a position with no `a` runs its mandatory empty iteration, then may still run one
+optional empty iteration. That is why `(x(a*)+)*$` is exponential, like `(x(a*)*)*$`
+(both measured, [10-experiments.md](10-experiments.md) section 5.2).
 
 ## 4. From program to automaton
 

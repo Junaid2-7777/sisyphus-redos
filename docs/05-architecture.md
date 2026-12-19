@@ -130,22 +130,44 @@ so a tree at the nesting limit cannot exhaust the interpreter stack.
 
 ### 4.3 Program (`program.py`)
 
-A list of instructions, each a small tuple or named tuple.
+`build_program(parsed: ParsedPattern) -> Program`. A `Program` holds `instructions`, a
+tuple of plain tuples whose first element is the opcode string, plus `group_count`,
+`loop_count` and `word`, the `CharSet` that `\b` and `\B` treat as word characters
+(`\w` under the pattern's ASCII flag or not). Addresses are indexes into
+`instructions`.
 
-| Instruction | Operands | Matcher behaviour |
-|---|---|---|
-| `CHAR` | charset | Fail at end of input or if the character is not in the set. Otherwise advance |
-| `SPLIT` | `first`, `second` | Push `second` as a backtrack point, continue at `first` |
-| `JMP` | `target` | |
-| `ASSERT` | kind | Fail unless the condition holds at the current position |
-| `SAVE` | slot | Record the position, with undo on backtrack |
-| `LOOP_INIT` | loop id | New activation: count = 0, last iteration start = none |
-| `LOOP_CHECK` | loop id, min, max, greedy, body, exit | If count < min: go to body. If count = max: go to exit. Otherwise choose between body and exit in the order `greedy` dictates |
-| `LOOP_ITER` | loop id | If count >= min and the position equals this loop's last iteration start: fail. Otherwise record the position and increment the count, both with undo on backtrack |
-| `MATCH` | | Succeed |
+| Instruction | Matcher behaviour |
+|---|---|
+| `("CHAR", charset)` | Fail at end of input or if the character is not in the set. Otherwise advance |
+| `("SPLIT", first, second)` | Push `second` as a backtrack point, continue at `first` |
+| `("JMP", target)` | Continue at `target` |
+| `("ASSERT", kind)` | Fail unless the condition holds at the current position. `kind` is one of the `syntax` assertion kinds |
+| `("SAVE", slot)` | Record the position in capture slot `slot`, with undo on backtrack. Group `k` (from 1) uses slots `2k - 2` (start) and `2k - 1` (end) |
+| `("LOOP_INIT", loop)` | New activation of loop `loop`: count = 0, last iteration start = none, both with undo |
+| `("LOOP_CHECK", loop, min, max, greedy, body, exit)` | If count < min: go to `body`. If count = max: go to `exit`. Otherwise greedy goes to `body` and pushes `exit`; lazy goes to `exit` and pushes `body`. `max` is `None` for no upper bound |
+| `("LOOP_ITER", loop)` | If count >= min: fail if the position equals the last iteration start, otherwise make the position the last iteration start. Then increment the count. Both changes with undo |
+| `("MATCH",)` | Succeed. In `fullmatch` mode, fail instead unless at the end of input |
 
-Every quantifier compiles to the same shape, which keeps one place responsible for the
-empty-iteration rule:
+Iterations below the minimum neither check nor record the last iteration start. Only
+this reading explains why `(x(a*)+)*$` is exponential on CPython
+([10-experiments.md](10-experiments.md) section 5.2): after the mandatory empty
+iteration of `(a*)+`, one optional empty iteration is still allowed, so there are two
+ways past the loop at each `x`. Had the mandatory iteration recorded its start, there
+would be one way and the pattern would be linear.
+
+Compilation, node by node. Loops are numbered from 0 in the order their `LOOP_INIT`
+appears.
+
+| Node | Code |
+|---|---|
+| `Empty` | nothing |
+| `Char` | `CHAR` |
+| `Cat` | each item in order |
+| `Alt` of `n` options | for each option but the last: `SPLIT here+1, next`, the option, `JMP end`; then the last option. `next` is the address after that option's `JMP`, `end` the address after the last option |
+| `Group` with an index | `SAVE start slot`, body, `SAVE end slot` |
+| `Group` without an index | body |
+| `Assert` | `ASSERT kind` |
+| `Repeat` | as below |
 
 ```
       LOOP_INIT  L
@@ -156,7 +178,10 @@ body: LOOP_ITER  L
 exit:
 ```
 
-`?` is `{0,1}`, `*` is `{0,}`, `+` is `{1,}`.
+The program ends with `MATCH`. Group 0 has no slots: the matcher knows where the match
+started and where `MATCH` was reached. Counted repeats are not unrolled, so `a{1000}`
+is the same size as `a*`. A program longer than `MAX_PROGRAM_SIZE` instructions raises
+`TooLarge` naming the program size.
 
 Compilation is iterative, driven by an explicit work stack, so nesting depth cannot
 overflow the interpreter stack.
@@ -306,19 +331,30 @@ classification of `exponential(ratio)`, `polynomial(degree)` or `not confirmed(r
 
 ### 5.6 Reference matcher (`matcher.py`)
 
-A loop over an explicit backtrack stack.
+`run(program, text, mode="search", budget=MAX_STEPS_PER_RUN) -> RunResult`, where
+`mode` is `"search"`, `"match"` or `"fullmatch"` and `RunResult` is a named tuple of
+`match` (a `Match` or `None`) and `steps`. `Match` is a named tuple of `span`, a
+`(start, end)` pair, and `groups`, a tuple with one entry per capturing group: a
+`(start, end)` pair, or `None` if the group did not take part. These mirror
+`m.span()` and `m.span(k)` of CPython's `re`.
 
-- State: program counter, input position, loop table (count and last iteration start per
-  loop id), capture slots.
+- A loop over an explicit backtrack stack. State: program counter, input position, loop
+  table (count and last iteration start per loop), capture slots.
 - Backtrack stack entries: `(program counter, position, trail length)`.
-- A **trail** records every overwrite of loop state or capture slots as
-  `(what, old value)`. Backtracking pops the trail back to the saved length. This is
-  what makes loop bookkeeping correct under backtracking.
-- One step is one instruction dispatched. When the step budget is exhausted the matcher
-  raises `BudgetExceeded` carrying the count so far.
-- `search` mode is an outer loop over start positions, as in CPython. `match` starts at
-  0 only. `fullmatch` adds an end-of-string check before `MATCH`.
-- Returns `(start, end, groups)` or `None`, plus the step count.
+- A **trail** records every overwrite of loop state or capture slots with the old value.
+  Backtracking pops the trail back to the saved length. This is what makes loop
+  bookkeeping correct under backtracking.
+- A group's span is read from its two slots when `MATCH` succeeds. It is `None` unless
+  both are set.
+- One step is one instruction dispatched; backtracking itself costs nothing. `budget`
+  is the most steps one call of `run` may take, across all start positions: the call
+  that would dispatch step `budget + 1` raises `BudgetExceeded` (a `SisyphusError`)
+  instead, whose `steps` is `budget`. A call that needs exactly `budget` steps
+  completes.
+- `search` tries start positions 0, 1, ..., `len(text)` in order, each a fresh attempt
+  from the first instruction with fresh state, and returns the first match. Steps add up across start positions.
+  `match` and `fullmatch` start at 0 only.
+- The empty-iteration rule is in `LOOP_ITER` and nowhere else.
 
 The matcher shares the compiled program with the analysis and nothing else. It does not
 import `automaton`, `ambiguity`, `witness` or `measure`.
