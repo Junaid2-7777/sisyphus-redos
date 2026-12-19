@@ -36,6 +36,8 @@ SMALLEST_MEAN_RATIO = 1.9
 # last must be at least SMALLEST_MEAN_RATIO: an exponential's ratios settle, a
 # polynomial's keep falling.
 RATIO_AGREEMENT = 0.05
+# A series the per-run limit stopped needs only this many points (T14).
+STEEP_POINTS = 3
 FEWEST_STEPS = 1000
 POLYNOMIAL_POINTS = 3
 SLOPE_AGREEMENT = 0.3
@@ -102,6 +104,26 @@ def exponential_fit(points: Sequence[Point]) -> Optional[float]:
     return mean
 
 
+def steep_exponential_fit(points: Sequence[Point]) -> Optional[float]:
+    """For a series the per-run limit stopped (open question T14, decided (b)): the
+    geometric mean of the ratios among the last six points, if there are at least
+    ``STEEP_POINTS``, the last has at least ``FEWEST_STEPS`` steps, every ratio is at
+    least ``SMALLEST_MEAN_RATIO`` and the last two agree within ``RATIO_AGREEMENT``;
+    otherwise None. A pump reads both cycles of the finding, so ``(a|a|a)+$`` grows
+    about 9x per pump and reaches the per-run limit after four points."""
+    last = points[-EXPONENTIAL_POINTS:]
+    if len(last) < STEEP_POINTS or last[-1].steps < FEWEST_STEPS:
+        return None
+    if any(point.steps <= 0 for point in last):
+        return None
+    ratios = [after.steps / before.steps for before, after in zip(last, last[1:])]
+    if min(ratios) < SMALLEST_MEAN_RATIO:
+        return None
+    if abs(ratios[-1] / ratios[-2] - 1) > RATIO_AGREEMENT:
+        return None
+    return math.exp(sum(math.log(ratio) for ratio in ratios) / len(ratios))
+
+
 def polynomial_fit(points: Sequence[Point]) -> Optional[Tuple[int, float]]:
     """``(degree, last slope)`` if the points (increasing ``n``) pass the polynomial
     rule; otherwise None."""
@@ -138,6 +160,10 @@ def measure(
                 break
             points.append(point)
             ratio = exponential_fit(points)
+            if ratio is not None:
+                return Measurement(EXPONENTIAL, ratio, None, tuple(points), None)
+        if runs.stopped and not runs.out_of_total:
+            ratio = steep_exponential_fit(points)
             if ratio is not None:
                 return Measurement(EXPONENTIAL, ratio, None, tuple(points), None)
         if runs.out_of_total:

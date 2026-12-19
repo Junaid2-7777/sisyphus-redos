@@ -40,6 +40,7 @@ from sisyphus.measure import (
     exponential_fit,
     measure,
     polynomial_fit,
+    steep_exponential_fit,
 )
 from sisyphus.parser import parse
 from sisyphus.program import Program, build_program
@@ -234,6 +235,43 @@ class ExponentialFitTests(unittest.TestCase):
         self.assertIsNone(exponential_fit(()))
 
 
+class SteepFitTests(unittest.TestCase):
+    """Open question T14, decided (b): a series the per-run limit stopped may be
+    confirmed on fewer than six points if its ratios are steep and settled."""
+
+    def test_three_points_are_enough(self) -> None:
+        fitted = steep_exponential_fit(consecutive([100, 1000, 10000]))
+        self.assertAlmostEqual(fitted, 10.0, places=12)
+
+    def test_two_points_are_too_few(self) -> None:
+        self.assertIsNone(steep_exponential_fit(consecutive([1000, 10000])))
+
+    def test_every_ratio_must_reach_one_point_nine(self) -> None:
+        # Ratios 1.9, 1.9 pass; 1.89, 1.89 fail (both exact on these values).
+        self.assertIsNotNone(steep_exponential_fit(consecutive([1000, 1900, 3610])))
+        self.assertIsNone(steep_exponential_fit(consecutive([1000, 1890, 3572.1])))
+
+    def test_last_two_ratios_agree_within_five_percent(self) -> None:
+        # Ratios 10 then 10.49 (4.9% apart) pass; 10 then 10.51 fail.
+        self.assertIsNotNone(steep_exponential_fit(consecutive([100, 1000, 10490])))
+        self.assertIsNone(steep_exponential_fit(consecutive([100, 1000, 10510])))
+
+    def test_last_count_at_least_one_thousand(self) -> None:
+        self.assertIsNotNone(steep_exponential_fit(consecutive([10, 100, 1000])))
+        self.assertIsNone(steep_exponential_fit(consecutive([10, 100, 999])))
+
+    def test_only_the_last_six_points_count(self) -> None:
+        # The first ratio, 1.2, is outside the window; the five inside are all 10.
+        steps = [5, 6, 60, 600, 6000, 60000, 600000]
+        fitted = steep_exponential_fit(consecutive(steps))
+        self.assertAlmostEqual(fitted, 10.0, places=9)
+
+    def test_fifth_power_is_not_steep(self) -> None:
+        # L ** 5 at L = 3, 5, 7: ratios 12.86 then 5.38, far from agreeing.
+        points = tuple(Point(n, 2 * n + 1, (2 * n + 1) ** 5) for n in (1, 2, 3))
+        self.assertIsNone(steep_exponential_fit(points))
+
+
 class PolynomialFitTests(unittest.TestCase):
     def assert_fit(self, points: Sequence[Point], degree: int, last_slope: float) -> None:
         fitted = polynomial_fit(points)
@@ -357,6 +395,19 @@ def spec_exponential(steps: Sequence[int]) -> Optional[float]:
     return None
 
 
+def spec_steep(steps: Sequence[int]) -> Optional[float]:
+    """docs/04-theory.md section 9, steep rule (T14 (b)), on the series a per-run stop
+    ended: the last six counts or fewer, at least three; every ratio at least 1.9; the
+    last two within 5%; the last count at least 1000. Returns the geometric mean."""
+    last = list(steps[-6:])
+    if len(last) < 3 or last[-1] < 1000:
+        return None
+    ratios = [b / a for a, b in zip(last, last[1:])]
+    if min(ratios) < 1.9 or abs(ratios[-1] / ratios[-2] - 1) > 0.05:
+        return None
+    return (last[-1] / last[0]) ** (1 / len(ratios))
+
+
 def slope(a: Tuple[int, int, int], b: Tuple[int, int, int]) -> float:
     """docs/04-theory.md section 9: log(s_b / s_a) / log(L_b / L_a) over (n, L, s)."""
     return math.log(b[2] / a[2]) / math.log(b[1] / a[1])
@@ -410,6 +461,9 @@ def spec_measurement(
             if steps is None:
                 if ran_out:
                     return Expected("not confirmed", None, None, tuple(series), "measurement budget")
+                ratio = spec_steep([s for _, _, s in series])
+                if ratio is not None:
+                    return Expected("exponential", ratio, None, tuple(series), None)
                 break
             made[n] = steps
             series.append((n, length(n), steps))

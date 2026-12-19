@@ -16,7 +16,7 @@ specification is in [docs/](docs/README.md). Where this file and those disagree,
    [docs/05-architecture.md](docs/05-architecture.md) sections 5.7 to 5.10 and
    [docs/06-test-plan.md](docs/06-test-plan.md) sections 4.9 onward.
 5. [docs/12-open-questions.md](docs/12-open-questions.md): T11, T12 and T3 are due in
-   M5; T14 waits on the owner.
+   M5.
 
 ## 2. Where things stand
 
@@ -75,9 +75,9 @@ exponential; each is now a named regression test:
 - One candidate stopped by the per-run limit ended all measuring; now only the total
   does.
 
-Open: **T14**, steep exponentials such as `(a|a|a)+$` end `UNPROVEN` because the per-run
-limit stops their series before six points. Fixing it widens what is reported, so it
-waits on the owner.
+T14, steep exponentials such as `(a|a|a)+$` that the per-run limit stops before six
+points, was decided (b) by the owner: a stopped series may be confirmed on three or
+more points whose ratios are all at least 1.9 and settled.
 
 ## 4. Traps in the code as it is
 
@@ -187,7 +187,6 @@ exit-code-2 test needs the owner's yes) and T12 (output reads `__version__`; it 
   source picture, if it was converted from one.
 - **Q11:** whether `\b` and `\B`, already built, stay on the M6 cut line.
 - **Q12:** whether the four modules over 300 lines get split. Default: no.
-- **T14:** steep exponentials (section 3). Options in docs/12.
 
 ## 8. Keeping the docs true
 

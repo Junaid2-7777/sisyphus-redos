@@ -614,7 +614,10 @@ Implements [04-theory.md](04-theory.md) section 9. Steps come from `matcher.run`
 - **Exponential series**, only for a candidate from an `EdaFinding`: `n = 1, 2, 3, ...`
   up to `EXPONENTIAL_PUMPS` (40). It stops as soon as `exponential_fit` succeeds, at the
   first run the per-run budget stops, or when the next attack string would be longer
-  than `MAX_ATTACK_LENGTH`.
+  than `MAX_ATTACK_LENGTH`. If the per-run budget stopped it (and the total did not run
+  out), `steep_exponential_fit` decides on the points so far: at least three of the
+  last six, every ratio at least 1.9, the last two within 5%, the last at least 1000
+  steps (open question T14, decided (b)).
 - **Polynomial series**, for every candidate not found exponential: `n = 1`, then
   `max(n + 1, ceil(sqrt(2) * n))` (1, 2, 3, 5, 8, 12, 17, ...), reusing any run the
   exponential series already made at the same `n`. It stops at the first run the

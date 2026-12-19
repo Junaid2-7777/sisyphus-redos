@@ -49,7 +49,7 @@ from sisyphus.ambiguity import analyse
 from sisyphus.measure import Measurement, Point
 from sisyphus.verdict import Verdict, decide
 from sisyphus.witness import Candidate
-from tests.test_measure import spec_exponential, spec_polynomial
+from tests.test_measure import spec_exponential, spec_polynomial, spec_steep
 
 
 def parser_error(pattern: str) -> PatternError:
@@ -446,6 +446,27 @@ class ReviewRegressionTests(VerdictTestCase):
         # series near length 421. CPython re.match on 'a' * L: 0.002, 0.004, 0.008,
         # 0.016 s for L = 2000, 4000, 8000, 16000.
         verdict = decide("a+a{0,1000}b", "", "match")
+        self.assertEqual((verdict.outcome, verdict.reason), ("UNPROVEN", "measurement budget"))
+
+    def test_steep_exponentials_are_confirmed_on_few_points(self) -> None:
+        # Open question T14, decided (b). The pump reads both cycles, so these grow
+        # about 9x per pump and the per-run limit stops the series after four points.
+        # CPython re.search on 'a' * n + 'b' for (a|a|a)+$: 0.0008, 0.0055, 0.0401 s at
+        # n = 8, 10, 12; on '0' * n + ' ' for (\d+|\w+)+$: 0.001, 0.0073, 0.068 s
+        # (docs/10-experiments.md section 10).
+        for pattern in ("(a|a|a)+$", "(\\d+|\\w+)+$"):
+            with self.subTest(pattern=pattern):
+                verdict = decide(pattern)
+                self.assertEqual(verdict.outcome, "EXPONENTIAL")
+                steps = [point.steps for point in verdict.measurements]
+                self.assertLess(len(steps), 6)
+                self.assertAlmostEqual(verdict.growth_ratio, spec_steep(steps), places=9)
+
+    def test_steep_series_that_has_not_settled_stays_unproven(self) -> None:
+        # (a|a|a|a)+$ gets three points before the per-run stop; its ratios, about
+        # 17.1 and 16.1, are 6% apart, outside the 5% the rule allows. Measured on the
+        # reference matcher: 224, 3838, 61852 steps at n = 1, 2, 3.
+        verdict = decide("(a|a|a|a)+$")
         self.assertEqual((verdict.outcome, verdict.reason), ("UNPROVEN", "measurement budget"))
 
     def test_unproven_after_measuring_carries_the_predicted_degree(self) -> None:

@@ -335,6 +335,17 @@ pumps, `((L + p) / L)^k` for a pump of length `p`, keeps falling, and one of at 
 1.9 that changes by at most 5% needs `L` and `k` so large that the run is far over the
 per-run step budget (found by the M4 review, 19 December 2026).
 
+**Steep exponential.** An EDA pump reads both cycles of the finding, so some series
+grow about 9x per pump (`(a|a|a)+$`, `(\d+|\w+)+$`) and the per-run budget stops them
+after three or four points, before the six above. When the per-run budget (not the
+total) stopped the series, it is also exponential if, among its last six points, there
+are at least three, every ratio is at least 1.9, the last two ratios agree within 5%
+and the last point has at least 1000 steps (open question T14, decided (b) by the owner
+on 19 December 2026). The settling argument above keeps polynomials out here too: with
+every ratio at least 1.9 and the last two within 5%, a pure power `L^k` would need far
+more steps than one run may take. `(a|a|a|a)+$` still ends `UNPROVEN`: its three points
+have ratios 17.1 and 16.1, 6% apart.
+
 **Polynomial.** Grows `n` by a factor of about `sqrt(2)`: `n = 1`, then
 `max(n + 1, ceil(sqrt(2) * n))`, giving 1, 2, 3, 5, 8, 12, 17, ..., while inside the
 budget. Doubling was the first plan, but inside a per-run budget of 500,000 steps it
