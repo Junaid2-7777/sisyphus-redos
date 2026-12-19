@@ -1,8 +1,8 @@
-# Handoff: M4 onward
+# Handoff: M5 onward
 
-Written Sat 19 Dec 2026, about 19:45 UTC, at the end of the session that built M0 to M3.
-From M4 on, a different AI agent does the work, with the repository owner. This file is
-where that agent starts. It is a map. The rules are in [AGENTS.md](AGENTS.md), and the
+Written Sat 19 Dec 2026, about 19:45 UTC, after M0 to M3; updated about 23:00 UTC after
+M4, which was built in the same session after all. Whoever works next, the owner or
+another agent, starts here. It is a map. The rules are in [AGENTS.md](AGENTS.md), and the
 specification is in [docs/](docs/README.md). Where this file and those disagree, they win.
 
 ## 1. Read first, in this order
@@ -12,24 +12,23 @@ specification is in [docs/](docs/README.md). Where this file and those disagree,
 2. [docs/07-build-schedule.md](docs/07-build-schedule.md): the clock, milestones, cut
    lines. Check the time against section 2 and apply section 4 before doing anything.
 3. This file, section 3 onward.
-4. For M4: [docs/05-architecture.md](docs/05-architecture.md) sections 5.4, 5.5 and 5.7,
-   [docs/04-theory.md](docs/04-theory.md) sections 8 to 10,
-   [docs/06-test-plan.md](docs/06-test-plan.md) sections 4.6 to 4.8 and 6.3, and
-   [docs/10-experiments.md](docs/10-experiments.md).
-5. [docs/12-open-questions.md](docs/12-open-questions.md): T1, T2, T6, T7, T8 and T9 are
-   due in M4.
+4. For M5: [docs/02-product-spec.md](docs/02-product-spec.md) sections 3 to 9,
+   [docs/05-architecture.md](docs/05-architecture.md) sections 5.7 to 5.10 and
+   [docs/06-test-plan.md](docs/06-test-plan.md) sections 4.9 onward.
+5. [docs/12-open-questions.md](docs/12-open-questions.md): T11, T12 and T3 are due in
+   M5; T14 waits on the owner.
 
 ## 2. Where things stand
 
 | | |
 |---|---|
-| Done | M0, M1, M2, M3, each ahead of its target |
-| Next | M4: `witness`, `measure`, `verdict`; the textbook corpus passes. Due Sun 20 Dec 12:00 UTC, cut line Sun 15:00 UTC |
+| Done | M0 to M4, each ahead of its target. M4's exit test passes: every textbook row gets its outcome, degree and reason |
+| Next | M5: `cli` commands, report, JSON, prompt, exit codes. Due Sun 20 Dec 17:00 UTC |
 | Branches | Work on `build/core`. `main` is what judges clone and must stay green |
-| Head at handoff | see `git log -1`; `main` and `build/core` were equal at `cae8a99` before this file was added |
-| Suite | 1,032 tests, about 30 s, `python -m unittest` |
+| Head | see `git log -1`; `main` is fast-forwarded to `build/core` at the end of M4 |
+| Suite | 1,218 tests, about 40 to 60 s, `python -m unittest` |
 | CI | GitHub Actions, 18 cells (Windows, macOS, Linux x Python 3.9 to 3.14), green on every pushed commit |
-| Commits | 38 before this file, all authored `Junaid2-7777` |
+| Commits | all authored `Junaid2-7777` |
 
 Modules built and tested:
 
@@ -40,59 +39,45 @@ Modules built and tested:
 | `charset.py` | `CharSet`, `SetOperations` | Code point sets as sorted intervals; counted, interned set operations for the analysis |
 | `syntax.py` | tree node types, `ParsedPattern` | The syntax tree |
 | `scanner.py` | `Scanner`, `read_escape`, `read_class` | The lexical half of the parser, reading tokens the way CPython does |
-| `parser.py` | `parse(pattern, flags="") -> ParsedPattern` | Accepts the dialect, rejects everything else by name and position |
+| `parser.py` | `parse(pattern, flags="") -> ParsedPattern` | Accepts the dialect, rejects everything else by name and position. Rewrites alternations exactly as CPython's parser does (docs/03 section 2.3.1) |
 | `program.py` | `build_program(parsed, analysis=False) -> Program` | Exact program for the matcher; with `analysis=True`, counted loops written out (up to `MAX_COUNTED_COPIES`) or widened (`Program.widened` lists them) |
 | `matcher.py` | `run(program, text, mode, budget) -> RunResult`, `count_consumptions` | Reference backtracking matcher with a step counter. One step is one instruction dispatched. Raises `BudgetExceeded` past `budget` |
 | `automaton.py` | `build_automaton(program, mode) -> Automaton`, `count_consumptions` | Automaton `T` over the analysis program. `mode` is `search`, `match` or `fullmatch`; search mode adds a `RETRY` state |
 | `ambiguity.py` | `analyse(automaton) -> Ambiguity` | `kind` is `"finite"`, `"polynomial"` or `"exponential"`; `eda` and `ida` findings with the paths and character sets M4 needs for witnesses; `degree` and `chain` for polynomial |
 | `budget.py` | `Budget(constant)` | Spends units against a limit; raises `AnalysisBudgetExceeded(name, used, maximum)` |
+| `alphabet.py` | `atoms(automaton)` | Partition of all code points that every set of `T` respects; searches try one character per atom |
+| `paths.py` | `most_paths(automaton, atoms, cap)` | Most paths `T` has on one string, or `None` above `cap`; the T7 check behind `LINEAR` |
+| `witness.py` | `candidates(automaton, ambiguity, atoms)` | Attack candidates `(prefix, pump, suffix)` per finding, total-failure suffix first, then fallbacks |
+| `measure.py` | `StepBudget`, `measure(program, mode, candidate, budget)`, `exponential_fit`, `polynomial_fit` | Runs a candidate on the matcher and classifies the step series |
+| `verdict.py` | `decide(pattern, flags="", mode="search") -> Verdict` | The decision procedure: `LINEAR`, `POLYNOMIAL`, `EXPONENTIAL`, `UNPROVEN` (with reason) or `REJECTED` |
 | `cli.py` | `main(argv)` | Only `--version` and usage errors so far. Everything else is M5 |
 
 Every analysis limit ends in `AnalysisBudgetExceeded`, which the decision procedure turns
 into `UNPROVEN (analysis budget)`. `ambiguity` never answers `"finite"` after a limit.
 
-## 3. M4: what to build
+## 3. M4: what was built
 
-Exit test: every row of the textbook table ([docs/06](docs/06-test-plan.md) section 6.3)
-gives its expected outcome.
+The procedure is docs/05 section 5.7; the measurement rules are docs/04 section 9.
+Decisions made in M4, all recorded in docs/12: T1 (unanchored `(a+)+` is `UNPROVEN`,
+`no witness`), T6 (thresholds, tightened after the review), T7 (`LINEAR` needs at most
+`MAX_LINEAR_PATHS` paths on any string), T13 (accepts-anywhere states).
 
-- **`witness.py`** ([docs/05](docs/05-architecture.md) 5.4): candidates
-  `(prefix, pump, suffix)` from each finding. The pump comes from the finding's `labels`;
-  the prefix by breadth-first search in `T`; the suffix by subset search, capped. At most
-  `MAX_CANDIDATES` (20), EDA before IDA, shorter pumps first.
-- **`measure.py`** ([docs/05](docs/05-architecture.md) 5.5,
-  [docs/04](docs/04-theory.md) section 9): run the exact program on the matcher at
-  growing pump counts and classify the step series as exponential (ratio), polynomial
-  (degree) or not confirmed (reason). Budgets: `MAX_STEPS_PER_RUN`, `MAX_TOTAL_STEPS`.
-- **`verdict.py`** ([docs/05](docs/05-architecture.md) 5.7): the decision procedure. Three
-  outcomes and `REJECTED`. Never two.
-- **Corpus:** `textbook.json` and its test (`test_verdict_textbook.py` in the test plan).
-  Expected values come from the measurements in docs/10, theory, or a run of the
-  reference matcher written down in a comment, never from the program's own output.
+An adversarial review (docs/10 section 10) found five wrong verdicts and one missed
+exponential; each is now a named regression test:
 
-Decisions due in M4 (docs/12 section 3). Record each answer there, with the evidence:
+- CPython merges `\d|\w` into one set, so `^(?:\d|\w)+$` is linear. The parser now
+  reproduces CPython's three alternation rewrites, checked against CPython's own parse
+  on over 33,000 generated patterns (`tests/test_parser_branches.py`).
+- A degree 4 or 5 polynomial passed the six-point exponential rule. The ratios must now
+  settle: the last at least 1.9 and within 5% of the one before.
+- A measured degree above theory's `d + 1` is capped at `d + 1`.
+- A polynomial measured below a widened counted loop's bound is not confirmed.
+- One candidate stopped by the per-run limit ended all measuring; now only the total
+  does.
 
-- **T7 first: it decides whether `LINEAR` is safe to print.** `(?:a?){30}a{30}` has no
-  IDA, so the procedure as written says `LINEAR`, yet the matcher's work doubles with
-  each `a?`. The `LINEAR` claim needs a rule for finitely ambiguous automata with a huge
-  constant, or such patterns must end `UNPROVEN`. Do not ship `LINEAR` for this pattern.
-- **T1:** `(a+)+` without an anchor. Default `UNPROVEN` unless the argument for `LINEAR`
-  is written and tested.
-- **T6:** measurement thresholds. Start from docs/04 section 9, tune on the corpus, then
-  freeze; each threshold gets a just-inside and a just-outside test.
-- **T2 and T9:** step budgets and worst-case time. The costliest known analysis input
-  takes about 5.5 to 6.7 s per mode before a limit stops it; the target is a whole
-  `check` under 10 s.
-- **T8:** large alternations under a star end `UNPROVEN` at a limit. Accept and document,
-  or find a cheaper test.
-
-- **T13:** define `accepts_anywhere` (used by the witness's prefix search, not defined
-  by the automaton) in docs/05 section 4.4, with tests, before `witness.py` uses it.
-
-The textbook table has two loose rows: `a*a*a*a*$` ("degree 4 or 5") and `(.*a){8}$`
-("high degree"). Settle each by measuring on the reference matcher, and write the
-measurement into docs/10 before it goes into the corpus. The same patterns are already
-listed as `SEED_PATTERNS` in `tests/support.py`; keep `textbook.json` consistent with it.
+Open: **T14**, steep exponentials such as `(a|a|a)+$` end `UNPROVEN` because the per-run
+limit stops their series before six points. Fixing it widens what is reported, so it
+waits on the owner.
 
 ## 4. Traps in the code as it is
 
@@ -105,10 +90,14 @@ listed as `SEED_PATTERNS` in `tests/support.py`; keep `textbook.json` consistent
   `UnsupportedFeature`, `TooLarge`) mean `REJECTED`. `errors.AnalysisBudgetExceeded`
   means `UNPROVEN (analysis budget)`. `matcher.BudgetExceeded` is defined in `matcher.py`,
   not `errors.py`; its `steps` equals the budget, and it means the measurement ran out.
-- **`MAX_TOTAL_STEPS` is not enforced anywhere yet.** `matcher.run` enforces only a
-  per-call budget, so `measure.py` must track the total itself, for example by passing
-  the remaining total as `budget`. `MAX_CANDIDATES` and `MAX_SCAN_FILE_BYTES` are also
-  unused so far, and every limit needs a boundary test once it is used.
+- **Step budgets.** `measure.StepBudget` enforces `MAX_STEPS_PER_RUN` and
+  `MAX_TOTAL_STEPS` for one pattern; `matcher.run` only knows the budget it is given.
+  `MAX_SCAN_FILE_BYTES` is still unused and needs a boundary test once `scan` uses it.
+- **`a|b` is not an alternation.** The parser rewrites alternations as CPython does:
+  `a|b` is one `Char`, `ab|ac` is `a` then a merged `[bc]`, `a|a` is `a` then two empty
+  options. A test that needs a real alternation uses a pattern CPython keeps as a
+  `BRANCH` (check with `re._parser.parse(p).dump()`), or a negated class such as
+  `[^\x00-\x60\x62-\U0010ffff]` (only `a`), which CPython never merges.
 - **Patching limits in tests.** `Budget("MAX_X")` reads the limit when it is created, so
   patching `sisyphus.limits` works for analysis budgets. `matcher.run`'s default budget
   is bound at import time, so pass `budget` explicitly instead.
@@ -126,6 +115,8 @@ listed as `SEED_PATTERNS` in `tests/support.py`; keep `textbook.json` consistent
 - **Witness material.** `EdaFinding.labels` and `IdaFinding.labels` hold one `CharSet`
   per step of the pump. `CharSet.sample()` returns an `int` code point, or `None` for an
   empty set: call `chr()` on it.
+- **`decide` assumes valid flags and mode.** It raises `ValueError` for a bad mode or
+  flag letter; `cli.py` must validate both first (M5).
 - **Input validation belongs to `cli.py`.** `parse` raises a plain `ValueError` for a flag
   letter outside `aimsux`, and the matcher and automaton raise `ValueError` for a bad
   mode. Validate both before calling them, or they surface as internal errors.
@@ -196,6 +187,7 @@ exit-code-2 test needs the owner's yes) and T12 (output reads `__version__`; it 
   source picture, if it was converted from one.
 - **Q11:** whether `\b` and `\B`, already built, stay on the M6 cut line.
 - **Q12:** whether the four modules over 300 lines get split. Default: no.
+- **T14:** steep exponentials (section 3). Options in docs/12.
 
 ## 8. Keeping the docs true
 
