@@ -20,6 +20,7 @@ How Sisyphus is built. The behaviour it must produce is in
 sisyphus-redos/
   README.md
   LICENSE
+  ascii-art.txt             # logo for the tier 2 terminal interface (product spec 13)
   pyproject.toml            # metadata only: name, version, python >= 3.9, no dependencies
   sisyphus/
     __init__.py             # version, public function check()

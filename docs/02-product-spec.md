@@ -335,7 +335,7 @@ Stated in the README under "Limits", each with a test proving the clean rejectio
 |---|---|---|
 | 1 | Parser, reference matcher, linear proof, exponential and polynomial detection with measured witness, `check`, interactive prompt, JSON, exit codes, full test suite | Must ship |
 | 1b | `\b` and `\B`, `scan`, `--confirm`, `explain` | Ship unless a tier 1 item is still red at milestone M4 |
-| 2 | `IGNORECASE`, scoped flags, possessive and atomic, import-alias tracking, exact polynomial degree with multiple pumps, mutation run, browser playground | Only after everything above is green and documented |
+| 2 | `IGNORECASE`, scoped flags, possessive and atomic, import-alias tracking, exact polynomial degree with multiple pumps, mutation run, browser playground, terminal interface (section 13) | Only after everything above is green and documented |
 
 A tier 2 feature that is not finished is removed, not shipped half-working.
 
@@ -374,3 +374,42 @@ Before the first upload:
 4. Check that the README renders on PyPI, and that the version matches `--version`.
 5. The repository owner uploads with their own PyPI account and token. The token never
    goes into the repository or CI logs.
+
+## 13. Terminal interface (tier 2)
+
+A full-screen terminal front end. It opens on a banner and then runs the same analysis
+as `check`. Tier 2: built only when tiers 1 and 1b are green, and removed completely if
+unfinished at the freeze (section 11, build schedule section 4). What the screen does
+beyond the banner, and how it is started, are open (question T10).
+
+**Banner.**
+
+- The logo in [`ascii-art.txt`](../ascii-art.txt): 56 rows, 150 columns, made only of the
+  ASCII characters `space # % * + - . : = @`.
+- Below it, the word SISYPHUS in stylised letters, also ASCII. Not yet designed.
+- Colour: a yellow gradient.
+
+**Rules it must keep.**
+
+- **No `curses`.** The Windows build of Python does not include it ("The Windows version
+  of Python doesn't include the curses module",
+  https://docs.python.org/3/howto/curses.html, read 19 December 2026; `import curses`
+  fails with `No module named '_curses'` on CPython 3.14.7 for Windows, measured the
+  same day). The replacement it names, `windows-curses`, is a third-party package, which
+  the standard-library rule forbids. The interface writes ANSI escape sequences itself.
+- **Colour on Windows.** The Windows console acts on these sequences only after
+  `ENABLE_VIRTUAL_TERMINAL_PROCESSING` is set with `SetConsoleMode`
+  (https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences,
+  read 19 December 2026); `ctypes` can do that. The same page lists the 24-bit colour
+  sequence `ESC[38;2;<r>;<g>;<b>m` used for the gradient.
+- **Plain fallback.** No colour when standard output is not a terminal, when the
+  `NO_COLOR` environment variable is present and not empty (https://no-color.org/, read
+  19 December 2026), or when the console refuses virtual terminal mode. The banner is
+  then printed as plain ASCII, which any code page can show.
+- **Narrow terminals.** 150 columns is wider than many terminals. A terminal narrower
+  than the banner gets a smaller form (T10), never a wrapped one.
+- **No new answers.** The interface shows the same verdicts, witnesses and escaped attack
+  strings as `check`, and leaves `check`, `scan`, the JSON output and the exit codes
+  unchanged.
+- **Tests.** The banner with and without colour, with `NO_COLOR`, with output that is not
+  a terminal, and at a narrow width, each against expected text written by hand.
