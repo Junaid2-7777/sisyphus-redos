@@ -338,3 +338,39 @@ Stated in the README under "Limits", each with a test proving the clean rejectio
 | 2 | `IGNORECASE`, scoped flags, possessive and atomic, import-alias tracking, exact polynomial degree with multiple pumps, mutation run, browser playground | Only after everything above is green and documented |
 
 A tier 2 feature that is not finished is removed, not shipped half-working.
+
+## 12. Distribution on PyPI, after the contest
+
+During the contest nothing changes: no install step, and every command runs from a fresh
+clone as `python -m sisyphus`.
+
+After the final submission, Sisyphus goes on PyPI so that people can install it once and
+type `sisyphus`:
+
+```
+pipx install sisyphus-redos      # or: pip install sisyphus-redos
+sisyphus check '(a+)+$'
+```
+
+- **Distribution name `sisyphus-redos`.** The name `sisyphus` is taken on PyPI by an
+  unrelated project (open question Q9). `sisyphus-redos` matches the repository and is
+  already the `name` in `pyproject.toml`.
+- **Command name `sisyphus`.** The command a package installs is set by
+  `[project.scripts]`, independently of the distribution name, so users still type
+  `sisyphus`.
+- **Import name `sisyphus`.** Unchanged, so `python -m sisyphus` keeps working after an
+  install. `pipx` puts each tool in its own environment, which avoids any clash with
+  another package that also imports as `sisyphus`.
+
+Before the first upload:
+
+1. `cli.main` takes `argv` as a required argument; a console script calls its function
+   with none. Give it a default of `sys.argv[1:]`, with a test.
+2. Add `[build-system]` and `[project.scripts]` to `pyproject.toml`. The build backend is
+   needed only to build the package; nothing in `sisyphus/`, `tests/` or `tools/` may
+   import it.
+3. CI job: build the wheel, install it into a fresh virtual environment on all three
+   operating systems, then run `sisyphus --version` and one `check`.
+4. Check that the README renders on PyPI, and that the version matches `--version`.
+5. The repository owner uploads with their own PyPI account and token. The token never
+   goes into the repository or CI logs.

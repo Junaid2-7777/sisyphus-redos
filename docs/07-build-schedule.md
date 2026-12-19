@@ -36,6 +36,9 @@ until its exit test passes.
 | M7 | README, evidence numbers, demo video, deep fuzz run, tier 2 only if all above is green | Mon 21 Dec 06:00 | Mon 21 Dec 11:30 | README claims all carry ledger markers. Video uploaded |
 | M8 | Freeze. Fresh-clone rehearsal on Windows and through CI on Linux and macOS. Final submission | Mon 21 Dec 12:00 | Mon 21 Dec 17:30 | Section 6 checklist complete. Form resubmitted |
 
+Publishing on PyPI ([product spec section 12](02-product-spec.md)) happens after the
+final submission. It is not a milestone, and it must not change the submitted commit.
+
 Sleep is not scheduled here because it depends on the person. The milestone times assume
 about 14 working hours a day. If the real figure is lower, apply the cut lines early
 instead of compressing the test work.
