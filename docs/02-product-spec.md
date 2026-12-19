@@ -82,6 +82,13 @@ python -m sisyphus <command> [options]
 
 Analyse one pattern.
 
+**M5 progress.** The current command performs the syntax, dialect and compiled
+size checks. Rejections exit 2. Accepted syntax returns 3 with an explicit
+message that performance was not evaluated. The command cannot yet produce
+exit 0 or 1 for a pattern. It diagnoses invalid `--max-steps` values and
+reports that measurement is unavailable for a positive value. The remaining
+performance behavior below is the target for M5.
+
 ```
 python -m sisyphus check PATTERN
 python -m sisyphus check --stdin            # pattern read from standard input
@@ -124,9 +131,7 @@ the prompt continues if it read that whole line. If the byte bound in section
 5.1 stopped the read, the prompt exits with code 2 to avoid treating part of
 the rejected line as another request.
 
-**M5 progress.** The prompt currently checks syntax, dialect and compiled
-size. A successful validation leaves performance unevaluated and explicitly
-says so in the `UNPROVEN` report. This is a limitation of the front end.
+The prompt has the same validation scope as `check` in section 5.1.
 
 ### 5.3 `scan`
 

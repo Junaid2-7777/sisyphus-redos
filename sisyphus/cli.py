@@ -8,13 +8,16 @@ traceback ever reaches the user.
 from __future__ import annotations
 
 import argparse
+import errno
+import os
+from pathlib import Path
 import platform
 import sys
-from typing import Sequence
+from typing import NoReturn, Sequence
 
 from sisyphus import __version__, report
 from sisyphus.errors import PatternError, UsageError, escape_for_display, render_error
-from sisyphus.parser import parse
+from sisyphus.parser import ACCEPTED_FLAG_ARGUMENTS, parse
 from sisyphus.pattern_input import InputTooLarge, InvalidUTF8, read_pattern
 from sisyphus.program import build_program
 from sisyphus.verdict import EXPONENTIAL, LINEAR, POLYNOMIAL, REJECTED, UNPROVEN, Verdict
@@ -43,24 +46,66 @@ class _ArgumentParser(argparse.ArgumentParser):
     """argparse exits with code 2 on usage errors already; this keeps the message to
     one line plus usage, as the spec asks, instead of argparse's default layout."""
 
-    def error(self, message: str) -> None:  # type: ignore[override]
+    def error(self, message: str) -> NoReturn:
         self.print_usage(sys.stderr)
-        sys.stderr.write("error: %s\n" % message)
-        sys.exit(EXIT_USAGE)
+        _diagnostic(UsageError(message))
+        raise SystemExit(EXIT_USAGE)
 
 
-def _build_parser() -> argparse.ArgumentParser:
+def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser = _ArgumentParser(
         prog="python -m sisyphus",
-        description="Decide whether a Python regex can be forced into catastrophic "
-        "backtracking.",
+        allow_abbrev=False,
+        description="Check Python regex syntax and size. No arguments opens the prompt.",
     )
     parser.add_argument(
         "--version",
         action="version",
         version="sisyphus %s (Python %s)" % (__version__, platform.python_version()),
     )
-    return parser
+    commands = parser.add_subparsers(required=True)
+    check = commands.add_parser(
+        "check", allow_abbrev=False, help="validate one pattern",
+        description="Supply one pattern. Performance is not evaluated in this build.",
+    )
+    check.add_argument("pattern", nargs="?", metavar="PATTERN", help="use -- before a leading dash")
+    check.add_argument("--stdin", action="count", default=0, help="read one UTF-8 pattern")
+    check.add_argument("--pattern-file", action="append", default=[], metavar="FILE",
+                       help="read one UTF-8 pattern from FILE")
+    check.add_argument("--mode", choices=MODES, default="search", help="default: search")
+    check.add_argument("--flags", default="", metavar="LETTERS", help="a, m, s, u, x")
+    check.add_argument("--json", action="store_true", help="write one schema 1 JSON object")
+    check.add_argument("--fail-on", choices=("polynomial", "exponential"), default="polynomial")
+    check.add_argument("--max-steps", metavar="N", help="per-run limit (measurement unavailable)")
+    check.add_argument("--no-color", action="store_true", help="use plain ASCII output")
+    options = parser.parse_args(argv)
+    if (options.pattern is not None) + options.stdin + len(options.pattern_file) != 1:
+        check.error("give exactly one of PATTERN, --stdin or --pattern-file FILE")
+    if set(options.flags) - ACCEPTED_FLAG_ARGUMENTS:
+        check.error("unknown --flags letter in %s (expected a, i, m, s, u, x)" % options.flags)
+    if options.max_steps is not None:
+        value = options.max_steps
+        if not (value.isascii() and value.isdecimal() and value.strip("0")):
+            check.error("--max-steps requires a positive integer")
+        check.error("--max-steps requires measurement, unavailable in this build")
+    return options
+
+
+def _pattern(options: argparse.Namespace) -> str:
+    if options.pattern is not None:
+        return options.pattern
+    if options.stdin:
+        return read_pattern(sys.stdin.buffer)
+    name = options.pattern_file[0]
+    path = Path(name)
+    try:
+        # Refuse device files and named pipes before opening a stream that can block.
+        if not path.is_file():
+            raise UsageError("cannot read pattern file %s: expected a regular file" % name)
+        with path.open("rb") as stream:
+            return read_pattern(stream)
+    except (OSError, ValueError) as error:
+        raise UsageError("cannot read pattern file %s: %s" % (name, error)) from error
 
 
 def _validate(pattern: str, flags: str, mode: str) -> Verdict:
@@ -77,6 +122,24 @@ def _validate(pattern: str, flags: str, mode: str) -> Verdict:
 
 def _diagnostic(error: UsageError) -> None:
     print("error: " + escape_for_display(error.message)[0], file=sys.stderr)
+
+
+def _write_result(result: Verdict, as_json: bool = False) -> None:
+    if as_json:
+        print(report.render_json(result))
+    else:
+        print(report.render_text(result), file=sys.stderr if result.error else sys.stdout)
+
+
+def _check(options: argparse.Namespace) -> int:
+    try:
+        pattern = _pattern(options)
+    except InputTooLarge as error:
+        result = Verdict(error.pattern or "", options.mode, options.flags, REJECTED, error=error)
+    else:
+        result = _validate(pattern, options.flags, options.mode)
+    _write_result(result, options.json)
+    return exit_code(result.outcome, options.fail_on)
 
 
 def _prompt() -> int:
@@ -111,19 +174,41 @@ def _prompt() -> int:
             else:
                 _diagnostic(UsageError("use " + MODE_HELP))
         else:
-            result = _validate(line, "", mode)
-            print(report.render_text(result), file=sys.stderr if result.error else sys.stdout)
+            _write_result(_validate(line, "", mode))
 
 
-def main(argv: Sequence[str]) -> int:
-    if argv:
-        _build_parser().parse_args(list(argv))
-        return EXIT_USAGE
+def _run(argv: Sequence[str]) -> int:
     try:
-        return _prompt()
+        if not argv:
+            return _prompt()
+        try:
+            options = _arguments(argv)
+        except SystemExit as exit_request:
+            # argparse uses SystemExit for --help and --version as well as errors.
+            return exit_request.code
+        return _check(options)
     except KeyboardInterrupt:
         print()
-        return 0
+        return 130 if argv else 0
     except UsageError as error:
         _diagnostic(error)
         return EXIT_USAGE
+
+
+def main(argv: Sequence[str]) -> int:
+    """Flush here so a closed output pipe cannot escape at interpreter shutdown."""
+    try:
+        status = _run(argv)
+        sys.stdout.flush()
+        return status
+    except OSError as error:
+        if isinstance(error, BrokenPipeError) or (os.name == "nt" and error.errno == errno.EINVAL):
+            # The buffered stream will try again at shutdown. Give it a sink.
+            with open(os.devnull, "wb") as sink:
+                os.dup2(sink.fileno(), sys.stdout.fileno())
+            return 0
+        print("error: cannot write output", file=sys.stderr)
+        return EXIT_USAGE
+    except Exception:
+        print("internal error: please file an issue with Sisyphus", file=sys.stderr)
+        return 70

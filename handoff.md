@@ -67,7 +67,7 @@ Modules built and tested:
 | `witness.py` | `candidates(automaton, ambiguity, atoms)` | Attack candidates `(prefix, pump, suffix)` per finding, total-failure suffix first, then fallbacks |
 | `measure.py` | `StepBudget`, `measure(program, mode, candidate, budget)`, `exponential_fit`, `polynomial_fit` | Runs a candidate on the matcher and classifies the step series |
 | `verdict.py` | `decide(pattern, flags="", mode="search") -> Verdict` | The decision procedure: `LINEAR`, `POLYNOMIAL`, `EXPONENTIAL`, `UNPROVEN` (with reason) or `REJECTED` |
-| `cli.py` | `main(argv)` | M5 in progress. No arguments opens a syntax and size validation prompt. |
+| `cli.py` | `main(argv)` | M5 in progress. The prompt and `check` validate syntax and size. An accepted pattern leaves performance unevaluated (exit 3 for `check`). No measurements run. |
 | `pattern_input.py` | `read_pattern` | Bounded strict UTF-8 input for a whole stream or one prompt line |
 | `report.py` | `render_text`, `render_json` | Presentation of supplied results. No generated inputs are displayed. |
 

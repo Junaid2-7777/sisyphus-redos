@@ -65,5 +65,5 @@ remove the `docs/internal/` line from `.gitignore` to commit them; AI agents mus
 - [x] Planning docs written
 - [ ] Every team member registered on the contest form
 - [x] Product code started: milestones M0 to M4 done (limits, errors, charset, syntax, scanner, parser, program, matcher, automaton, ambiguity, budget, alphabet, paths, witness, measure, verdict); the textbook corpus passes; see [07-build-schedule.md](07-build-schedule.md) section 8
-- [ ] M5 in progress. The no-argument prompt validates syntax and size. Text, JSON
+- [ ] M5 in progress. The prompt and `check` validate syntax and size. Text, JSON
   and exit statuses have tests on fixed results. The CLI has no performance result yet.
