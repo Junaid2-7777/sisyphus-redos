@@ -21,6 +21,7 @@ sisyphus-redos/
   README.md
   LICENSE
   ascii-art.txt             # logo for the tier 2 terminal interface (product spec 13)
+  handoff.md                # where the build stands and what comes next, for the next agent
   pyproject.toml            # metadata only: name, version, python >= 3.9, no dependencies
   sisyphus/
     __init__.py             # version, public function check()
@@ -29,6 +30,7 @@ sisyphus-redos/
     errors.py               # error types and caret rendering
     charset.py              # sets of code points as sorted intervals
     syntax.py               # tree node types
+    scanner.py              # tokens, escapes and character classes, read as CPython reads them (used by parser.py; not scan.py)
     parser.py               # pattern text -> tree
     program.py              # tree -> instructions
     matcher.py              # reference backtracking matcher with step counter
@@ -41,6 +43,7 @@ sisyphus-redos/
     report.py               # text rendering
     scan.py                 # find regexes in Python source
     limits.py               # every limit as a named constant
+    budget.py               # Budget: units of work spent against one limit; raises AnalysisBudgetExceeded past it
   tests/
     __init__.py
     ...                     # see 06-test-plan.md
@@ -100,12 +103,13 @@ inclusive intervals: `((48, 57), (97, 122))`. Immutable and hashable.
 
 | Operation | Notes |
 |---|---|
-| `CharSet.of(chars)`, `CharSet.range(lo, hi)`, `CharSet.ANY`, `CharSet.EMPTY` | Constructors |
-| `union`, `intersect`, `negate` | Linear merges. `negate` is over `0..0x10FFFF` |
+| `CharSet(intervals)`, `CharSet.from_intervals(intervals)`, `CharSet.of(chars)`, `CharSet.single(code_point)`, `CharSet.range(lo, hi)`, `CharSet.ANY`, `CharSet.EMPTY` | Constructors. Intervals are normalised; a reversed or out-of-range interval raises `ValueError` |
+| `union`, `intersect`, `negate`, `subtract` | Linear merges. `negate` is over `0..0x10FFFF` and is cached on the set, in both directions |
 | `contains(code_point)` | Binary search |
-| `is_empty()` | |
-| `sample()` | A representative character, preferring `a-z`, then other letters and digits, then printable ASCII, then the lowest code point. Deterministic |
-| `DIGIT`, `SPACE`, `WORD` and ASCII variants | Built lazily on first use from `str.isdecimal`, `str.isspace`, `str.isalnum` plus `_`, scanning all code points once, then cached |
+| `is_empty()`, `size()` | `size` is the number of code points |
+| `sample()` | A representative code point (an `int`), or `None` for the empty set, preferring `a-z`, then `A-Z`, then `0-9`, then printable ASCII, then the lowest code point. Deterministic |
+| `digit_class(ascii_only)`, `space_class(ascii_only)`, `word_class(ascii_only)`, `class_escape_set(letter, ascii_only)` | Module functions for `\d`, `\s`, `\w` and (through `class_escape_set`) their negations. The ASCII sets are constants. The Unicode ones are built lazily on first use from `str.isdecimal`, `str.isspace`, `str.isalnum` plus `_`, scanning all code points once, then cached with their negations |
+| `SetOperations(work)` | Intersection and union charged to a `Budget` of `MAX_CHARSET_WORK`, with equal sets made one object and intersections remembered up to `MAX_CACHED_INTERVALS` intervals. One per automaton built and one per ambiguity test (section 5.2) |
 
 The normalised form means two equal sets are equal as tuples, which the automaton relies
 on for state identity.
@@ -502,7 +506,7 @@ For each finding, build a candidate `(prefix, pumps, bridges, suffix)`.
 
 - **Pump.** Walk the recorded product path and pick `sample()` from each label
   intersection.
-- **Prefix.** Breadth-first search in `T` from `START` to the pivot state, preferring
+- **Prefix.** Breadth-first search in `T` from its `initial` states to the pivot state (`T` has no `START` state: `initial` lists the states the program start reaches before any character, section 4.4, so a pivot among them has the empty prefix), preferring
   paths that do not pass an `accepts_anywhere` state.
 - **Suffix.** Compute the set of states the matcher can be in after the prefix and any
   number of pumps: iterate the subset until it repeats, and take the union. Then
@@ -651,7 +655,9 @@ candidates.
 
 ## 8. Coding conventions
 
-- `from __future__ import annotations` at the top of every module.
+- `from __future__ import annotations` at the top of every module, except
+  `sisyphus/__main__.py`, which holds only the Python version check, and the empty
+  `tests/__init__.py`.
 - Type hints on all public functions. No run-time type checking.
 - No global mutable state except the lazy Unicode-table cache.
 - Errors are subclasses of one base, `SisyphusError`. `cli.py` is the only place that

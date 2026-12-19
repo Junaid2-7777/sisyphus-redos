@@ -25,6 +25,7 @@ cut lines before starting work.
 | Modules, data structures, algorithms | [docs/05-architecture.md](docs/05-architecture.md) |
 | What to test and how | [docs/06-test-plan.md](docs/06-test-plan.md) |
 | Unsettled decisions and facts awaiting verification | [docs/12-open-questions.md](docs/12-open-questions.md) |
+| Where the build stands, what is next, traps in the code | [handoff.md](handoff.md) |
 
 The docs are the specification. If code and docs disagree, stop and resolve it: fix the
 code, or change the doc in the same commit and say why.
@@ -51,7 +52,9 @@ Both must work from a fresh clone with nothing installed.
    `tools/`. No install step may ever become necessary.
 4. **Python 3.9 floor.** No `match` statements, no `X | Y` unions evaluated at run time,
    nothing newer than 3.9. Put `from __future__ import annotations` at the top of every
-   module.
+   module, except `sisyphus/__main__.py`, which deliberately runs only the Python
+   version check before importing the package (see its docstring), and the empty
+   `tests/__init__.py`.
 5. **New code only.** Do not copy code from other projects or paste in library source.
    Everything in the submission is written inside the contest window.
 6. **Never commit `docs/internal/`.** It is git-ignored on purpose. Do not remove the
