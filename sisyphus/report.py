@@ -1,7 +1,7 @@
 """Render a supplied result without reclassifying it or running a pattern.
 
-Text is safe on an ASCII console. JSON escapes the original strings once, so
-decoding it preserves character offsets. Neither format prints generated inputs.
+Text is safe on an ASCII console. JSON escapes the original strings once and
+reports offsets into the original input. Neither format prints generated inputs.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ import json
 
 from sisyphus import __version__
 from sisyphus.errors import error_to_json, escape_for_display, render_error
+from sisyphus.pattern_input import InputTooLarge
 from sisyphus.verdict import Verdict
 
 
@@ -49,10 +50,12 @@ def render_json(result: Verdict) -> str:
     summary = " ".join(text for text in (result.reason, result.note) if text)
     # A result need not carry source positions. Never invent a span from its text.
     explanation = {"summary": summary, "spans": []} if summary else None
+    # If a stream was cut off, "" would describe a different, valid pattern.
+    pattern = result.error.pattern if isinstance(result.error, InputTooLarge) else result.pattern
     data = {
         "schema_version": 1,
         "tool_version": __version__,
-        "pattern": result.pattern,
+        "pattern": pattern,
         "mode": result.mode,
         "flags": result.flags,
         "outcome": result.outcome,

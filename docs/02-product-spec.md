@@ -281,7 +281,10 @@ That key is null unless confirmation was requested.
 }
 ```
 
-For rejected patterns, `outcome` is `"REJECTED"` and `error` is:
+For rejected patterns, `outcome` is `"REJECTED"`. The `pattern` key holds
+the exact input when available. Only a stream stopped at the byte bound in
+section 5.1 has `pattern` set to null. An empty string denotes an actual empty
+pattern. A syntax rejection has the following `error` object.
 
 ```json
 {"kind": "syntax", "message": "nothing to repeat", "position": 2, "feature": null, "limit": null}

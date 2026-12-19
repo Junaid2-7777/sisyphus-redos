@@ -68,10 +68,10 @@ tests/
   test_witness.py               # prefix, pump, suffix candidates
   test_measure.py               # step budget, series, exponential and polynomial fits
   test_verdict.py               # the decision procedure on small cases
-  test_verdict_textbook.py      # corpus/textbook.json; not written yet from here on (M5 onward), except test_cli.py, which is a stub
-  test_verdict_incidents.py
-  test_verdict_safe.py
-  test_linear_bound.py
+  test_verdict_textbook.py      # corpus/textbook.json
+  test_verdict_incidents.py     # planned
+  test_verdict_safe.py          # planned
+  test_linear_bound.py          # planned
   test_limits.py
   test_hostile_input.py
   test_pattern_input.py       # UTF-8, line endings, bounded reads and EOF
@@ -217,6 +217,14 @@ Each run in a child process, asserting standard output, standard error and exit 
 - Characters needing escapes in pattern and witness (quotes, backslashes, control
   characters, non-ASCII, lone surrogates) survive a round trip.
 
+For synthetic Python strings the oracle checks the original code points, the
+exact JSON escapes and the decoded UTF-16 units. An adjacent high and low
+surrogate encode a single character under [RFC 8259 section 7](https://www.rfc-editor.org/rfc/rfc8259.html#section-7).
+The test for the pair in seed 20261219 checks both escapes and the original
+error position. Lone surrogates still round-trip unchanged with
+[Python's JSON decoder](https://docs.python.org/3/library/json.html#character-encodings).
+These inputs are constructed in memory. The stream reader requires strict UTF-8.
+
 ### 4.11 Scanner
 
 Fixture directory with files covering: each supported function, constant flags, string
@@ -272,7 +280,8 @@ Every syntax error in [03-regex-dialect.md](03-regex-dialect.md) section 5.1, pl
 | Pattern of 10,000 characters (at the limit) | Analysed |
 | Pattern of 10,001 characters | `too large`, immediately |
 | Pattern of 5 MB | `too large`, without reading it into the parser |
-| 10,000 nested groups | `too large: nesting depth`. No `RecursionError` |
+| 10,000 nested group pairs | `too large: pattern length`. The 20,000 characters hit the length check first, per dialect section 5 |
+| 5,000 nested group pairs | `too large: nesting depth` at position 200. No `RecursionError` |
 | 5,000 alternatives `a\|a\|a...` | Verdict or `too large`. No hang |
 | `a{1000000}`, `(a{1000}){1000}`, `((a{50}){50}){50}` | `too large` or widened analysis. Bounded time |
 | `(a?){200}a{200}`, `(a\|b\|c\|d)*` repeated in sequence 100 times | Bounded by the analysis budgets. `(a?){200}a{200}` stops at the counted repeat copies limit, because `a?` can match the empty string and so cannot be widened: `UNPROVEN: analysis budget` |
