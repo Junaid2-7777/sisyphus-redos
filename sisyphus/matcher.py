@@ -72,10 +72,7 @@ def run(
 ) -> RunResult:
     """Run ``program`` on ``text`` as ``re.search``, ``re.match`` or ``re.fullmatch``
     would. Raises ``BudgetExceeded`` instead of dispatching step ``budget + 1``."""
-    if mode not in MODES:
-        raise ValueError("mode must be one of %s, not %r" % (", ".join(MODES), mode))
-    if budget < 0:
-        raise ValueError("budget must not be negative, not %d" % budget)
+    _check_arguments(mode, budget)
     state = _State(program)
     starts = range(len(text) + 1) if mode == "search" else (0,)
     steps = 0
@@ -86,6 +83,35 @@ def run(
         if match is not None:
             return RunResult(match, steps)
     return RunResult(None, steps)
+
+
+def count_consumptions(
+    program: Program,
+    text: str,
+    mode: str = "search",
+    budget: int = limits.MAX_STEPS_PER_RUN,
+) -> Tuple[int, ...]:
+    """Explore every path, as if no path could match, and return for each position of
+    ``text`` how many ``CHAR`` steps succeeded there. This is the matcher's side of
+    the path-count agreement with the automaton (docs/05-architecture.md section 4.4).
+    Steps and ``budget`` work as in ``run``."""
+    _check_arguments(mode, budget)
+    state = _State(program)
+    starts = range(len(text) + 1) if mode == "search" else (0,)
+    consumed = [0] * len(text)
+    steps = 0
+    for start in starts:
+        _, steps = _attempt(
+            program, state, text, start, mode == "fullmatch", steps, budget, consumed
+        )
+    return tuple(consumed)
+
+
+def _check_arguments(mode: str, budget: int) -> None:
+    if mode not in MODES:
+        raise ValueError("mode must be one of %s, not %r" % (", ".join(MODES), mode))
+    if budget < 0:
+        raise ValueError("budget must not be negative, not %d" % budget)
 
 
 class _State:
@@ -116,10 +142,12 @@ def _attempt(
     to_end: bool,
     steps: int,
     budget: int,
+    consumed: Optional[List[int]] = None,
 ) -> Tuple[Optional[Match], int]:
     """One attempt at the program from ``start``. Returns the match or ``None``, and
     the step count carried on from earlier start positions. A failed attempt leaves
-    ``state`` as it found it."""
+    ``state`` as it found it. With ``consumed``, every successful ``CHAR`` is counted
+    there by position and ``MATCH`` fails, so the attempt explores every path."""
     code = program.instructions
     word = program.word
     length = len(text)
@@ -143,6 +171,8 @@ def _attempt(
         failed = False
         if op == CHAR:
             if position < length and instruction[1].contains(ord(text[position])):
+                if consumed is not None:
+                    consumed[position] += 1
                 position += 1
                 pc += 1
             else:
@@ -199,7 +229,7 @@ def _attempt(
             else:
                 failed = True
         elif op == MATCH:
-            if to_end and position != length:
+            if consumed is not None or (to_end and position != length):
                 failed = True
             else:
                 return Match((start, position), _groups(slots)), steps

@@ -96,6 +96,22 @@ class TooLarge(PatternError):
         super().__init__("too_large", message, position, limit=limit)
 
 
+class AnalysisBudgetExceeded(SisyphusError):
+    """The analysis hit one of its work limits on a pattern that was itself within
+    limits. This is not a rejection: the outcome is UNPROVEN with the reason "analysis
+    budget", never LINEAR (docs/02-product-spec.md section 9). ``value`` is the count
+    reached when the analysis stopped, so it is more than ``maximum``."""
+
+    def __init__(self, limit: str, value: int, maximum: int) -> None:
+        self.limit = limit
+        self.value = value
+        self.maximum = maximum
+        super().__init__(
+            "analysis budget: %s reached %s, the limit is %s"
+            % (limit, format(value, ","), format(maximum, ","))
+        )
+
+
 class UsageError(SisyphusError):
     """The command line was used wrongly; not a problem with any pattern."""
 

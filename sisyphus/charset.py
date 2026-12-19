@@ -217,6 +217,23 @@ class CharSet:
         return "CharSet('[%s]')" % body
 
 
+class Intersections:
+    """Intersection with memory, for one analysis. An automaton reuses a few sets
+    many times, and one intersection of two large Unicode classes walks hundreds of
+    intervals. Kept per analysis, never global, so memory is freed with it."""
+
+    def __init__(self) -> None:
+        self._known: Dict[Tuple[CharSet, CharSet], CharSet] = {}
+
+    def __call__(self, first: CharSet, second: CharSet) -> CharSet:
+        key = (first, second)
+        found = self._known.get(key)
+        if found is None:
+            found = first.intersect(second)
+            self._known[key] = found
+        return found
+
+
 def _repr_code_point(code_point: int) -> str:
     """ASCII-only rendering, because reprs end up in test output on consoles with a
     legacy code page."""
