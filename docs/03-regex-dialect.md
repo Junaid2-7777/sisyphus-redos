@@ -274,6 +274,13 @@ finds Python's documentation.
 
 ## 6. Version differences
 
+The [Python 3.11 release notes](https://docs.python.org/3.11/whatsnew/3.11.html)
+record the restriction on global inline flags and the addition of atomic
+groups and possessive quantifiers. The [3.14 release notes](https://docs.python.org/3.14/whatsnew/3.14.html)
+and the [re reference](https://docs.python.org/3.14/library/re.html) document
+`\z`. These boundaries describe CPython. The browser's compatibility note
+checks the running compiler independently and leaves the dialect unchanged.
+
 CPython's `re` has changed between 3.9 and 3.14. The differential test runs on every
 version in the CI matrix and consults a small table of known differences so that a
 change in CPython does not show up as a bug in Sisyphus.

@@ -79,9 +79,10 @@ Weber and Seidl 1991 and Allauzen, Mohri and Rastogi 2008 have since been read (
 | https://docs.python.org/3/howto/curses.html | 19 Dec 2026 | The Windows build of Python has no `curses` (product spec section 13) |
 | https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences | 19 Dec 2026 | Virtual terminal mode and 24-bit colour sequences on Windows (product spec section 13) |
 | https://no-color.org/ | 19 Dec 2026 | The `NO_COLOR` convention (product spec section 13) |
+| https://docs.python.org/3.11/whatsnew/3.11.html | 20 Dec 2026 | Global inline flags, atomic groups and possessive quantifiers (V7) |
+| https://docs.python.org/3.14/whatsnew/3.14.html | 20 Dec 2026 | Addition of the `\z` escape (V7) |
+| https://docs.python.org/3.14/library/re.html | 20 Dec 2026 | Compilation, scoped flags and the `\z` boundary |
 
 ## Still to be added during the build
 
-- CPython documentation for the `re` module, for syntax and semantics.
-- Python changelogs for 3.9 to 3.14, for version differences (V7).
 - The primary post-mortem or advisory for every entry in the incident corpus.

@@ -3,7 +3,7 @@
 **Precision · Code Olympics Winter Championship 2026**
 
 [![Tests](https://github.com/Junaid2-7777/sisyphus-redos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Junaid2-7777/sisyphus-redos/actions/workflows/ci.yml)
-[Captioned demo (MP4)](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) · [Test evidence](docs/evidence/validation.json) · [Claims ledger](docs/CLAIMS.md)
+[Earlier validation demo (MP4)](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) · [Test evidence](docs/evidence/validation.json) · [Claims ledger](docs/CLAIMS.md)
 
 Sisyphus checks Python regular expressions and shows how they compile.
 Use `check` to locate a syntax error and `explain` to see the tree and
@@ -70,6 +70,28 @@ Program  5 instructions
 - A decoding failure goes to standard error even with `--json`. It reports
   a byte offset. Regex diagnostics use character offsets. [C-06]
 
+### Explore interactively
+
+```sh
+python -m sisyphus tui
+python -m sisyphus playground
+```
+
+The first command opens the prompt with a gold ASCII banner. It scales down
+to fit your terminal, uses plain text with redirected output or a nonempty
+`NO_COLOR` and restores the screen when you leave. Type `:quit` to exit. [C-17]
+
+For the second command, open the printed address in a browser on the same
+computer. Select a tree row to highlight the source span, or read the exact
+program alongside the tree. The editor preserves a trailing newline. It uses
+the local Python process and bundled assets. Stop it with Ctrl-C in the
+terminal. [C-18]
+
+The compatibility examples compare the local Python compiler with the
+Sisyphus dialect. For case-insensitive and scoped flags, atomic groups and
+possessive quantifiers, the page shows the compiler's answer alongside the
+dialect rejection. It never runs a match. [C-19]
+
 ## Try the edge cases
 
 | Input | What the tests check |
@@ -94,8 +116,8 @@ and automaton size display remain outside this preview. See the
 ## How to check the results
 
 The [recorded run](docs/evidence/validation.json) used CPython 3.14.7 and
-seed `20261219`. All 1,315 tests passed on each of the
-[18 CI configurations](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600079270). [C-15]
+seed `20261219`. All 1,340 tests passed on each of the
+[18 CI configurations](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50608198026). [C-15]
 
 | Check | Independent reference |
 |---|---|
@@ -109,6 +131,14 @@ To repeat the suite and the extended syntax comparisons, run
 and the JSON record to standard output after all checks pass. [C-15]
 The [ledger test](tests/test_claims_ledger.py) resolves the claim markers
 in this README against the tests collected by `unittest`. [C-16]
+
+**Mutation check.** Run `python -m tools.mutate` to try eight fixed edits
+in a temporary copy. The [first run](docs/evidence/mutations-initial.json)
+caught seven. The remaining change abbreviated a character set one interval
+too early. After adding a regression test, the
+[repeat run](docs/evidence/mutations.json) caught all eight (100%).
+This sample covers the terminal, listings, input and report formatting.
+It measures no part of the performance analysis. [C-20]
 
 ## Design decisions
 
@@ -128,7 +158,8 @@ and [MIT license](LICENSE).
 Junaid Ahamed chose the project and made the scope and interface decisions.
 Claude Code helped research the contest, plan the design and write most of the
 core code, tests and documentation. Codex wrote the CLI validation, prompt,
-report formatting, syntax listing, new tests, format examples, evidence tool
-and README, and prepared the captioned replay from a clean checkout. The
+report formatting, syntax listing, new tests, format examples, evidence tool,
+terminal and browser interfaces, mutation sample and README. It also
+prepared the captioned replay from a clean checkout. The
 [AI usage log](docs/11-ai-usage-log.md) records the checks and outstanding
 human review.

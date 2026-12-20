@@ -78,6 +78,9 @@ tests/
   test_hostile_input.py
   test_pattern_input.py       # UTF-8, line endings, bounded reads and EOF
   test_cli.py
+  test_tui.py                 # banner sizing, colour, restoration and prompt behaviour
+  test_playground.py          # loopback HTTP, source offsets and compiler comparisons
+  test_mutate.py              # mutation isolation and scoring rules
   test_check.py               # check options, streams, diagnostics and pipe closure
   test_explain.py             # syntax tree spans and exact instruction listing
   test_report.py              # text formatting and exit statuses for fixed results

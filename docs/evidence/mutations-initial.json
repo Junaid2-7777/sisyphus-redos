@@ -1,0 +1,57 @@
+{
+  "baseline": 1327,
+  "sample_size": 8,
+  "detected": 7,
+  "survived": 1,
+  "kill_rate_percent": 87.5,
+  "mutations": [
+    {
+      "module": "tui",
+      "before": "columns >= 150",
+      "after": "columns > 150",
+      "detected_by": "tests.test_tui.BannerTests.test_width_and_height_choose_a_complete_design"
+    },
+    {
+      "module": "tui",
+      "before": "145 - 120",
+      "after": "145 - 119",
+      "detected_by": "tests.test_tui.BannerTests.test_lettering_uses_the_full_gold_gradient_with_per_line_resets"
+    },
+    {
+      "module": "explain",
+      "before": "len(intervals) > 4",
+      "after": "len(intervals) >= 4",
+      "detected_by": null
+    },
+    {
+      "module": "explain",
+      "before": "if greedy else",
+      "after": "if not greedy else",
+      "detected_by": "tests.test_explain.ExplainTests.test_bounded_and_unbounded_repeats_keep_their_exact_limits"
+    },
+    {
+      "module": "pattern_input",
+      "before": "pattern[:-2]",
+      "after": "pattern[:-1]",
+      "detected_by": "tests.test_pattern_input.PatternInputTests.test_extra_character_is_not_dropped_to_make_room_for_a_newline"
+    },
+    {
+      "module": "pattern_input",
+      "before": "pattern.endswith((\"\\r\", \"\\n\"))",
+      "after": "pattern.endswith(\"\\n\")",
+      "detected_by": "tests.test_pattern_input.PatternInputTests.test_only_one_line_ending_is_removed"
+    },
+    {
+      "module": "report",
+      "before": "\"schema_version\": 1",
+      "after": "\"schema_version\": 2",
+      "detected_by": "tests.test_json_schema.SchemaTests.test_key_order_defaults_and_version"
+    },
+    {
+      "module": "report",
+      "before": "or \"''\"",
+      "after": "or \"(empty)\"",
+      "detected_by": "tests.test_report.TextReportTests.test_empty_pattern_is_visible_and_unproven_has_a_reason"
+    }
+  ]
+}

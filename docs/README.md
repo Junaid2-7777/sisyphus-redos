@@ -61,17 +61,24 @@ remove the `docs/internal/` line from `.gitignore` to commit them; AI agents mus
 
 ## Status
 
-- [x] Contest researched
-- [x] Idea, lane and name chosen
-- [x] Core technical assumptions measured on CPython 3.14.7
-- [x] Planning docs written
-- [x] Registration confirmed for the solo entrant on 20 December
-- [x] Product code started: milestones M0 to M4 done (limits, errors, charset, syntax, scanner, parser, program, matcher, automaton, ambiguity, budget, alphabet, paths, witness, measure, verdict); the textbook corpus passes; see [07-build-schedule.md](07-build-schedule.md) section 8
-- [ ] M5 in progress. The prompt and `check` validate syntax and size. Text, JSON
-  and exit statuses have tests on fixed results. The CLI has no performance result yet.
-- [ ] M6 partial. The ledger, boundary assertions, syntax tree and program listing
-  are tested. Source scanning, host confirmation, automaton size and incident
-  fixtures remain outstanding.
-- [x] README, [validation evidence](evidence/validation.json) and
-  [captioned demo](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview) for the current build.
-- [ ] Entrant review, personal attestations and [project submission](08-submission-plan.md).
+Checked 20 December 2026. See the [working commands](../README.md),
+[recorded checks](evidence/validation.json) and [schedule](07-build-schedule.md).
+
+| Work | Implemented and tested | Remaining |
+|---|---|---|
+| M0 | Solo registration confirmed, repository, CI and planning | Registration is separate from project submission |
+| M1 | Limits, diagnostics, character sets, syntax tree, lexer and parser | The dialect excludes the features in [section 4](03-regex-dialect.md#4-rejected-as-unsupported) |
+| M2 | Exact compiler, reference matcher, CPython differential checks | No change to the existing matcher in the interface work |
+| M3 | Automaton, ambiguity and path-count tests | No change to this stage in the interface work |
+| M4 | Internal decision modules and textbook fixtures | No change to this stage in the interface work |
+| M5 | Syntax and size checks, prompt, bounded UTF-8 input, text and JSON formatting, rejection and exit tests | Accepted patterns remain unevaluated. No live performance results, generated inputs or measurement options in the CLI |
+| M6 | Word boundaries, tree and program listings, claims inventory | Automaton size, source scanning, host confirmation and sourced incident corpus |
+| M7 | README, preview recording, CI, validation evidence, 60 format examples, extended syntax comparisons | Performance-labelled corpus, performance statistics and complete fuzz coverage |
+| M8 | Clean Windows checkout and cross-platform CI rehearsal | Final freeze, entrant review, eligibility declarations, submission and receipt |
+| Tier 2 | Terminal interface, local browser playground, fixed [mutation sample](evidence/mutations.json) | Full dialect extensions, import-alias tracking and exact degree for multiple pumps |
+| After submission | Distribution plan in the product spec | Packaging and PyPI release |
+
+The browser compares four unsupported features with the running Python compiler.
+The Sisyphus parser still rejects them. The [recording](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview)
+shows the earlier validation preview. See the [submission plan](08-submission-plan.md)
+for the form fields, the practice questions and the remaining entrant checks.

@@ -8,7 +8,7 @@
   "deep_syntax_total": 600000,
   "fullmatch_formats": 60,
   "implementation": "CPython",
-  "passed": 1315,
+  "passed": 1340,
   "python": "3.14.7",
   "seed": 20261219
 }

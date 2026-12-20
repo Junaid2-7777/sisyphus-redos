@@ -19,7 +19,7 @@ the project submission. No project submission was sent in this session.
 | One way to see it | [Captioned demo (MP4)](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) |
 | Test command | `python -m unittest` |
 | Sprint count | Applies to Sprint entries only |
-| Optional judge notes | Run from the repository root with Python 3.9 or later. Start with `python -m sisyphus explain "(ab)"`. The README links the test evidence and limitations. |
+| Optional judge notes | Run from the repository root with Python 3.9 or later. Try `python -m sisyphus explain "(ab)"`, `python -m sisyphus tui` or `python -m sisyphus playground`. The README links the test evidence and limitations. |
 
 The entrant must confirm registration, work within the contest window,
 a public repository without credentials and with the required README, and
@@ -46,12 +46,19 @@ cover the validation build available today.
   Internal entries distinguish diagnostics and constants from complete features.
 - Run `python -m tools.evidence --deep` to repeat the
   [recorded validation work](evidence/validation.json). See the
-  [CI matrix](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600079270)
+  [CI matrix](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50608198026)
   for the commands on each operating system.
+- Compare the [original mutation run](evidence/mutations-initial.json) with
+  the [repeat run](evidence/mutations.json). The sample covers eight edits
+  to the interface, input handling and listing code.
 - The CLI does not perform backtracking assessments, reproduce slow matches or
   scan source trees. The incident corpus and performance statistics are absent.
 
 ## 4. Demo video
+
+This recording covers the earlier CLI preview at `f19fbcc`. It predates
+the terminal banner, local playground and mutation checks. Its test count
+belongs to that checkout. The current count is in the [run record](evidence/validation.json).
 
 [Download the demo](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) or open the
 [GitHub prerelease](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview). This is a captioned
@@ -95,6 +102,9 @@ answer without looking:
 | `cli` and `report` | How do an invalid UTF-8 stream, a syntax error and an accepted pattern differ on stdout, stderr and exit status? |
 | `explain` | Why is a character offset different from the column of a displayed escape? How does the listing avoid printing an entire Unicode table? |
 | `tools.evidence` | What does the deep count include? Why does a skipped test suppress the report? |
+| `tui` | Which dimensions select each banner? How does Ctrl-C restore the previous screen? |
+| `playground` | How do UTF-16 offsets map to Python characters? Why can the host accept a feature that the dialect rejects? |
+| `tools.mutate` | What makes a detection valid, and why did the first run miss the four-interval case? |
 
 [04-theory.md](04-theory.md) is written as the study guide for these.
 
