@@ -370,6 +370,13 @@ dangerous: nested quantifiers over disjoint characters such as `(a+b)+`, alterna
 with disjoint first characters, anchored validators with bounded repeats, and typical
 identifiers, numbers, dates and UUIDs under `fullmatch`. Target: at least 60.
 
+**Matching evidence.** [formats.json](../corpus/formats.json) contains
+bounded spelling rules with one example and one near miss each. The tests
+check those labels with `re.fullmatch`, then compare the reference matcher's
+overall and capture spans with CPython's. These are examples of syntax and
+matching semantics. They carry no performance verdicts and do not count
+towards the incident or `LINEAR` targets.
+
 ## 7. Fuzzing
 
 `tests/support.py` holds a seeded generator of random syntax trees, with weights tuned
