@@ -54,8 +54,9 @@ Every pattern ends in exactly one of these.
 | `REJECTED: unsupported` | Valid Python regex using a construct Sisyphus does not model | Construct name, position |
 | `REJECTED: too large` | A limit on the pattern itself was hit: length, group nesting depth or compiled program size | Which limit, the value reached and the maximum |
 
-`UNPROVEN` is expected to be rare. Its rate on the test corpus is measured and published
-in the README. It is never folded into `LINEAR`.
+The table describes the intended analysis. In the current CLI every accepted
+pattern is unevaluated. The planned README metric is the `UNPROVEN` rate on
+the test corpus once performance is assessed. Keep it distinct from `LINEAR`.
 
 ## 4. Match modes
 
@@ -138,7 +139,8 @@ The prompt has the same validation scope as `check` in section 5.1.
 
 ### 5.3 `scan`
 
-Find every regex in Python source files and check each one.
+**Planned.** Find every regex in Python source files and check each one.
+Source scanning is unavailable in the validation preview.
 
 ```
 python -m sisyphus scan PATH [PATH ...]

@@ -7,7 +7,7 @@ yet.
 
 ## Sisyphus in one paragraph
 
-The [current CLI](../README.md) validates syntax and limits. The intended tool
+The [current CLI](../README.md) validates syntax and limits and lists the parsed tree and exact program. The intended tool
 takes a Python regular expression and answers one
 question: can an input force this regex into catastrophic backtracking? When the answer
 is yes, it hands over the attack string (the boulder), measures how the cost grows as
@@ -47,7 +47,8 @@ It is an entry in the **Precision** lane of Code Olympics Winter Championship 20
 | [11-ai-usage-log.md](11-ai-usage-log.md) | Running record of how AI tools were used (required by rule R7) |
 | [12-open-questions.md](12-open-questions.md) | Decisions still waiting on a human |
 | [13-sources.md](13-sources.md) | Every source consulted |
-| [internal/](internal/) | Contest strategy notes. Git-ignored by default, see below |
+| [CLAIMS.md](CLAIMS.md) | README claims, dialect exclusions and limit tests |
+| [evidence/validation.json](evidence/validation.json) | Reproducible test and syntax counts |
 
 ## About `docs/internal/`
 
@@ -64,7 +65,13 @@ remove the `docs/internal/` line from `.gitignore` to commit them; AI agents mus
 - [x] Idea, lane and name chosen
 - [x] Core technical assumptions measured on CPython 3.14.7
 - [x] Planning docs written
-- [ ] Every team member registered on the contest form
+- [x] Registration confirmed for the solo entrant on 20 December
 - [x] Product code started: milestones M0 to M4 done (limits, errors, charset, syntax, scanner, parser, program, matcher, automaton, ambiguity, budget, alphabet, paths, witness, measure, verdict); the textbook corpus passes; see [07-build-schedule.md](07-build-schedule.md) section 8
 - [ ] M5 in progress. The prompt and `check` validate syntax and size. Text, JSON
   and exit statuses have tests on fixed results. The CLI has no performance result yet.
+- [ ] M6 partial. The ledger, boundary assertions, syntax tree and program listing
+  are tested. Source scanning, host confirmation, automaton size and incident
+  fixtures remain outstanding.
+- [x] README, [validation evidence](evidence/validation.json) and
+  [captioned demo](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview) for the current build.
+- [ ] Entrant review, personal attestations and [project submission](08-submission-plan.md).

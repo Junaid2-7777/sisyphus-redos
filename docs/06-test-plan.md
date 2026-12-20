@@ -32,15 +32,16 @@ python -m unittest
 Run from the repository root on a fresh clone, with nothing installed. Target: under 90
 seconds, ending with `OK` and the test count.
 
-Two optional deeper runs, also one command each:
+Optional runs:
 
 | Command | What it adds | Time |
 |---|---|---|
 | `python -m unittest -v` | Per-test names, to read alongside the claims ledger | Same |
 | `SISYPHUS_FUZZ=200000 python -m unittest` | Sets the iteration count of every fuzz family to this value, in place of each module's default. `SISYPHUS_FUZZ_SEED` changes the seed (default 20261219) | Minutes |
-| `SISYPHUS_HOST=1 python -m unittest tests.test_host_confirmation` | Runs attacks against the real `re` with timeouts | About a minute |
+| `python -m tools.evidence --deep` | Repeats the suite and runs the validation comparisons from section 11 | Minutes |
 
-On Windows the variable is set with `set` or `$env:` first. The README shows both forms.
+On Windows set environment variables with `set` or PowerShell's `$env:` syntax first.
+Host confirmation remains planned.
 
 ## 3. Test modules
 
@@ -71,19 +72,22 @@ tests/
   test_verdict_textbook.py      # corpus/textbook.json
   test_verdict_incidents.py     # planned
   test_verdict_safe.py          # planned
+  test_formats.py               # fullmatch examples and capture spans against CPython
   test_linear_bound.py          # planned
   test_limits.py
   test_hostile_input.py
   test_pattern_input.py       # UTF-8, line endings, bounded reads and EOF
   test_cli.py
   test_check.py               # check options, streams, diagnostics and pipe closure
+  test_explain.py             # syntax tree spans and exact instruction listing
   test_report.py              # text formatting and exit statuses for fixed results
   test_json_schema.py
-  test_scan.py
+  test_scan.py                # planned
   test_determinism.py
-  test_fuzz.py
+  test_fuzz.py                # planned. Existing seeded streams live with their tests
   test_claims_ledger.py
-  test_host_confirmation.py     # skipped unless SISYPHUS_HOST=1
+  test_evidence.py            # successful counts and reproducible syntax checks
+  test_host_confirmation.py   # planned
 ```
 
 ## 4. What each layer tests
@@ -242,6 +246,11 @@ ordering, and exit codes with and without `--strict`.
 - With `PYTHONHASHSEED` set to three different values: identical output.
 
 ## 5. Hostile input
+
+The tables are targets for the intended tool. In the validation preview,
+accepted patterns including empty input give `UNPROVEN` and exit 3 through
+`check`. Scanner, measurement and performance assertions in this section
+remain targets. See the [current commands](../README.md).
 
 The brief names four kinds of judge input. Each has its own group in
 `test_hostile_input.py`, and the README lists them under the same four headings.
@@ -466,11 +475,11 @@ scores in this evidence. Publish those only from actual runs.
 
 ## 12. Definition of done for the suite
 
-- [ ] `python -m unittest` is green on all 18 CI cells
+- [x] `python -m unittest` is green on all 18 [preview CI cells](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600079270)
 - [ ] Every row of the dialect tables has a test
 - [ ] Every limit has a boundary test
 - [ ] Every hostile-input row in section 5 has a test
 - [ ] Corpus: at least 15 sourced incidents, the textbook table, at least 60 safe patterns
 - [ ] Fuzz properties F1 to F10 run by default
-- [ ] Claims ledger test is green and the README has no unmarked claims
+- [x] Claims ledger test is green and README behaviour claims have markers
 - [ ] Default run is under 90 seconds on a laptop

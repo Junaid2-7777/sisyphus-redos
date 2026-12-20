@@ -133,17 +133,19 @@ Further points from the brief's questions and answers:
 2. A **README** with: the discipline, how to run the project, the main decisions behind
    it, and how AI tools were used.
 3. **One way to see it**: a live link, a build or a short video.
-4. **The team**: every member, with the email each one registered with.
+4. **The team.** Have every member's registration details ready. The live
+   [form](https://tally.so/r/YjOzrd) checked on 20 December asks for one
+   contact email and member names. See the [field list](08-submission-plan.md).
 
 You can submit again before the deadline. The latest submission is judged.
 
 ### The organiser's pre-submission checklist
 
-- [ ] Every team member filled in the registration form
-- [ ] The repository is public, and opens in a private browser window
-- [ ] The README names the discipline and the commands to run the project
-- [ ] A fresh clone works with those commands
-- [ ] Precision: one command runs all the tests
+- [x] Every team member filled in the registration form
+- [x] The repository is public, and opens in a private browser window
+- [x] The README names the discipline and the commands to run the project
+- [x] A fresh clone works with those commands
+- [x] Precision: one command runs all the tests
 - [ ] No passwords, keys or tokens are in the repository
 
 ## 8. Links
@@ -155,7 +157,7 @@ You can submit again before the deadline. The latest submission is judged.
 | Registration form (every person) | https://tally.so/r/5Xb5RQ |
 | Submission form (one per team) | https://tally.so/r/YjOzrd |
 | Discord | https://discord.com/invite/xfYPDZYqeh |
-| Private questions | hello@raptors.dev |
+| Private questions | Use the contact details on the [event site](https://codeolympics.com/winter-2026/) |
 
 ## 9. How each rule shapes Sisyphus
 

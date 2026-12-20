@@ -10,7 +10,7 @@ Everything consulted during planning and the build. Pages in the planning sectio
 | https://codeolympics.com/winter-2026/brief/ | Full brief: per-lane checks, submission requirements, questions and answers |
 | https://codeolympics.com/winter-2026/sprint_count.py | The organiser's line counter. Not applicable to Precision, read for context |
 | https://tally.so/r/5Xb5RQ | Registration form (link only, not opened) |
-| https://tally.so/r/YjOzrd | Submission form (link only, not opened) |
+| https://tally.so/r/YjOzrd | Submission form opened 20 Dec 2026. Submission fields and attestations recorded in [the plan](08-submission-plan.md) |
 | https://discord.com/invite/xfYPDZYqeh | Discord (link only, not joined during research) |
 
 ## Earlier editions and organiser
