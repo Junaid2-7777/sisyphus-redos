@@ -65,6 +65,18 @@ class ExplainTests(unittest.TestCase):
         self.assertEqual(text.count(" intervals"), 1000)  # tree and program
         self.assertLess(len(text), 500 * 100)
 
+    def test_exactly_four_intervals_still_print_in_full(self):
+        # Section 5.4 shows four disjoint ranges and abbreviates the fifth.
+        # Skipping every other letter makes each interval a singleton.
+        from sisyphus.explain import explain
+
+        four = explain("[aceg]")
+        self.assertIn("Char 'a', 'c', 'e', 'g'", four)
+        self.assertIn("CHAR 'a', 'c', 'e', 'g'", four)
+        five = explain("[acegi]")
+        self.assertIn("Char 5 intervals", five)
+        self.assertIn("CHAR 5 intervals", five)
+
     def test_control_and_non_ascii_text_cannot_change_the_terminal(self):
         pattern = "\x1b\n\u2603\U0001f600"
         first = run_raw("explain", pattern, hash_seed=1)

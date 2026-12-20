@@ -435,10 +435,16 @@ answer to "a claim with no test behind it counts against you".
 
 ## 9. Mutation run (tier 2)
 
-`tools/mutate.py` makes one small change at a time to the source (flip a comparison,
-shift a boundary constant by one, negate a condition, drop a guard), runs the suite, and
-records whether any test failed. A mutant that survives marks a guard no test would
-notice breaking.
+Run `python -m tools.mutate` from the project root. The tool checks an unmodified
+temporary copy, then makes eight fixed changes one at a time in that copy. The
+sample covers the TUI, instruction display, input line endings and reporting.
+It makes no claim about mutation coverage of the analysis.
+
+Each change runs the test modules with the nearest module first and stops at
+the first failure. A survivor must pass the complete baseline count. A named
+assertion failure counts as a detection. A stale edit, an import failure,
+a skipped test or a crash stops publication of the score. Progress goes to
+stderr and the JSON result to stdout. Each edit is restored before the next.
 
 - Run on a sample sized to the time available. The report is committed under
   `docs/evidence/`.
