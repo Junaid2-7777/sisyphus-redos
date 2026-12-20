@@ -231,10 +231,11 @@ Outcomes of `decide` in the mode each incident used (none is `LINEAR`):
 | Outcome | Count | Entries |
 |---|---|---|
 | `EXPONENTIAL` | 3 | pygments float rule, sqlparse StripComments, python-multipart |
-| `POLYNOMIAL` | 11 | difflib, poplib, cookiejar ISO date, tarfile, importlib.metadata (3), configparser, ftplib, Cloudflare (4), jinja urlize, black (3), Django urlize (3); degree 2 unless shown |
+| `POLYNOMIAL` | 12 | Stack Overflow trim (after the T15 fix), difflib, poplib, cookiejar ISO date, tarfile, importlib.metadata (3), configparser, ftplib, Cloudflare (4), jinja urlize, black (3), Django urlize (3); degree 2 unless shown |
 | `REJECTED` | 6 | `IGNORECASE` flag: both urllib.request realm regexes, sqlparse strings, setuptools; lookahead: cookiejar loose date, nltk |
-| `UNPROVEN`, no witness | 2 | Stack Overflow trim `^[\s\u200c]+\|[\s\u200c]+$`, urllib3 authority (open question T15) |
+| `UNPROVEN`, no witness | 1 | urllib3 authority (open question T15) |
 
-So 14 of 22 are found vulnerable (64%), 6 are outside the dialect and are rejected by
-name, and 2 are misses that the tool reports as `UNPROVEN` rather than as safe.
+So 15 of 22 are found vulnerable (68%), 6 are outside the dialect and are rejected by
+name, and 1 is a miss that the tool reports as `UNPROVEN` rather than as safe. Before
+the T15 fix the Stack Overflow pattern was a second miss.
 

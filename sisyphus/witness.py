@@ -93,6 +93,44 @@ def candidates(
     return tuple(found)
 
 
+def blocked_candidates(
+    automaton: Automaton, ambiguity: Ambiguity, atoms: Sequence[CharSet]
+) -> Tuple[Candidate, ...]:
+    """Search mode only, tried after ``candidates`` found no witness (open question
+    T15): another branch can match at position 0 and end the search before the pump
+    is read, as ``^a+`` does in ``^a+|a+$``. One leading character that branch cannot
+    start with blocks it, and the search reaches the pivot after a retry.
+
+    Unlike ``candidates``, the prefix does not reach the pivot along a path from the
+    start, so nothing is claimed about the whole match: ``total_failure`` is False and
+    the suffixes are one character per atom, then the empty string."""
+    search = _Search(automaton, atoms, Budget("MAX_SET_SEARCH_STEPS"))
+    findings: List[Finding] = list(ambiguity.eda) + list(ambiguity.ida)
+    findings.sort(key=lambda finding: len(finding.labels))
+    found: List[Candidate] = []
+    seen: Set[Tuple[str, str, str]] = set()
+    endings = [chr(sample) for sample in search.samples] + [""]
+    for finding in findings:
+        samples = [label.sample() for label in finding.labels]
+        if any(sample is None for sample in samples):
+            continue
+        pump = "".join(chr(sample) for sample in samples)
+        pivot = finding.state if isinstance(finding, EdaFinding) else finding.p
+        route = search.prefix(pivot)
+        if route is None:
+            continue
+        for lead in search.samples:
+            for suffix in endings:
+                key = (chr(lead) + route, pump, suffix)
+                if key in seen:
+                    continue
+                seen.add(key)
+                found.append(Candidate(key[0], pump, suffix, finding, False))
+                if len(found) == limits.MAX_CANDIDATES:
+                    return tuple(found)
+    return tuple(found)
+
+
 class _Search:
     def __init__(self, automaton: Automaton, atoms: Sequence[CharSet], steps: Budget) -> None:
         self._automaton = automaton

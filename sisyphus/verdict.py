@@ -33,7 +33,7 @@ from sisyphus.measure import (
 from sisyphus.parser import parse
 from sisyphus.paths import most_paths
 from sisyphus.program import build_program, widened_bound
-from sisyphus.witness import Candidate, candidates
+from sisyphus.witness import Candidate, blocked_candidates, candidates
 
 LINEAR = "LINEAR"
 POLYNOMIAL = "POLYNOMIAL"
@@ -90,8 +90,25 @@ def decide(pattern: str, flags: str = "", mode: str = "search") -> Verdict:
 
     predicted = ambiguity.degree + 1 if ambiguity.kind == POLYNOMIAL_T else None
     budget = StepBudget()
+    measured, short, out_of_total = _measure_all(exact, mode, found, budget, widened)
+    fits = (EXPONENTIAL_FIT, POLYNOMIAL_FIT)
+    if (mode == "search" and not short and not out_of_total
+            and not any(measurement.kind in fits for _, measurement in measured)):
+        try:
+            blocked = blocked_candidates(automaton, ambiguity, alphabet)
+        except AnalysisBudgetExceeded:
+            blocked = ()
+        extra, short, _ = _measure_all(exact, mode, blocked, budget, widened)
+        if any(measurement.kind in fits for _, measurement in extra):
+            measured = extra
+    return _verdict(pattern, mode, flags, predicted, measured, short, unproven)
+
+
+def _measure_all(exact, mode: str, found, budget: StepBudget, widened: Optional[int]):
+    """Measure candidates in order until the total budget runs out."""
     measured = []
     short = False
+    out_of_total = False
     for candidate in found:
         measurement = measure(exact, mode, candidate, budget)
         if (
@@ -108,7 +125,13 @@ def decide(pattern: str, flags: str = "", mode: str = "search") -> Verdict:
             short = True
         measured.append((candidate, measurement))
         if measurement.out_of_total:
+            out_of_total = True
             break
+    return measured, short, out_of_total
+
+
+def _verdict(pattern: str, mode: str, flags: str, predicted: Optional[int], measured,
+             short: bool, unproven) -> Verdict:
 
     best = _best(measured, EXPONENTIAL_FIT, lambda measurement: measurement.ratio)
     if best is not None:

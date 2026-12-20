@@ -58,7 +58,7 @@ from sisyphus.errors import AnalysisBudgetExceeded
 from sisyphus.matcher import run
 from sisyphus.parser import parse
 from sisyphus.program import build_program
-from sisyphus.witness import Candidate, candidates
+from sisyphus.witness import Candidate, blocked_candidates, candidates
 
 A = CharSet.of("a")
 B = CharSet.of("b")
@@ -682,3 +682,21 @@ class TestDeterminism(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BlockedCandidateTests(unittest.TestCase):
+    """The search-mode fallback of open question T15 (docs/05 section 5.4)."""
+
+    def test_leading_character_blocks_an_anchored_first_branch(self) -> None:
+        automaton, ambiguity, atoms = pipeline("^a+|a+$", "search")
+        found = blocked_candidates(automaton, ambiguity, atoms)
+        self.assertTrue(found)
+        self.assertLessEqual(len(found), limits.MAX_CANDIDATES)
+        for candidate in found:
+            self.assertFalse(candidate.total_failure)
+            self.assertEqual(len(candidate.prefix), 1)
+        # Some candidate starts with a character ^a+ cannot match, and on it CPython's
+        # own search has to try the second branch at every position.
+        self.assertTrue(any(c.prefix != "a" and c.pump == "a" for c in found))
+        hostile = [c for c in found if c.prefix != "a" and c.suffix not in ("", "a")][0]
+        self.assertIsNone(re.search("^a+|a+$", attack(hostile, 20)))

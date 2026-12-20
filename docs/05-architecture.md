@@ -670,6 +670,14 @@ Implements [04-theory.md](04-theory.md) section 9. Steps come from `matcher.run`
 The matcher shares the compiled program with the analysis and nothing else. It does not
 import `automaton`, `ambiguity`, `witness` or `measure`.
 
+**Blocked-prefix fallback (T15).** In search mode another branch can match at
+position 0 and end the search before the pump is read, as `^a+` does in `^a+|a+$`.
+`blocked_candidates` puts one character per atom before the shortest prefix, with one
+character per atom (then nothing) as the suffix, at most `MAX_CANDIDATES`. Its prefix
+reaches the pivot only after a retry, so it claims no total failure. `verdict` measures
+these only in search mode, and only when every ordinary candidate ended without a fit,
+the total budget was not spent and no run was cut short.
+
 ### 5.7 Decision procedure (`verdict.py`)
 
 `decide(pattern, flags="", mode="search") -> Verdict`. `flags` and `mode` are assumed

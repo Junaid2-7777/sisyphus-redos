@@ -38,6 +38,7 @@ Times in UTC.
 | Sun 20 Dec, from 10:00 UTC, verdicts in the CLI and `--confirm` | Claude wrote the CLI wiring to `verdict.decide`, the witness in the text and JSON reports, `confirm.py` and their tests, and updated three tests that pinned the old validation-only output | Owner asked for the remaining work | Expected verdicts from the textbook corpus and hand-derived witnesses; witnesses checked with CPython `re`; confirmation rule tests use made-up timings, the live test runs CPython |
 | Sun 20 Dec, from 10:40 UTC, `scan` | Claude wrote `scan.py`, its report and CLI wiring, and `tests/test_scan.py` | Owner asked for scan next | Verdicts from the textbook corpus; lines and columns counted by hand in the test sources |
 | Sun 20 Dec, from 11:00 UTC, incident corpus | A Claude subagent fetched the commit patches and post-mortems and extracted the patterns by script; Claude re-fetched four patches to check them, wrote `corpus/incidents.json` and `tests/test_verdict_incidents.py` | Owner asked for incidents next | Patterns from primary sources with URLs; the test's expected value (never `LINEAR`) comes from the sources |
+| Sun 20 Dec, from 11:30 UTC, T15 | Claude diagnosed both misses, wrote `blocked_candidates`, the verdict fallback and their tests | Owner asked to investigate T15 | CPython timings on the blocked attack (about 3x per doubling) recorded in the regression test |
 
 ## Standing rules for AI use in this project
 

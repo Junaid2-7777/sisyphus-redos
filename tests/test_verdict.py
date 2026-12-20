@@ -331,9 +331,10 @@ class SelectionTests(VerdictTestCase):
     def decide_with(self, measurements):
         found = fake_candidates(len(measurements))
         measure = mock.Mock(side_effect=list(measurements))
+        # The T15 fallback is stubbed out: these tests choose among the given candidates.
         with mock.patch("sisyphus.verdict.candidates", return_value=found), mock.patch(
             "sisyphus.verdict.measure", measure
-        ):
+        ), mock.patch("sisyphus.verdict.blocked_candidates", return_value=()):
             verdict = decide("(a+)+$")
         return verdict, found, measure
 
@@ -479,3 +480,19 @@ class ReviewRegressionTests(VerdictTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FirstBranchMatchRegressionTests(unittest.TestCase):
+    """Open question T15. In search mode, an earlier branch can match at position 0
+    and end the search at once, as ``^a+`` does on ``'a' * n + 'b'`` in ``^a+|a+$``.
+    A character before the pump that the earlier branch cannot start with blocks it.
+    CPython re.search(r'^a+|a+$', 'b' + 'a' * n + 'b'): 0.16, 0.54, 1.51 s at
+    n = 5000, 10000, 20000, about 3x per doubling. The Stack Overflow post-mortem
+    pattern grows the same way on 'b' + ' ' * n + 'b': 0.10, 0.45, 2.26 s."""
+
+    def test_anchored_first_branch_does_not_hide_a_quadratic_second(self) -> None:
+        for pattern in ("^a+|a+$", "^\\s+|\\s+$", "^[\\s\\u200c]+|[\\s\\u200c]+$"):
+            with self.subTest(pattern=pattern):
+                verdict = decide(pattern)
+                self.assertEqual((verdict.outcome, verdict.degree), ("POLYNOMIAL", 2))
+                self.assertNotEqual(verdict.candidate.prefix, "")
