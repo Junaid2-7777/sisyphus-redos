@@ -94,21 +94,21 @@ At the end of each working session:
 
 ## 6. Final checklist before the last submission
 
-- [ ] Every team member has filled in the registration form
-- [ ] Repository is public and opens in a private browser window
-- [ ] README names the Precision discipline in its first screen
-- [ ] README has the run command and the one test command
-- [ ] Fresh clone in an empty directory: run command works, test command is green
-- [ ] Same on a second operating system, through CI
-- [ ] README states how AI tools were used
-- [ ] README states the main decisions
-- [ ] README lists every unsupported case under "Limits"
-- [ ] Claims ledger test is green
+- [x] Every team member has filled in the registration form
+- [x] Repository is public and opens in a private browser window
+- [x] README names the Precision discipline in its first screen
+- [x] README has the run command and the one test command
+- [x] Fresh clone in an empty directory: run command works, test command is green
+- [x] Same on a second operating system, through CI
+- [x] README states how AI tools were used
+- [x] README states the main decisions
+- [x] README lists every unsupported case under "Limits"
+- [x] Claims ledger test is green
 - [ ] No secrets, tokens or personal paths anywhere in the repository or its history
-- [ ] `docs/internal/` is not in the repository, unless deliberately published
-- [ ] Demo video link works in a private browser window
+- [x] `docs/internal/` is not in the repository, unless deliberately published
+- [x] Demo MP4 downloaded without cookies or credentials and matched the original file
 - [ ] CI badge is green on the commit being submitted
-- [ ] Submission form resubmitted, with every member's registered email
+- [ ] Entrant confirmed eligibility and submitted the project using the registered contact address
 - [ ] The submitted commit hash written down in section 8
 - [ ] Nothing is pushed after submission that could break a fresh clone
 
@@ -127,8 +127,8 @@ At the end of each working session:
   with position`.
 - Never commit generated bulk (caches, virtual environments, recordings). Add them to
   `.gitignore`.
-- Work happens on a branch and is merged to `main` when the suite is green. `main` must
-  always be the thing a judge can clone and run.
+- From M5 the owner requested direct commits to `main`. Keep every commit green so
+  a judge can clone it and run the suite.
 
 ## 8. Log
 
@@ -145,3 +145,4 @@ One line per session. Time in UTC.
 | Sat 19 Dec 19:00 to 19:45 | No product code changed. PyPI release after the contest planned as `sisyphus-redos` with a `sisyphus` command (product spec section 12, Q9). Terminal interface added as a tier 2 feature with its banner logo (product spec section 13, T10). Every doc audited against the code: 42 corrections, each checked by a second reviewer; new open questions Q10 to Q12 and T11 to T13. `handoff.md` written: from M4 on, a different AI agent does the work. M4 not started |
 | Sat 19 Dec 19:45 to 23:00 | M4 done, ahead of its Sun 12:00 target, built in this session after all (the other agent declined the attack-generation parts; its step budget was kept). `alphabet`, `paths`, `witness`, `measure`, `verdict`; the textbook corpus passes with outcome, degree and reason. The polynomial series moved to `sqrt(2)` steps with slopes over length. An adversarial review found five wrong verdicts and a missed exponential; all fixed with regression tests, including the parser now reproducing CPython's alternation rewrites. T14 decided (b) by the owner: steep exponentials such as `(a|a|a)+$` are confirmed on three or more settled points. 1,227 tests green. From M5 on, work is done directly on `main` by another AI agent with the owner; `handoff.md` updated for it |
 | Sat 19 Dec, from 23:16 UTC | M5 in progress on `main`. T11 approved. Built the prompt, bounded UTF-8 input, syntax and size checks, text and JSON rendering, exit-code mapping, hostile-input tests, README draft and initial claims ledger. A fresh Windows clone of `70bfdc7` ran the README commands and all 1,294 tests in 47.173 s for the suite. The 71 interface tests passed locally on Python 3.11 through 3.14. The CLI has no performance assessment or generated inputs. Accepted syntax remains unevaluated (exit 3). M5 is incomplete. |
+| Sun 20 Dec, from 07:50 UTC | Validation preview on `main`. Added the claims inventory, `explain` tree and exact program, 60 bounded format examples, evidence command, README and [captioned replay](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview). Each of the [18 preview CI jobs](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600079270) passed 1,315 tests at `f19fbcc`. A fresh Windows checkout of `4d757ec` reproduced both README listings and the 600,000 validation comparisons with seed 20261219. The public demo downloaded without credentials. Registration confirmed. No project submission was sent. M5 and M6 remain partial and the entrant still needs to review the work. |

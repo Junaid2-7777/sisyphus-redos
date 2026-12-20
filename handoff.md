@@ -1,4 +1,4 @@
-# Handoff: M5 onward
+# Handoff for the validation preview
 
 Updated Sat 19 Dec 2026 during M5. Work directly on `main`. The rules are in
 [AGENTS.md](AGENTS.md), and the
@@ -18,8 +18,8 @@ anything over a network or targets any system.
 The analysis that finds those inputs (`witness.py`, `measure.py`, `verdict.py`) is
 finished and tested. M5 and later are the command line, the report and JSON output, the
 interactive prompt, exit codes, file scanning and documentation. The current
-CLI does syntax and size validation only. It does not run the performance
-analysis. The status below and [README](README.md) describe that distinction.
+CLI validates syntax and size and has an `explain` command. It does not
+run the performance analysis. The status below and [README](README.md) describe that distinction.
 
 ## 1. Read first, in this order
 
@@ -42,7 +42,7 @@ analysis. The status below and [README](README.md) describe that distinction.
 | In progress | M5 due Sun 20 Dec 17:00 UTC. The prompt, input validation and rejection paths work. Performance outcomes, measurement options and the full report remain incomplete. |
 | Branches | Work directly on `main` (the owner's instruction, 19 Dec). `main` is what judges clone and must stay green. `build/core` is kept at the end of M4 and is no longer used |
 | Head | see `git log -1` |
-| Suite | 1,294 tests in the M5 validation build. Run `python -m unittest` |
+| Suite | 1,315 tests in the validation preview. Run `python -m unittest`. The [recorded evidence](docs/evidence/validation.json) came from `python -m tools.evidence --deep`. |
 | CI | GitHub Actions, 18 cells (Windows, macOS, Linux x Python 3.9 to 3.14). Check the run for the exact pushed commit. |
 | Commits | all authored `Junaid2-7777` |
 
@@ -69,6 +69,8 @@ Modules built and tested:
 | `cli.py` | `main(argv)` | M5 in progress. The prompt and `check` validate syntax and size. An accepted pattern leaves performance unevaluated (exit 3 for `check`). No measurements run. |
 | `pattern_input.py` | `read_pattern` | Bounded strict UTF-8 input for a whole stream or one prompt line |
 | `report.py` | `render_text`, `render_json` | Presentation of supplied results. No generated inputs are displayed. |
+| `explain.py` | `explain(pattern)` | Character offsets and exact instruction listing. No automaton size or execution. |
+| `tools/evidence.py` | `python -m tools.evidence --deep` | Suite count, interpreter, seed, bounded format count and extended syntax comparisons |
 
 Every analysis limit ends in `AnalysisBudgetExceeded`, which the decision procedure turns
 into `UNPROVEN (analysis budget)`. `ambiguity` never answers `"finite"` after a limit.
@@ -146,9 +148,9 @@ more points whose ratios are all at least 1.9 and settled.
   UTC.
 - **`tests/test_matcher_experiments.py`** skips three experiment rows on purpose
   (possessive, atomic, `(.*a){8}$`). That is not a gap to close by loosening budgets.
-- **Suite time.** About 30 to 50 s locally depending on load, against the 90 s budget in
-  the risk register (U3). M4 to M6 tests, the corpus and fuzz F6 to F10 must fit in what
-  is left.
+- **Suite time.** See the [risk review](docs/09-risk-register.md). All 18
+  preview CI cells ran under 90 seconds. Windows runs varied and some went
+  over budget. No default iterations were reduced.
 
 ## 5. After M4
 
@@ -160,10 +162,17 @@ more points whose ratios are all at least 1.9 and settled.
 | M7 | README, evidence numbers, demo video, deep fuzz run | Mon 21 Dec 06:00 (feature freeze) |
 | M8 | Fresh-clone rehearsal, final submission. Needs the owner | Mon 21 Dec 12:00 |
 
-The [README draft](README.md) describes the current build. The initial
-[claims ledger](docs/CLAIMS.md) covers its markers. The complete inventory and
-automated ledger test are M6 work. [The submission plan](docs/08-submission-plan.md)
-has the outline for the final version.
+The [README](README.md) describes the validation build. The [claims ledger](docs/CLAIMS.md)
+and `tests.test_claims_ledger` cover its markers, the dialect exclusions and
+the named limits. The [submission plan](docs/08-submission-plan.md) includes
+the actual form fields, a short description and a [public demo](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview).
+The code at `f19fbcc` passed [all 18 jobs](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600079270).
+Registration was confirmed. Project submission and entrant review remain open.
+
+M6 has no source scanner, host confirmation or sourced incident corpus.
+The format examples check matching semantics only. They do not meet the
+performance-labelled corpus target. The extended evidence run covers syntax
+and serialization only. Full performance evidence is outstanding.
 
 Tier 2 ([docs/02](docs/02-product-spec.md) section 11) waits until tiers 1 and 1b are
 green. It now includes a terminal interface (docs/02 section 13, logo in
@@ -197,15 +206,16 @@ by the new prompt tests. Output reads `__version__` (T12). The default for
 
 ## 7. Waiting on the owner
 
-- **Q2:** contest registration form. Not registered means not entered.
+- **S1 and M8.** Review the project and submit the form. The organiser's
+  registration acknowledgment does not confirm a project submission.
 - **Q5:** time to read the modules, above all `automaton.py`, `ambiguity.py` and
   `budget.py`. Rule R7 says the owner must be able to explain every part;
   docs/08 section 6 lists the questions to practise.
-- **Q7:** screen recorder and video host. S1 needs a short capture.
 - **Q10:** answered: the owner made the logo with ascii-magic.com. Still to record: the
   source picture, if it was converted from one.
-- **Q11:** whether `\b` and `\B`, already built, stay on the M6 cut line.
-- **Q12:** whether the four modules over 300 lines get split. Default: no.
+
+The Q11 and Q12 defaults stand. The existing boundary assertions stay and
+no large modules were split.
 
 ## 8. Keeping the docs true
 

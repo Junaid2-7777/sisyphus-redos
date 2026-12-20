@@ -95,3 +95,17 @@ impact are judgements on a scale of low, medium, high. Reviewed at every milesto
 | R3 | A closed or absent stdin used to reach the internal error path during M5. It now reports an input error. A child process test closes the reader before starting the command and checks stderr through shutdown. |
 | R5 | The text and JSON tests compare bytes under strict ASCII output and three hash seeds. Only terminal verdict labels can use colour. |
 | R6 | Tests supply the same malformed pattern through all three sources and compare the original text, rejection position, JSON and status. A repeated flags option could hide an earlier error and now fails validation. |
+
+## 9. Validation preview review (20 December 2026)
+
+| Risk | What was verified |
+|---|---|
+| U1, U4 | All 18 [preview jobs](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600079270) passed. Each log reports 1,315 tests. The [release tag jobs](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600713185) also passed. |
+| U3 | The preview jobs ranged from 34.736 s to 76.812 s for the suite. Local Windows results varied. The public clone in the recording took 116.538 s. A later fresh local clone of `4d757ec` took 63.613 s for the suite before its additional syntax comparisons. The 90-second target is still a risk. No test counts or budgets were reduced. |
+| U5 | The public repository, release page, CI badge and MP4 responded without credentials. The downloaded MP4 matched the local file byte for byte. |
+| S2 | The CLI remains limited to validation and syntax explanations. The performance and incident milestones remain open. Tier 2 has not started. |
+
+A check of reachable file versions and commit messages for common key formats,
+home paths and email addresses flagged the organiser's public address in an
+earlier contest brief. The current brief links to the event site. No history
+was rewritten. These automated checks cannot certify the absence of secrets.

@@ -12,7 +12,7 @@ what looks best.
 | Tool | Used for |
 |---|---|
 | Claude Code (Anthropic), desktop app | Planning and M0 to M4, with the separate contribution noted in M4 |
-| Codex (OpenAI), desktop app | M5 command line work, tests and documentation |
+| Codex (OpenAI), desktop app | CLI validation, tests, docs, syntax listing, evidence, release and demo |
 
 Add any other tool here the moment it is first used.
 
@@ -33,6 +33,7 @@ Times in UTC.
 | Sat 19 Dec 19:00 to 19:45, docs and handoff | Checked the PyPI name `sisyphus` and alternatives through PyPI's own pages, read PEP 541, and wrote the after-contest release plan (product spec section 12, Q9). Read the Python curses HOWTO, Microsoft's console virtual terminal page and no-color.org, and wrote the tier 2 terminal interface section (product spec section 13, T10). Saved the owner's banner logo to `ascii-art.txt`; the AI did not make it. Ran a multi-agent audit of every doc against the code: three auditors proposed 44 edits and a separate verifier checked each against the code (38 confirmed, 6 corrected); the main session left out two and applied the other 42, and recorded the questions that need a decision. Wrote `handoff.md` for the agent that takes over at M4 | Asked for the PyPI plan and chose `sisyphus-redos`. Made the banner logo with https://www.ascii-magic.com/ and trimmed it twice (Q10). Asked for the terminal interface as tier 2 and for the handoff | PyPI availability and the curses, console and `NO_COLOR` rules quoted from their own pages, with URLs and read dates. Each doc correction cites the code lines it rests on, and the verifier re-read them; the commit hashes and test names cited were checked to exist. No product code or tests changed; suite and CI green. The AI wrote all of the doc changes and `handoff.md` |
 | Sat 19 Dec 19:45 to 23:00, M4 | Wrote the M4 spec into the architecture and theory docs (atoms, path bound, witness, measurement series, decision procedure), then `alphabet.py`, `paths.py`, `witness.py`, the measurement series in `measure.py` and `verdict.py` (Claude Code, main session). Another AI agent had written `StepBudget` and its tests and declined the rest; that work was kept as its own commit. Three subagents wrote the M4 test modules and the textbook corpus from the spec alone, without seeing the code, and measured the two loose corpus rows on the reference matcher. A review workflow of three finders and a verifier attacked the result; a subagent made the parser reproduce CPython's alternation rewrites, after fetching CPython's 3.9 and 3.12 parser source; a second workflow repaired 26 test fixtures that had used `a|b` as an alternation and fuzzed the rewrite against CPython | Chose to have M4 built here; asked for everything to be merged to `main` at the end; decided T14 (b) | Tests first, each watched failing for the right reason. Expected values from hand derivations, CPython `re` and its parse tree, or reference-matcher step counts recorded in docs/10, never from the module under test. The review's findings were each reproduced by a separate verifier, then turned into named regression tests. The rewrite was compared with CPython's own parse on over 33,000 generated patterns on 3.10, 3.12 and 3.14 with no divergence; the same fuzzer finds 134 divergences in 1,000 patterns on the old parser. Full suite green; CI on all 18 cells checked after each push. Not run on a local 3.9 interpreter; CI covers 3.9 |
 | Sat 19 Dec, from 23:16 UTC, M5 validation | Codex wrote all new code, tests and documentation for this part of M5. It added bounded UTF-8 reading, syntax and size validation, the prompt, ASCII text and JSON rendering, status mapping, a README draft and an initial claims ledger. It left the analysis unchanged. The CLI does not run performance checks or report generated inputs. | Approved T11, replacing the no-argument usage test with prompt tests. Asked for work on main. Human review of these changes is pending. | Started with 1,227 passing tests. New behavior was tested first. Expected values came from the spec, hand counts, CPython's compiler and JSON rules. An extra seeded run covered 150,000 strings. Fixed a test oracle for adjacent UTF-16 surrogates using RFC 8259 section 7. Verified 11 README markers against 31 collected tests. All 71 interface tests passed locally on Python 3.11, 3.12, 3.13 and 3.14. A clean Windows clone of `70bfdc7` ran the README commands and all 1,294 tests on 3.14.7. |
+| Sun 20 Dec, from 07:50 UTC, validation preview | Codex wrote the claims checks, syntax and instruction listing, new CLI tests, bounded format examples, evidence command, README updates and submission notes. It captured command output from a clean clone, produced a captioned replay and published the MP4 on GitHub. It set the repository description and topics. No analysis modules changed. | Requested completion of the remaining work and delegated project changes. Human review and the form declarations are still pending. | Wrote tests before implementation. Derived listings by hand. Used CPython for example matches and captures. Verified all 18 jobs on the code push and release tag. A fresh checkout repeated 1,315 tests and the 600,000-input validation run. Inspected video frames and compared an anonymous download with the original. Checked the live form fields without submitting. |
 
 ## Standing rules for AI use in this project
 
@@ -50,14 +51,15 @@ Times in UTC.
 
 ## Running summary
 
-To be filled in at the end from the rows above.
+Summary of the work through the validation preview. The session entries above
+are the record of who did what. No percentage estimates were collected.
 
 | Area | Share written by AI | Share written by human | Notes |
 |---|---|---|---|
-| Research and idea selection | | | |
-| Planning documents | | | |
-| Product code | | | |
-| Tests | | | |
-| Corpus sourcing | | | |
-| README | | | |
-| Demo video | | | |
+| Research and idea selection | Contest research and proposals | Chose the project, name and lane | Solo entry |
+| Planning documents | Drafts and ongoing updates | Scope and design decisions recorded above | Some targets are still open |
+| Product code | Most core code and the validation CLI | Decisions including T11 and T14 | Entrant review remains open |
+| Tests | Most tests, fixture creation and execution | Approved the T11 test change | References include CPython, hand counts and specifications |
+| Corpus sourcing | Textbook fixtures and bounded format examples | No incident sign-off recorded | No sourced incident corpus |
+| README | Draft and validation updates | No final review recorded | Includes CLI limits and evidence |
+| Demo video | Captured command output, prepared captions and rendered the replay | No narration or final review recorded | GitHub release asset |
