@@ -488,6 +488,7 @@ class LimitsTests(unittest.TestCase):
         "MAX_LINEAR_PATHS": 100,
         "MAX_ATTACK_LENGTH": 500000,
         "MAX_SCAN_FILE_BYTES": 5242880,
+        "MAX_SCAN_FILES": 100000,
     }
 
     def test_limit_values_match_the_spec_table(self):

@@ -74,6 +74,18 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     commands.add_parser("tui", allow_abbrev=False, help="open the full-screen prompt")
     commands.add_parser("playground", allow_abbrev=False,
                         help="serve the local browser playground until Ctrl-C")
+    scanning = commands.add_parser(
+        "scan", allow_abbrev=False, help="check every constant regex in Python files",
+        description="Parse Python files (never run them) and check each constant regex.",
+    )
+    scanning.add_argument("paths", nargs="+", metavar="PATH")
+    scanning.add_argument("--json", action="store_true", help="write one schema 1 JSON object")
+    scanning.add_argument("--fail-on", choices=("polynomial", "exponential"),
+                          default="polynomial")
+    scanning.add_argument("--exclude", action="append", default=[], metavar="GLOB",
+                          help="skip files and directories matching GLOB (repeatable)")
+    scanning.add_argument("--strict", action="store_true",
+                          help="exit 3 if anything was unproven, rejected or unreadable")
     listing = commands.add_parser(
         "explain", allow_abbrev=False, help="show the syntax tree and compiled program",
         description="Show the syntax tree and program without running the pattern.",
@@ -185,6 +197,24 @@ def _check(options: argparse.Namespace) -> int:
     return exit_code(result.outcome, options.fail_on)
 
 
+def _scan(options: argparse.Namespace) -> int:
+    from sisyphus.scan import scan
+
+    result = scan(options.paths, options.exclude)
+    for root in result.unreadable_roots:
+        _diagnostic(UsageError("cannot read %s: no such file or directory" % root))
+    if len(result.unreadable_roots) == len(options.paths):
+        return EXIT_USAGE
+    print(report.render_scan_json(result) if options.json else report.render_scan_text(result))
+    codes = [exit_code(finding.verdict.outcome, options.fail_on) for finding in result.findings]
+    if 1 in codes:
+        return 1
+    if options.strict and (any(code in (EXIT_USAGE, 3) for code in codes) or result.skipped
+                           or result.unreadable_roots):
+        return 3
+    return 0
+
+
 def _prompt(*, no_color: bool = False) -> int:
     mode = "search"
     print(f"sisyphus {__version__}  (type a regex, or :help, {MODE_HELP}, :quit)")
@@ -277,6 +307,8 @@ def _run(argv: Sequence[str]) -> int:
                 print(render_error(error, options.pattern), file=sys.stderr)
                 return EXIT_USAGE
             return 0
+        if options.command == "scan":
+            return _scan(options)
         return _check(options)
     except KeyboardInterrupt:
         print()

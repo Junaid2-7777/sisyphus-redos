@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Optional
 
-from sisyphus import __version__
+from sisyphus import __version__, limits
 from sisyphus.errors import error_to_json, escape_for_display, render_error
 from sisyphus.pattern_input import InputTooLarge
 from sisyphus.verdict import Verdict
@@ -106,6 +106,12 @@ def render_text(result: Verdict, *, color: bool = False, confirmation=None) -> s
 
 def render_json(result: Verdict, confirmation=None) -> str:
     """Preserve the field order of docs/02 section 8 on every outcome."""
+    return json.dumps(verdict_data(result, confirmation), ensure_ascii=True, allow_nan=False,
+                      separators=(",", ":"))
+
+
+def verdict_data(result: Verdict, confirmation=None) -> dict:
+    """The schema 1 object for one verdict, as a dict in key order."""
     summary = " ".join(text for text in (result.reason, result.note) if text)
     # A result need not carry source positions. Never invent a span from its text.
     explanation = {"summary": summary, "spans": []} if summary else None
@@ -128,5 +134,59 @@ def render_json(result: Verdict, confirmation=None) -> str:
         "explanation": explanation,
         "error": error_to_json(result.error) if result.error is not None else None,
         "confirmation": _confirmation_json(confirmation),
+    }
+    return data
+
+
+SCAN_OUTCOMES = ("EXPONENTIAL", "POLYNOMIAL", "LINEAR", "UNPROVEN", "REJECTED")
+
+
+def render_scan_text(result) -> str:
+    """One line per finding, ``path:line:column``, then a summary table."""
+    lines = []
+    for finding in result.findings:
+        site, verdict = finding.site, finding.verdict
+        text = "%s:%d:%d  %s  %s" % (_display(site.path), site.line, site.column,
+                                     verdict.outcome, _display(verdict.pattern) or "''")
+        if verdict.degree is not None:
+            text += "  degree %d" % verdict.degree
+        expression = witness_expression(verdict)
+        if expression is not None:
+            text += "  attack " + expression
+        elif verdict.reason and verdict.outcome == "UNPROVEN":
+            text += "  (" + _display(verdict.reason) + ")"
+        elif verdict.error is not None:
+            text += "  (" + _display(str(verdict.error)) + ")"
+        lines.append(text)
+    for site in result.dynamic:
+        lines.append("%s:%d:%d  dynamic, not analysed  %s" % (
+            _display(site.path), site.line, site.column, site.call))
+    for skipped in result.skipped:
+        lines.append("%s  skipped: %s" % (_display(skipped.path), _display(skipped.reason)))
+    if result.file_limit_reached:
+        lines.append("stopped at the scanned files limit (%d)" % limits.MAX_SCAN_FILES)
+    counts = [(outcome, sum(1 for finding in result.findings
+                            if finding.verdict.outcome == outcome))
+              for outcome in SCAN_OUTCOMES]
+    counts += [("dynamic", len(result.dynamic)), ("skipped files", len(result.skipped))]
+    lines.append("")
+    lines.append("Summary")
+    lines.extend("  %-13s %d" % (name, count) for name, count in counts)
+    return "\n".join(lines)
+
+
+def render_scan_json(result) -> str:
+    """One object with a ``results`` array; each result is a check object plus its site."""
+    def site_data(site) -> dict:
+        return {"path": site.path, "line": site.line, "column": site.column, "call": site.call}
+
+    data = {
+        "schema_version": 1,
+        "tool_version": __version__,
+        "results": [dict(site_data(finding.site), **verdict_data(finding.verdict))
+                    for finding in result.findings],
+        "dynamic": [site_data(site) for site in result.dynamic],
+        "skipped": [{"path": item.path, "reason": item.reason} for item in result.skipped],
+        "file_limit_reached": result.file_limit_reached,
     }
     return json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":"))

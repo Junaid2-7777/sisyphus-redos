@@ -68,6 +68,11 @@ Reference matcher
 0. `--json` adds the witness as `prefix`, `pumps`, `suffix` and a `python`
 expression. [C-22]
 
+Scan a project with `python -m sisyphus scan PATH`. It parses `*.py`
+files with `ast` and never runs them, checks every constant pattern passed
+to an `re` function, and lists patterns built at run time as dynamic. Each
+finding is printed as `path:line:column` with its verdict. [C-24]
+
 Add `--confirm` to time the attack on this machine's own `re` module, each
 run in a child process with a 5 second timeout. The timings are reported as
 measurements and never change the verdict. [C-23]

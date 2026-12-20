@@ -141,8 +141,11 @@ The prompt has the same validation scope as `check` in section 5.1.
 
 ### 5.3 `scan`
 
-**Planned.** Find every regex in Python source files and check each one.
-Source scanning is unavailable in the validation preview.
+Find every regex in Python source files and check each one. Built 20 December.
+Columns count characters from 1. JSON is one object with `results` (each a `check`
+object preceded by `path`, `line`, `column`, `call`), `dynamic`, `skipped` and
+`file_limit_reached`. A flag outside the dialect, such as `re.I`, gives a `REJECTED`
+result by name; `re.L` and non-constant flags make the call dynamic.
 
 ```
 python -m sisyphus scan PATH [PATH ...]
@@ -354,6 +357,7 @@ depends on what it bounds:
 | Paths on one string for `LINEAR` | 100 | Not a budget: a finitely ambiguous pattern with more paths than this on some string is `UNPROVEN` with reason `too many paths` (open question T7) |
 | Attack string length | 500,000 characters | Ends a measurement series: longer strings are not built |
 | Scan file size | 5 MiB | Larger files are reported and skipped |
+| Scanned files | 100,000 | The walk stops and the report says so |
 
 ## 10. Out of scope for this version
 

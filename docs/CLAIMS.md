@@ -31,6 +31,7 @@ inventories and resolve every test name through unittest discovery.
 | C-21 | `check` reports the measured verdict with its attack and exits 1 for a vulnerable pattern | `tests.test_cli_verdicts.CheckVerdictTests.test_text_report_shows_the_attack`, `tests.test_verdict_textbook.TextbookCorpusTests.test_each_row_gets_its_verdict` |
 | C-22 | Polynomial, linear and `--fail-on`; JSON witness fields | `tests.test_cli_verdicts.CheckVerdictTests.test_trailing_whitespace_is_quadratic_and_fail_on_decides_the_exit`, `tests.test_cli_verdicts.CheckVerdictTests.test_unambiguous_pattern_is_linear`, `tests.test_cli_verdicts.CheckVerdictTests.test_nested_plus_is_exponential_with_its_witness` |
 | C-23 | `--confirm` times the attack on the host `re` in a child process and never changes the verdict | `tests.test_confirm.LiveConfirmationTests.test_nested_plus_slows_cpython_on_this_machine`, `tests.test_confirm.ReproducedRuleTests.test_exponential_needs_three_intervals_of_at_least_one_point_five`, `tests.test_confirm.LiveConfirmationTests.test_check_json_carries_the_confirmation_only_when_asked` |
+| C-24 | `scan` finds constant regexes in `re` calls without running the code, lists dynamic ones and skips bad files with a reason | `tests.test_scan.ScanTests.test_finds_constant_patterns_dynamic_ones_and_bad_files`, `tests.test_scan.ScanTests.test_flags_adjacent_literals_and_keywords`, `tests.test_scan.ScanTests.test_strict_turns_unproven_into_exit_three` |
 
 ## Dialect exclusions
 
@@ -71,4 +72,5 @@ inventories and resolve every test name through unittest discovery.
 | L-18 | internal `MAX_SET_SEARCH_STEPS` | `tests.test_paths.TestSearchSteps.test_cost_counts_every_atom` |
 | L-19 | internal `MAX_LINEAR_PATHS` | `tests.test_paths.TestCap.test_linear_paths_limit_on_both_sides` |
 | L-20 | internal `MAX_ATTACK_LENGTH` | `tests.test_measure.MeasureTests.test_attack_length_limit_ends_the_polynomial_series` |
-| L-21 | internal `MAX_SCAN_FILE_BYTES` constant only. No source scanning in this build | `tests.test_errors.LimitsTests.test_limit_values_match_the_spec_table` |
+| L-21 | internal `MAX_SCAN_FILE_BYTES`: `scan` skips larger files with a note | `tests.test_errors.LimitsTests.test_limit_values_match_the_spec_table` |
+| L-22 | internal `MAX_SCAN_FILES`: `scan` stops walking and says so | `tests.test_errors.LimitsTests.test_limit_values_match_the_spec_table` |

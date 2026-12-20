@@ -86,6 +86,9 @@ MAX_ATTACK_LENGTH = 500_000
 # Larger files are reported and skipped by `scan`, not read into memory.
 MAX_SCAN_FILE_BYTES = 5 * 1024 * 1024
 
+# `scan` stops walking after this many Python files and says so.
+MAX_SCAN_FILES = 100_000
+
 LIMIT_NAMES = {
     "MAX_PATTERN_LENGTH": "pattern length",
     "MAX_NESTING_DEPTH": "nesting depth",
@@ -108,4 +111,5 @@ LIMIT_NAMES = {
     "MAX_LINEAR_PATHS": "paths on one string",
     "MAX_ATTACK_LENGTH": "attack string length",
     "MAX_SCAN_FILE_BYTES": "scan file size",
+    "MAX_SCAN_FILES": "scanned files",
 }
