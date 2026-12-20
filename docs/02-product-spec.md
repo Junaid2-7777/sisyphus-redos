@@ -455,3 +455,21 @@ or a failed console setup select plain ASCII output.
   unchanged.
 - **Tests.** The banner with and without colour, with `NO_COLOR`, with output that is not
   a terminal, and at a narrow width, each against expected text written by hand.
+
+## 14. Local browser playground
+
+Run `python -m sisyphus playground`. Open the printed loopback address on the
+same computer. Ctrl-C in the terminal closes the server. It uses Python's
+standard library and three bundled assets. It needs no downloaded runtime.
+
+The editor takes one raw pattern, including any trailing newline. The
+10,000-character input limit also applies here. Inspect uses the same
+compiled listing as `explain`. The two panels page independently in groups
+of 100. Selecting a tree row highlights its half-open source span, including
+when a character needs two UTF-16 units in the browser.
+
+When a pattern is rejected for case folding, scoped flags, atomic groups
+or possessive quantifiers, the playground also asks the local `re.compile`
+whether it accepts the syntax. That note is separate from the Sisyphus
+result. Neither the CLI nor the playground accepts these features in the
+Sisyphus dialect. There is no matching or performance evaluation here.

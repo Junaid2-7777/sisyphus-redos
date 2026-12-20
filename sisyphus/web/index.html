@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Regex playground · Sisyphus</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <svg class="brand" viewBox="0 0 50 44" aria-hidden="true">
+        <circle cx="29" cy="11" r="10" fill="#ffbf32"/>
+        <path d="M1 40 41 14l8 26H1Z" fill="currentColor"/>
+        <path d="M19 40 43 24" stroke="#fff" stroke-width="3"/>
+      </svg>
+      <strong>Sisyphus</strong>
+      <span class="context">Regex playground</span>
+      <span class="local"><i></i>Local session</span>
+      <button class="quiet" id="guide"><span aria-hidden="true">?</span> Guide</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="editor" aria-label="Pattern editor">
+      <div id="hill" aria-hidden="true">
+      <svg class="hill" viewBox="0 0 455 205">
+        <g fill="none" stroke="currentColor" stroke-width="1.3">
+          <path id="slope" d="M0 204Q125 183 248 95T460 7"/>
+          <use href="#slope" y="13"/><use href="#slope" y="26"/>
+          <use href="#slope" y="39"/><use href="#slope" y="52"/>
+          <use href="#slope" y="65"/><use href="#slope" y="78"/>
+          <use href="#slope" y="91"/><use href="#slope" y="104"/>
+          <use href="#slope" y="117"/><use href="#slope" y="130"/>
+          <use href="#slope" y="143"/><use href="#slope" y="156"/>
+        </g>
+        <circle cx="233" cy="73" r="25" fill="#ffcf55"/>
+      </svg>
+      </div>
+      <div class="row">
+        <label for="pattern">Python pattern</label>
+        <select id="examples" aria-label="Load an example">
+          <option value="" disabled selected>Load example</option>
+          <optgroup label="Syntax">
+            <option value="(?P&lt;code&gt;[A-Z]{2})-\d{3}">Ticket code</option>
+            <option value="(ab)">Capture group</option>
+            <option value="red|blue">Alternatives</option>
+            <option value="☀️|(🌙)">Unicode spans</option>
+            <option value="a|*b">Syntax error</option>
+          </optgroup>
+          <optgroup label="Check Python compatibility">
+            <option value="(?i)cat">Ignore case</option>
+            <option value="(?m:cat)">Scoped flags</option>
+            <option value="(?>ab)">Atomic group</option>
+            <option value="a++">Possessive repeat</option>
+          </optgroup>
+        </select>
+      </div>
+      <textarea id="pattern" rows="2" spellcheck="false" autocorrect="off" autocomplete="off"
+        autocapitalize="off" aria-describedby="count" placeholder="Enter a raw pattern">(?P&lt;code&gt;[A-Z]{2})-\d{3}</textarea>
+      <div class="row controls">
+        <output id="count" for="pattern"></output>
+        <button class="quiet" id="clear">Clear</button>
+        <button id="inspect">Inspect <kbd aria-hidden="true">Ctrl ↵</kbd></button>
+      </div>
+    </section>
+    <div class="summary">
+      <output id="status" aria-live="polite">Ready</output>
+      <span>Syntax and size only. Performance is unevaluated.</span>
+    </div>
+    <section class="message" id="issue" hidden>
+      <h1 id="issue-title"></h1>
+      <pre id="diagnostic"></pre>
+      <p id="reference" hidden></p>
+      <button id="jump" class="quiet" hidden>Go to position</button>
+    </section>
+    <div id="results" hidden>
+      <section class="panel" aria-labelledby="tree-heading">
+        <div class="panel-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8v10h9M6 12h9"/>
+            <rect x="3" y="2" width="6" height="6" rx="1"/>
+            <rect x="15" y="10" width="6" height="4" rx="1"/>
+            <rect x="15" y="16" width="6" height="4" rx="1"/></svg>
+          <h2 id="tree-heading">Syntax tree</h2>
+          <span id="nodes-total"></span>
+        </div>
+        <p class="hint">Select a node to highlight its source.</p>
+        <div id="nodes" class="listing"></div>
+        <div id="tree-pager" class="pager" hidden></div>
+      </section>
+      <section class="panel" aria-labelledby="program-heading">
+        <div class="panel-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6M12 18h8"/></svg>
+          <h2 id="program-heading">Program</h2>
+          <span id="program-total"></span>
+          <button class="quiet" id="copy">Copy</button>
+        </div>
+        <p class="hint">Exact instructions, starting at address 0.</p>
+        <div id="program" class="listing"></div>
+        <div id="program-pager" class="pager" hidden></div>
+      </section>
+    </div>
+    <footer>Positions count characters from zero. The end of a range is excluded.</footer>
+  </main>
+  <dialog id="help" aria-labelledby="help-title">
+    <form method="dialog"><button class="quiet" aria-label="Close guide">×</button></form>
+    <h2 id="help-title">Reading a pattern</h2>
+    <p>Enter a raw Python regular expression without quotes or the Python string prefix.
+      Choose <b>Inspect</b> or press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Enter</kbd>.</p>
+    <p>The tree shows how the parser grouped the pattern. Select a row to see
+      its characters. For example, <code>[1,3)</code> covers characters 1 and 2.</p>
+    <p>The program lists the instructions for the reference matcher.
+      <code>CHAR</code> consumes a character, <code>SAVE</code> records a capture
+      boundary and <code>MATCH</code> ends a successful match.</p>
+    <p>Some Python features fall outside this dialect. Their compatibility
+      note checks compilation with your Python interpreter. No subject is matched.</p>
+    <p>The playground runs on your computer. Press Ctrl-C in the terminal to stop it.</p>
+  </dialog>
+</body>
+</html>

@@ -6,7 +6,7 @@ text even when a displayed character needs several ASCII escape characters.
 
 from __future__ import annotations
 
-from typing import Iterator, Optional
+from typing import Iterator, NamedTuple, Optional
 
 from sisyphus import limits, syntax
 from sisyphus.charset import CharSet
@@ -36,7 +36,20 @@ def _repeat(minimum: int, maximum: Optional[int], greedy: bool) -> str:
     return f"{minimum}..{end} " + ("greedy" if greedy else "lazy")
 
 
-def _tree(root: syntax.Node) -> Iterator[str]:
+class Row(NamedTuple):
+    depth: int
+    start: int
+    end: int
+    label: str
+
+
+class Listing(NamedTuple):
+    flags: str
+    nodes: list[Row]
+    program: list[str]
+
+
+def _tree(root: syntax.Node) -> Iterator[Row]:
     # Each literal, assertion, group or repeat consumes at least one character.
     # A separator can also introduce an empty branch. The remaining sequence
     # and choice nodes have at least two children each.
@@ -68,7 +81,7 @@ def _tree(root: syntax.Node) -> Iterator[str]:
             pending.extend((child, depth + 1) for child in reversed(children))
         else:
             label = "Empty"
-        yield f"{'  ' * depth}[{node.start},{node.end}) {label}"
+        yield Row(depth, node.start, node.end, label)
 
 
 def _instruction(row: Instruction) -> str:
@@ -81,18 +94,25 @@ def _instruction(row: Instruction) -> str:
     return " ".join(map(str, row))
 
 
-def explain(pattern: str) -> str:
-    """Compile before emitting anything so a rejection has no partial listing."""
+def listing(pattern: str) -> Listing:
+    """Keep spans separate from their display so both interfaces agree."""
     parsed = parse(pattern)
     code = build_program(parsed).instructions  # bounded by MAX_PROGRAM_SIZE
+    return Listing(parsed.flags, list(_tree(parsed.tree)), [_instruction(row) for row in code])
+
+
+def explain(pattern: str) -> str:
+    """Compile before emitting anything so a rejection has no partial listing."""
+    flags, nodes, code = listing(pattern)
     lines = []
-    if parsed.flags:
-        lines.append("Flags  " + parsed.flags)
+    if flags:
+        lines.append("Flags  " + flags)
     lines.append("Syntax tree  [start, end) in characters")
-    lines.extend(_tree(parsed.tree))
+    for depth, start, end, label in nodes:
+        lines.append(f"{'  ' * depth}[{start},{end}) {label}")
     count = len(code)
     lines.extend(("", f"Program  {count} instruction" + ("" if count == 1 else "s")))
     width = len(str(count - 1))
     for address, instruction in enumerate(code):
-        lines.append(f"{address:{width}}  {_instruction(instruction)}")
+        lines.append(f"{address:{width}}  {instruction}")
     return "\n".join(lines)

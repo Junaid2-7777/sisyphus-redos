@@ -16,8 +16,8 @@ import sys
 from typing import BinaryIO, NoReturn, Sequence
 
 from sisyphus import __version__, report
-from sisyphus.errors import PatternError, UsageError, escape_for_display, render_error
-from sisyphus.explain import explain
+from sisyphus.errors import PatternError, UsageError, error_to_json, escape_for_display, render_error
+from sisyphus.explain import explain, listing
 from sisyphus.parser import ACCEPTED_FLAG_ARGUMENTS, parse
 from sisyphus.pattern_input import InputTooLarge, InvalidUTF8, read_pattern
 from sisyphus.program import build_program
@@ -72,6 +72,8 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("tui", allow_abbrev=False, help="open the full-screen prompt")
+    commands.add_parser("playground", allow_abbrev=False,
+                        help="serve the local browser playground until Ctrl-C")
     listing = commands.add_parser(
         "explain", allow_abbrev=False, help="show the syntax tree and compiled program",
         description="Show the syntax tree and program without running the pattern.",
@@ -210,6 +212,37 @@ def _prompt(*, no_color: bool = False) -> int:
             _write_result(_validate(line, "", mode), no_color=no_color)
 
 
+def inspect_pattern(pattern: str) -> dict:
+    """Offer the same listing as explain, with a separate host syntax note."""
+    try:
+        result = listing(pattern)
+    except PatternError as error:
+        data = {"error": error_to_json(error), "diagnostic": render_error(error, pattern)}
+        if error.feature in ("IGNORECASE flag", "scoped flags", "atomic group",
+                             "possessive quantifier"):
+            from sisyphus.playground import host_syntax
+
+            data["reference"] = host_syntax(pattern)
+        return data
+    return {
+        "flags": result.flags, "nodes": [node._asdict() for node in result.nodes],
+        "program": result.program, "error": None,
+    }
+
+
+def _playground() -> int:
+    from sisyphus.playground import create_server
+
+    try:
+        with create_server(inspect_pattern) as server:
+            print(f"Open http://127.0.0.1:{server.server_port}/ in a browser on this computer.")
+            print("Press Ctrl-C here to stop the playground.", flush=True)
+            server.serve_forever()
+    except OSError as error:
+        raise UsageError(f"cannot run local playground: {error}") from error
+    return 0
+
+
 def _run(argv: Sequence[str]) -> int:
     interactive = not argv
     try:
@@ -220,6 +253,9 @@ def _run(argv: Sequence[str]) -> int:
         except SystemExit as exit_request:
             # argparse uses SystemExit for --help and --version as well as errors.
             return exit_request.code
+        if options.command == "playground":
+            interactive = True
+            return _playground()
         if options.command == "tui":
             from sisyphus.tui import screen
 
