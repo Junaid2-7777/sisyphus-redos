@@ -6,11 +6,12 @@ text even when a displayed character needs several ASCII escape characters.
 
 from __future__ import annotations
 
-from typing import Iterator, NamedTuple, Optional
+from typing import Iterator, List, NamedTuple, Optional
 
 from sisyphus import limits, syntax
 from sisyphus.charset import CharSet
-from sisyphus.errors import TooLarge
+from sisyphus.automaton import MODES, build_automaton
+from sisyphus.errors import AnalysisBudgetExceeded, TooLarge
 from sisyphus.parser import parse
 from sisyphus.program import CHAR, LOOP_CHECK, Instruction, build_program
 
@@ -104,6 +105,7 @@ def listing(pattern: str) -> Listing:
 def explain(pattern: str) -> str:
     """Compile before emitting anything so a rejection has no partial listing."""
     flags, nodes, code = listing(pattern)
+    sizes = _automaton_sizes(pattern)
     lines = []
     if flags:
         lines.append("Flags  " + flags)
@@ -115,4 +117,21 @@ def explain(pattern: str) -> str:
     width = len(str(count - 1))
     for address, instruction in enumerate(code):
         lines.append(f"{address:{width}}  {instruction}")
+    lines.append("")
+    lines.extend(sizes)
     return "\n".join(lines)
+
+
+def _automaton_sizes(pattern: str) -> List[str]:
+    """One line per mode. Hitting a limit is reported, never raised: the listing
+    above is still correct (AGENTS.md, robustness rule 2)."""
+    analysis = build_program(parse(pattern), analysis=True)
+    lines = []
+    for mode in MODES:
+        try:
+            states = len(build_automaton(analysis, mode).states)
+        except AnalysisBudgetExceeded as error:
+            lines.append(f"Automaton  {mode}: over the {error.limit} limit")
+            continue
+        lines.append(f"Automaton  {mode}: {states} state" + ("" if states == 1 else "s"))
+    return lines

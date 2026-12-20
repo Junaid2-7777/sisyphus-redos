@@ -85,8 +85,8 @@ Analyse one pattern.
 
 **Status.** `check` and the prompt run the full decision procedure
 (`verdict.decide`) and print the witness. `--confirm` times the attack on
-the host `re` (section 10 of the theory). `--max-steps` is still diagnosed
-but not applied.
+the host `re` (section 10 of the theory). `--max-steps N` sets the step
+budget of each measurement run; the total budget is unchanged.
 
 With `--confirm`, the JSON `confirmation` key is
 `{"engine": "CPython 3.x.y", "runs": [{"n", "seconds", "timed_out"}], "reproduced": bool}`,
@@ -183,7 +183,7 @@ Tree spans are zero-based character offsets with an exclusive end. Ranges
 use inclusive endpoints. Sets larger than four intervals show their interval
 count. Program addresses start at zero. Exit 0 means the listing was printed,
 and 2 means a usage or pattern error. This command does not run the pattern.
-The analysis automaton size remains outside the listing.
+After the listing, one line per mode gives the analysis automaton's state count, or says that it is over its limit.
 
 ### 5.5 Global
 

@@ -74,3 +74,22 @@ class PromptVerdictTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MaxStepsTests(unittest.TestCase):
+    """docs/02-product-spec.md section 5.1: --max-steps N is the step budget for each
+    measurement run, default 500,000 (limits.MAX_STEPS_PER_RUN)."""
+
+    def test_no_run_exceeds_the_given_budget(self) -> None:
+        result = run_sisyphus("check", "(a+)+$", "--json", "--max-steps", "2000")
+        data = json.loads(result.stdout)
+        self.assertTrue(data["measurements"])
+        self.assertLessEqual(max(point["steps"] for point in data["measurements"]), 2000)
+
+    def test_a_budget_too_small_to_measure_leaves_the_verdict_unproven(self) -> None:
+        # The first run of (a+)+$ on 'aa' + 'b' already takes more than one step, so no
+        # run completes and nothing can be confirmed (theory section 9).
+        result = run_sisyphus("check", "(a+)+$", "--json", "--max-steps", "1")
+        data = json.loads(result.stdout)
+        self.assertEqual((data["outcome"], data["measurements"]), ("UNPROVEN", []))
+        self.assertEqual(result.returncode, 3)

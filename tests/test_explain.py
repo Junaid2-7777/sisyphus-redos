@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import unittest
 
+from sisyphus.explain import explain
 from tests.cli_support import run_raw, run_sisyphus
 
 
@@ -20,7 +21,8 @@ class ExplainTests(unittest.TestCase):
         return result.stdout
 
     def test_group_positions_and_save_slots(self):
-        self.assertEqual(self.explain("(ab)").splitlines(), [
+        # The automaton size lines follow; AutomatonSizeTests checks them.
+        self.assertEqual(self.explain("(ab)").split("\n\nAutomaton")[0].splitlines(), [
             "Syntax tree  [start, end) in characters",
             "[0,4) Capture 1",
             "  [1,3) Sequence",
@@ -95,7 +97,7 @@ class ExplainTests(unittest.TestCase):
         text = self.explain("(" * 200 + "x" + ")" * 200)
         self.assertEqual(text.count("Capture "), 200)
         self.assertIn("Program  402 instructions", text)
-        self.assertTrue(text.endswith("401  MATCH\n"))
+        self.assertIn("401  MATCH\n\nAutomaton  search: ", text)
 
     def test_errors_never_leak_a_partial_listing(self):
         for pattern, message in (("a|*b", "nothing to repeat"), ("(?=x)", "lookahead"),
@@ -120,3 +122,31 @@ class ExplainTests(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertIn("usage: python -m sisyphus explain", result.stderr)
         self.assertIn("Char '-'", self.explain("-"))
+
+
+class AutomatonSizeTests(unittest.TestCase):
+    """docs/02-product-spec.md section 5.4: explain also shows the analysis automaton's
+    size. The count must be the automaton module's own, for each mode."""
+
+    def test_state_count_matches_the_automaton_in_each_mode(self) -> None:
+        from sisyphus.automaton import build_automaton
+        from sisyphus.parser import parse
+        from sisyphus.program import build_program
+
+        text = explain("(a+)+$")
+        for mode in ("search", "match", "fullmatch"):
+            program = build_program(parse("(a+)+$"), analysis=True)
+            states = len(build_automaton(program, mode).states)
+            self.assertIn("Automaton  %s: %d state%s" % (mode, states, "" if states == 1 else "s"),
+                          text)
+
+    def test_automaton_over_its_limit_is_reported_not_raised(self) -> None:
+        from unittest import mock
+
+        from sisyphus.errors import AnalysisBudgetExceeded
+
+        with mock.patch("sisyphus.explain.build_automaton",
+                        side_effect=AnalysisBudgetExceeded("automaton states", 10001, 10000)):
+            text = explain("ab")
+        self.assertIn("Automaton  search: over the automaton states limit", text)
+

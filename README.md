@@ -102,6 +102,10 @@ Program  5 instructions
 2  CHAR 'b'
 3  SAVE 1
 4  MATCH
+
+Automaton  search: 3 states
+Automaton  match: 2 states
+Automaton  fullmatch: 2 states
 ```
 
 ### Use the prompt or a script

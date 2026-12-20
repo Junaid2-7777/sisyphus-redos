@@ -61,9 +61,10 @@ class Verdict(NamedTuple):
     error: Optional[PatternError] = None
 
 
-def decide(pattern: str, flags: str = "", mode: str = "search") -> Verdict:
+def decide(pattern: str, flags: str = "", mode: str = "search",
+           max_steps: Optional[int] = None) -> Verdict:
     """The verdict for ``pattern`` under ``flags`` in ``mode``. Both are assumed
-    valid: the command line checks them."""
+    valid: the command line checks them. ``max_steps`` bounds each measurement run."""
     try:
         parsed = parse(pattern, flags)
         exact = build_program(parsed)
@@ -89,7 +90,7 @@ def decide(pattern: str, flags: str = "", mode: str = "search") -> Verdict:
         return unproven(NO_WITNESS)
 
     predicted = ambiguity.degree + 1 if ambiguity.kind == POLYNOMIAL_T else None
-    budget = StepBudget()
+    budget = StepBudget(max_steps)
     measured, short, out_of_total = _measure_all(exact, mode, found, budget, widened)
     fits = (EXPONENTIAL_FIT, POLYNOMIAL_FIT)
     if (mode == "search" and not short and not out_of_total

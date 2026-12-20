@@ -50,14 +50,14 @@ EXPONENTIAL_PUMPS = 40
 class StepBudget:
     """Account for one run at a time. Only a positive charge can succeed."""
 
-    def __init__(self) -> None:
-        self._per_run = limits.MAX_STEPS_PER_RUN
+    def __init__(self, per_run: Optional[int] = None) -> None:
+        self.per_run = limits.MAX_STEPS_PER_RUN if per_run is None else per_run
         self._remaining = limits.MAX_TOTAL_STEPS
 
     @property
     def allowance(self) -> int:
         """Return the most steps available to the next run."""
-        return min(self._per_run, self._remaining)
+        return min(self.per_run, self._remaining)
 
     def try_spend(self, steps: int) -> bool:
         """Charge one run in full or refuse it without changing the balance."""
@@ -226,7 +226,7 @@ class _Runs:
         except matcher.BudgetExceeded:
             self._budget.try_spend(allowance)
             self.stopped = True
-            self.out_of_total = allowance < limits.MAX_STEPS_PER_RUN
+            self.out_of_total = allowance < self._budget.per_run
             return None
         self._budget.try_spend(steps)
         point = Point(n, length, steps)

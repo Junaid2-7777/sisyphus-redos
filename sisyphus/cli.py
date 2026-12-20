@@ -104,7 +104,7 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
                        metavar="LETTERS", help="combine a, m, s, u, x in one argument")
     check.add_argument("--json", action="store_true", help="write one schema 1 JSON object")
     check.add_argument("--fail-on", choices=("polynomial", "exponential"), default="polynomial")
-    check.add_argument("--max-steps", metavar="N", help="per-run limit (measurement unavailable)")
+    check.add_argument("--max-steps", metavar="N", help="step budget per measurement run (default 500000)")
     check.add_argument("--no-color", action="store_true", help="use plain ASCII output")
     check.add_argument("--confirm", action="store_true",
                        help="also time the attack on this machine's re module")
@@ -124,7 +124,7 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
         value = options.max_steps
         if not (value.isascii() and value.isdecimal() and value.strip("0")):
             check.error("--max-steps requires a positive integer")
-        check.error("--max-steps requires measurement, unavailable in this build")
+        options.max_steps = int(value)
     return options
 
 
@@ -187,7 +187,7 @@ def _check(options: argparse.Namespace) -> int:
     except InputTooLarge as error:
         result = Verdict(error.pattern or "", options.mode, options.flags, REJECTED, error=error)
     else:
-        result = decide(pattern, options.flags, options.mode)
+        result = decide(pattern, options.flags, options.mode, options.max_steps)
     confirmation = None
     if options.confirm and result.error is None:
         from sisyphus.confirm import confirm

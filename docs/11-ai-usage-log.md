@@ -39,6 +39,7 @@ Times in UTC.
 | Sun 20 Dec, from 10:40 UTC, `scan` | Claude wrote `scan.py`, its report and CLI wiring, and `tests/test_scan.py` | Owner asked for scan next | Verdicts from the textbook corpus; lines and columns counted by hand in the test sources |
 | Sun 20 Dec, from 11:00 UTC, incident corpus | A Claude subagent fetched the commit patches and post-mortems and extracted the patterns by script; Claude re-fetched four patches to check them, wrote `corpus/incidents.json` and `tests/test_verdict_incidents.py` | Owner asked for incidents next | Patterns from primary sources with URLs; the test's expected value (never `LINEAR`) comes from the sources |
 | Sun 20 Dec, from 11:30 UTC, T15 | Claude diagnosed both misses, wrote `blocked_candidates`, the verdict fallback and their tests | Owner asked to investigate T15 | CPython timings on the blocked attack (about 3x per doubling) recorded in the regression test |
+| Sun 20 Dec, from 12:00 UTC, `--max-steps` and automaton size | Claude wrote both features and their tests | Owner said to continue until everything is finished | `--max-steps` tests check every run is within the budget; the automaton size test compares with `automaton.build_automaton` in each mode |
 
 ## Standing rules for AI use in this project
 

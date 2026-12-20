@@ -39,7 +39,7 @@ run the performance analysis. The status below and [README](README.md) describe 
 | | |
 |---|---|
 | Done | M0 to M4, each ahead of its target. M4's exit test passes: every textbook row gets its outcome, degree and reason |
-| In progress | `check` and the prompt run `verdict.decide` and print the attack; JSON carries the witness; `--confirm` works. `scan` works (`sisyphus/scan.py`). Incident corpus: 22 sourced entries (docs/10 section 11; T15: Stack Overflow fixed, urllib3 open). Left: `--max-steps`, automaton size in `explain`, import aliases (Tier 2). |
+| In progress | `check` and the prompt run `verdict.decide` and print the attack; JSON carries the witness; `--confirm` works. `scan` works (`sisyphus/scan.py`). Incident corpus: 22 sourced entries (docs/10 section 11; T15: Stack Overflow fixed, urllib3 open). `--max-steps` and automaton size in `explain` are built. Left: urllib3 (T15), import aliases (Tier 2). |
 | Branches | Work directly on `main` (the owner's instruction, 19 Dec). `main` is what judges clone and must stay green. `build/core` is kept at the end of M4 and is no longer used |
 | Head | see `git log -1` |
 | Suite | 1,340 tests with the terminal, playground and mutation runner. Run `python -m unittest`. The [recorded evidence](docs/evidence/validation.json) came from `python -m tools.evidence --deep`. |
