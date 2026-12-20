@@ -8,7 +8,7 @@ inventories and resolve every test name through unittest discovery.
 
 | ID | Claim | Tests |
 |---|---|---|
-| C-01 | Validation alone leaves cost unproven at either threshold | `tests.test_check.ArgumentTests.test_no_performance_result_cannot_be_reported_as_success` |
+| C-01 | An `UNPROVEN` verdict exits 3 at either threshold | `tests.test_check.ArgumentTests.test_no_performance_result_cannot_be_reported_as_success` |
 | C-02 | Syntax error caret, stderr and exit 2 | `tests.test_check.CheckCommandTests.test_syntax_error_goes_to_stderr_with_a_caret` |
 | C-03 | No-argument prompt, raw lines, commands and exit | `tests.test_cli.PromptTests.test_no_arguments_open_the_prompt_and_eof_exits_cleanly`, `tests.test_cli.PromptTests.test_help_raw_lines_mode_changes_and_quit`, `tests.test_cli.PromptTests.test_ctrl_c_is_clean_even_in_the_middle_of_reading_a_line` |
 | C-04 | One pattern source, preserved whitespace, one final newline removed and JSON rejections | `tests.test_check.CheckCommandTests.test_sources_preserve_the_same_pattern_including_spaces_and_backslashes`, `tests.test_pattern_input.PatternInputTests.test_only_one_line_ending_is_removed`, `tests.test_check.ArgumentTests.test_usage_errors_are_detected_before_any_input_is_read` |
@@ -28,6 +28,8 @@ inventories and resolve every test name through unittest discovery.
 | C-18 | Loopback playground with bounded UTF-8 input, source spans and the exact program | `tests.test_playground.ServerTests.test_command_announces_the_bound_address_and_closes_on_interrupt`, `tests.test_playground.ServerTests.test_only_the_three_embedded_assets_are_served`, `tests.test_playground.ServerTests.test_requests_preserve_bytes_and_escape_control_characters`, `tests.test_playground.ServerTests.test_rejects_oversize_invalid_and_foreign_requests_before_inspection`, `tests.test_playground.ServerTests.test_10001_characters_cannot_look_like_an_exact_limit_input`, `tests.test_playground.ServerTests.test_assets_use_text_nodes_and_keyboard_accessible_controls`, `tests.test_playground.InspectionTests.test_hand_compiled_group_uses_original_character_offsets`, `tests.test_playground.InspectionTests.test_editor_preserves_a_trailing_newline` |
 | C-19 | Python compiler comparison keeps the dialect rejection intact | `tests.test_playground.InspectionTests.test_host_syntax_comparison_preserves_all_four_dialect_rejections` |
 | C-20 | Fixed mutation sample, named failed assertions and the range boundary regression | `tests.test_mutate.MutationTests.test_single_substitution_cannot_drift_or_silently_do_nothing`, `tests.test_mutate.MutationTests.test_only_a_named_failure_counts_as_a_kill`, `tests.test_mutate.MutationTests.test_each_experiment_restores_the_source_even_on_failure`, `tests.test_mutate.MutationTests.test_sample_size_and_score_account_for_survivors`, `tests.test_explain.ExplainTests.test_exactly_four_intervals_still_print_in_full` |
+| C-21 | `check` reports the measured verdict with its attack and exits 1 for a vulnerable pattern | `tests.test_cli_verdicts.CheckVerdictTests.test_text_report_shows_the_attack`, `tests.test_verdict_textbook.TextbookCorpusTests.test_each_row_gets_its_verdict` |
+| C-22 | Polynomial, linear and `--fail-on`; JSON witness fields | `tests.test_cli_verdicts.CheckVerdictTests.test_trailing_whitespace_is_quadratic_and_fail_on_decides_the_exit`, `tests.test_cli_verdicts.CheckVerdictTests.test_unambiguous_pattern_is_linear`, `tests.test_cli_verdicts.CheckVerdictTests.test_nested_plus_is_exponential_with_its_witness` |
 
 ## Dialect exclusions
 

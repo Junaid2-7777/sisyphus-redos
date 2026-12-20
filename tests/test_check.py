@@ -178,11 +178,12 @@ class ArgumentTests(unittest.TestCase):
         for threshold in ("polynomial", "exponential"):
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
-                code = cli.main(["check", "--json", "--fail-on", threshold, "test"])
+                # (a+)+ unanchored is UNPROVEN, "no witness" (open question T1).
+                code = cli.main(["check", "--json", "--fail-on", threshold, "(a+)+"])
             data = json.loads(out.getvalue())
             self.assertEqual(code, 3)
             self.assertEqual(data["outcome"], "UNPROVEN")
-            self.assertIn("not evaluated", data["explanation"]["summary"])
+            self.assertIn("no witness", data["explanation"]["summary"])
             self.assertEqual(err.getvalue(), "")
 
     def test_usage_errors_are_detected_before_any_input_is_read(self):
@@ -211,7 +212,8 @@ class ArgumentTests(unittest.TestCase):
 
     def test_unexpected_exception_has_its_own_exit_and_no_private_detail(self):
         out, err = io.StringIO(), io.StringIO()
-        with patch.object(cli, "parse", side_effect=RuntimeError("private detail")):
+        # check parses through verdict.decide.
+        with patch("sisyphus.verdict.parse", side_effect=RuntimeError("private detail")):
             with redirect_stdout(out), redirect_stderr(err):
                 self.assertEqual(cli.main(["check", "abc"]), 70)
         self.assertEqual(out.getvalue(), "")

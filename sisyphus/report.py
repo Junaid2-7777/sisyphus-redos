@@ -7,6 +7,7 @@ reports offsets into the original input. Neither format prints generated inputs.
 from __future__ import annotations
 
 import json
+from typing import Optional
 
 from sisyphus import __version__
 from sisyphus.errors import error_to_json, escape_for_display, render_error
@@ -16,6 +17,33 @@ from sisyphus.verdict import Verdict
 
 def _display(value: str) -> str:
     return escape_for_display(value)[0]
+
+
+def witness_expression(result: Verdict) -> Optional[str]:
+    """The attack string as a Python expression in ``n``, ASCII only, or None."""
+    candidate = result.candidate
+    if candidate is None:
+        return None
+    parts = []
+    if candidate.prefix:
+        parts.append(ascii(candidate.prefix))
+    parts.append(ascii(candidate.pump) + " * n")
+    if candidate.suffix:
+        parts.append(ascii(candidate.suffix))
+    return " + ".join(parts)
+
+
+def _witness(result: Verdict) -> Optional[dict]:
+    candidate = result.candidate
+    if candidate is None:
+        return None
+    return {
+        "prefix": candidate.prefix,
+        "pumps": [candidate.pump],
+        "bridges": [],
+        "suffix": candidate.suffix,
+        "python": witness_expression(result),
+    }
 
 
 def render_text(result: Verdict, *, color: bool = False) -> str:
@@ -41,6 +69,9 @@ def render_text(result: Verdict, *, color: bool = False) -> str:
         lines.append("reason    " + _display(result.reason))
     if result.note:
         lines.append("note      " + _display(result.note))
+    expression = witness_expression(result)
+    if expression is not None:
+        lines.append("attack    " + expression)
     if result.measurements:
         lines.extend(("", "Reference matcher", "       n       length         steps"))
         for point in result.measurements:
@@ -64,7 +95,7 @@ def render_json(result: Verdict) -> str:
         "outcome": result.outcome,
         "degree": result.degree,
         "growth_ratio": result.growth_ratio,
-        "witness": None,
+        "witness": _witness(result),
         "measurements": [
             {"n": point.n, "length": point.length, "steps": point.steps}
             for point in result.measurements

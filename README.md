@@ -5,14 +5,15 @@
 [![Tests](https://github.com/Junaid2-7777/sisyphus-redos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Junaid2-7777/sisyphus-redos/actions/workflows/ci.yml)
 [Earlier validation demo (MP4)](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) · [Test evidence](docs/evidence/validation.json) · [Claims ledger](docs/CLAIMS.md)
 
-Sisyphus checks Python regular expressions and shows how they compile.
-Use `check` to locate a syntax error and `explain` to see the tree and
-instructions behind a valid pattern. [C-02] [C-12]
+Sisyphus decides whether a Python regular expression can be forced into
+catastrophic backtracking (ReDoS). `check` answers `LINEAR` only with a
+proof, `EXPONENTIAL` or `POLYNOMIAL` only with a measured input that shows
+the growth, and `UNPROVEN` with a reason otherwise. [C-21] It also locates
+syntax errors and `explain` shows the tree and instructions behind a valid
+pattern. [C-02] [C-12]
 
-**Scope of this build.** The CLI checks syntax, supported features and size.
-It does not evaluate backtracking cost. Every accepted pattern returns
-`UNPROVEN` with exit code 3 from `check`, so a successful parse gives no
-performance guarantee. [C-01]
+`UNPROVEN` exits 3 at either `--fail-on` threshold, so an inconclusive
+answer is never reported as success. [C-01]
 
 ## Run from a fresh clone
 
@@ -37,6 +38,35 @@ error: syntax: nothing to repeat
   a|*b
     ^ position 2
 ```
+
+### Find a slow pattern
+
+The attack is a Python expression in `n`: more pumps, more steps. The table
+is the reference matcher's step count at each `n`. A vulnerable pattern
+exits 1. [C-21]
+
+```console
+$ python -m sisyphus check "(a+)+$"
+pattern   (a+)+$
+mode      search
+verdict   EXPONENTIAL
+growth    ratio 4.19704
+attack    'aa' * n + 'b'
+
+Reference matcher
+       n       length         steps
+       1            3            88
+       2            5           412
+       3            7         1,744
+       4            9         7,108
+       5           11        28,600
+       6           13       114,604
+```
+
+`\s+$` in search mode is `POLYNOMIAL`, degree 2; with
+`--fail-on exponential` it exits 0. `^\w+@\w+\.com$` is `LINEAR` and exits
+0. `--json` adds the witness as `prefix`, `pumps`, `suffix` and a `python`
+expression. [C-22]
 
 ### Read the compiled pattern
 

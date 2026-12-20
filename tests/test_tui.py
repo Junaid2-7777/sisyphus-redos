@@ -66,7 +66,8 @@ class TuiTests(unittest.TestCase):
         self.assertTrue(result.stdout.startswith("SISYPHUS\n"))
         self.assertNotIn("\x1b", result.stdout + result.stderr)
         self.assertIn("mode      match", result.stdout)
-        self.assertIn("verdict   UNPROVEN", result.stdout)
+        # cat in match mode has one path per string: LINEAR (theory section 6).
+        self.assertIn("verdict   LINEAR", result.stdout)
         self.assertIn("unterminated character set", result.stderr)
 
     def test_tui_takes_no_patterns_or_check_options(self):

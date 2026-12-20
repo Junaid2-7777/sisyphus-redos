@@ -21,7 +21,7 @@ from sisyphus.explain import explain, listing
 from sisyphus.parser import ACCEPTED_FLAG_ARGUMENTS, parse
 from sisyphus.pattern_input import InputTooLarge, InvalidUTF8, read_pattern
 from sisyphus.program import build_program
-from sisyphus.verdict import EXPONENTIAL, LINEAR, POLYNOMIAL, REJECTED, UNPROVEN, Verdict
+from sisyphus.verdict import EXPONENTIAL, LINEAR, POLYNOMIAL, REJECTED, UNPROVEN, Verdict, decide
 
 EXIT_USAGE = 2
 MODES = ("search", "match", "fullmatch")
@@ -172,7 +172,7 @@ def _check(options: argparse.Namespace) -> int:
     except InputTooLarge as error:
         result = Verdict(error.pattern or "", options.mode, options.flags, REJECTED, error=error)
     else:
-        result = _validate(pattern, options.flags, options.mode)
+        result = decide(pattern, options.flags, options.mode)
     _write_result(result, options.json, options.no_color)
     return exit_code(result.outcome, options.fail_on)
 
@@ -198,7 +198,7 @@ def _prompt(*, no_color: bool = False) -> int:
         if line is None or line == ":quit":
             return 0
         if line == ":help":
-            print("Enter a raw pattern to check its syntax and size.")
+            print("Enter a raw pattern to check it.")
             print(f"{MODE_HELP}   select a mode (current: {mode})")
             print(":quit                     leave the prompt")
         elif line == ":mode" or line.startswith((":mode ", ":mode\t")):
@@ -209,7 +209,7 @@ def _prompt(*, no_color: bool = False) -> int:
             else:
                 _diagnostic(UsageError("use " + MODE_HELP))
         else:
-            _write_result(_validate(line, "", mode), no_color=no_color)
+            _write_result(decide(line, "", mode), no_color=no_color)
 
 
 def inspect_pattern(pattern: str) -> dict:

@@ -83,12 +83,9 @@ python -m sisyphus <command> [options]
 
 Analyse one pattern.
 
-**M5 progress.** The current command performs the syntax, dialect and compiled
-size checks. Rejections exit 2. Accepted syntax returns 3 with an explicit
-message that performance was not evaluated. The command cannot yet produce
-exit 0 or 1 for a pattern. It diagnoses invalid `--max-steps` values and
-reports that measurement is unavailable for a positive value. The remaining
-performance behavior below is the target for M5.
+**Status.** `check` and the prompt run the full decision procedure
+(`verdict.decide`) and print the witness. `--max-steps` is still diagnosed
+but not applied; `--confirm` is not built.
 
 ```
 python -m sisyphus check PATTERN
