@@ -678,6 +678,11 @@ reaches the pivot only after a retry, so it claims no total failure. `verdict` m
 these only in search mode, and only when every ordinary candidate ended without a fit,
 the total budget was not spent and no run was cut short.
 
+**Masked IDA fallback (T15).** `analyse` stops at the first EDA. If every candidate
+then ends without a fit (and the budget allows), `verdict.masked_candidates` calls
+`analyse(automaton, ida_only=True)` and measures the IDA candidates it yields; the
+predicted degree then comes from that IDA analysis.
+
 ### 5.7 Decision procedure (`verdict.py`)
 
 `decide(pattern, flags="", mode="search") -> Verdict`. `flags` and `mode` are assumed

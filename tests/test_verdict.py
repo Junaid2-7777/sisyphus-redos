@@ -331,10 +331,12 @@ class SelectionTests(VerdictTestCase):
     def decide_with(self, measurements):
         found = fake_candidates(len(measurements))
         measure = mock.Mock(side_effect=list(measurements))
-        # The T15 fallback is stubbed out: these tests choose among the given candidates.
+        # The T15 fallbacks are stubbed out: these tests choose among the given candidates.
         with mock.patch("sisyphus.verdict.candidates", return_value=found), mock.patch(
             "sisyphus.verdict.measure", measure
-        ), mock.patch("sisyphus.verdict.blocked_candidates", return_value=()):
+        ), mock.patch("sisyphus.verdict.blocked_candidates", return_value=()), mock.patch(
+            "sisyphus.verdict.masked_candidates", return_value=(None, ())
+        ):
             verdict = decide("(a+)+$")
         return verdict, found, measure
 
@@ -496,3 +498,24 @@ class FirstBranchMatchRegressionTests(unittest.TestCase):
                 verdict = decide(pattern)
                 self.assertEqual((verdict.outcome, verdict.degree), ("POLYNOMIAL", 2))
                 self.assertNotEqual(verdict.candidate.prefix, "")
+
+
+class MaskedIdaRegressionTests(unittest.TestCase):
+    """Open question T15, urllib3 (CVE-2021-33503, corpus/incidents.json). The analysis
+    finds an EDA in the IPv6 zone-ID part whose pump does not grow, and with an EDA
+    present it collected no IDA findings, so the '(.*)@' ambiguity the advisory
+    describes ("catastrophic backtracking" on many '@') was never tried. The advisory
+    is the source of the expected value: the pattern is vulnerable. CPython re.match
+    on 'a@' * n + '#' with re.S | re.U: 0.071, 0.269, 1.103 s at n = 1000, 2000, 4000,
+    about 4x per doubling."""
+
+    def test_urllib3_authority_regex_is_found_vulnerable(self) -> None:
+        import json
+        import os
+
+        path = os.path.join(os.path.dirname(__file__), os.pardir, "corpus", "incidents.json")
+        with open(path, encoding="utf-8") as stream:
+            entry = [e for e in json.load(stream) if e["what"].startswith("urllib3")][0]
+        verdict = decide(entry["pattern"], entry["flags"], entry["mode"])
+        self.assertIn(verdict.outcome, ("POLYNOMIAL", "EXPONENTIAL"))
+        self.assertIn("@", verdict.candidate.pump)

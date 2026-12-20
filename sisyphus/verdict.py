@@ -17,7 +17,7 @@ from typing import NamedTuple, Optional, Tuple
 
 from sisyphus import limits
 from sisyphus.alphabet import atoms
-from sisyphus.ambiguity import FINITE, POLYNOMIAL as POLYNOMIAL_T, analyse
+from sisyphus.ambiguity import EXPONENTIAL as EXPONENTIAL_T, FINITE, POLYNOMIAL as POLYNOMIAL_T, analyse
 from sisyphus.automaton import build_automaton
 from sisyphus.errors import AnalysisBudgetExceeded, PatternError
 from sisyphus.measure import (
@@ -99,10 +99,29 @@ def decide(pattern: str, flags: str = "", mode: str = "search",
             blocked = blocked_candidates(automaton, ambiguity, alphabet)
         except AnalysisBudgetExceeded:
             blocked = ()
-        extra, short, _ = _measure_all(exact, mode, blocked, budget, widened)
+        extra, short, out_of_total = _measure_all(exact, mode, blocked, budget, widened)
         if any(measurement.kind in fits for _, measurement in extra):
             measured = extra
+    if (ambiguity.kind == EXPONENTIAL_T and not short and not out_of_total
+            and not any(measurement.kind in fits for _, measurement in measured)):
+        hidden_degree, masked = masked_candidates(automaton, alphabet)
+        extra, short, _ = _measure_all(exact, mode, masked, budget, widened)
+        if any(measurement.kind in fits for _, measurement in extra):
+            measured = extra
+            predicted = hidden_degree + 1
     return _verdict(pattern, mode, flags, predicted, measured, short, unproven)
+
+
+def masked_candidates(automaton, alphabet) -> Tuple[Optional[int], Tuple[Candidate, ...]]:
+    """An EDA whose pump does not grow can hide a real IDA elsewhere (T15): the IDA
+    degree and its candidates, or (None, ()) if there is none or a limit is hit."""
+    try:
+        hidden = analyse(automaton, ida_only=True)
+        if hidden.kind != POLYNOMIAL_T:
+            return None, ()
+        return hidden.degree, candidates(automaton, hidden, alphabet)
+    except AnalysisBudgetExceeded:
+        return None, ()
 
 
 def _measure_all(exact, mode: str, found, budget: StepBudget, widened: Optional[int]):

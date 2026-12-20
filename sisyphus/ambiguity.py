@@ -64,8 +64,10 @@ class Ambiguity(NamedTuple):
     chain: Tuple[IdaFinding, ...]
 
 
-def analyse(automaton: Automaton) -> Ambiguity:
-    """Classify ``automaton``. Raises ``AnalysisBudgetExceeded`` past
+def analyse(automaton: Automaton, ida_only: bool = False) -> Ambiguity:
+    """Classify ``automaton``. With ``ida_only``, skip the EDA search and report the
+    IDA findings alone: the verdict asks for this when every EDA candidate failed to
+    grow (open question T15). Raises ``AnalysisBudgetExceeded`` past
     ``MAX_PAIR_NODES`` or ``MAX_TRIPLE_NODES`` explored product nodes,
     ``MAX_PRODUCT_STEPS`` search steps or ``MAX_CHARSET_WORK`` units of character set
     work."""
@@ -94,7 +96,7 @@ def analyse(automaton: Automaton) -> Ambiguity:
         [(target, label) for target, label in edges[state] if component_of[target] == home]
         for state, home in enumerate(component_of)
     ]
-    eda = _find_eda(inside, components, cyclic, intersect, reads)
+    eda = [] if ida_only else _find_eda(inside, components, cyclic, intersect, reads)
     if eda:
         return Ambiguity(EXPONENTIAL, None, tuple(eda), (), ())
 
