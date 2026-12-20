@@ -414,10 +414,12 @@ Before the first upload:
 
 ## 13. Terminal interface (tier 2)
 
-A full-screen terminal front end. It opens on a banner and then runs the same analysis
-as `check`. Tier 2: built only when tiers 1 and 1b are green, and removed completely if
-unfinished at the freeze (section 11, build schedule section 4). What the screen does
-beyond the banner, and how it is started, are open (question T10).
+The owner requested Tier 2 work on 20 December while performance and scanning
+remain incomplete. The validation preview includes `python -m sisyphus tui`.
+It opens on the banner and uses the same prompt and validation as `check`.
+Capable terminals switch to a temporary screen. Quit, EOF and Ctrl-C restore
+the previous screen. Redirection, a nonempty `NO_COLOR`, a dumb terminal
+or a failed console setup select plain ASCII output.
 
 **Banner.**
 
@@ -425,7 +427,7 @@ beyond the banner, and how it is started, are open (question T10).
   drawing itself 134, after a 16-column left margin), made only of the
   ASCII characters `space # % * + - . : = @`.
   Made by the owner with https://www.ascii-magic.com/ (open question Q10).
-- Below it, the word SISYPHUS in stylised letters, also ASCII. Not yet designed.
+- Below it, the word SISYPHUS in five-row ASCII lettering.
 - Colour: a yellow gradient.
 
 **Rules it must keep.**
@@ -445,8 +447,9 @@ beyond the banner, and how it is started, are open (question T10).
   `NO_COLOR` environment variable is present and not empty (https://no-color.org/, read
   19 December 2026), or when the console refuses virtual terminal mode. The banner is
   then printed as plain ASCII, which any code page can show.
-- **Narrow terminals.** 150 columns is wider than many terminals. A terminal narrower
-  than the banner gets a smaller form (T10), never a wrapped one.
+- **Narrow terminals.** The full logo needs 150 columns by 60 rows.
+  At least 47 columns by 9 rows gives the lettering alone. Smaller screens
+  get the plain word, or the initial when fewer than eight columns fit.
 - **No new answers.** The interface shows the same verdicts, witnesses and escaped attack
   strings as `check`, and leaves `check`, `scan`, the JSON output and the exit codes
   unchanged.

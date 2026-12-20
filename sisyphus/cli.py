@@ -71,6 +71,7 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
         version="sisyphus %s (Python %s)" % (__version__, platform.python_version()),
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("tui", allow_abbrev=False, help="open the full-screen prompt")
     listing = commands.add_parser(
         "explain", allow_abbrev=False, help="show the syntax tree and compiled program",
         description="Show the syntax tree and program without running the pattern.",
@@ -95,9 +96,8 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     # parser. Show the usage for the command the caller actually chose.
     options, extra = parser.parse_known_args(argv)
     if extra:
-        command = listing if options.command == "explain" else check
-        command.error("unrecognized arguments: " + " ".join(extra))
-    if options.command == "explain":
+        commands.choices[options.command].error("unrecognized arguments: " + " ".join(extra))
+    if options.command != "check":
         return options
     if (options.pattern is not None) + options.stdin + len(options.pattern_file) != 1:
         check.error("give exactly one of PATTERN, --stdin or --pattern-file FILE")
@@ -175,7 +175,7 @@ def _check(options: argparse.Namespace) -> int:
     return exit_code(result.outcome, options.fail_on)
 
 
-def _prompt() -> int:
+def _prompt(*, no_color: bool = False) -> int:
     mode = "search"
     print(f"sisyphus {__version__}  (type a regex, or :help, {MODE_HELP}, :quit)")
     # Each event is a separate bounded request. Never consume a second line
@@ -207,10 +207,11 @@ def _prompt() -> int:
             else:
                 _diagnostic(UsageError("use " + MODE_HELP))
         else:
-            _write_result(_validate(line, "", mode))
+            _write_result(_validate(line, "", mode), no_color=no_color)
 
 
 def _run(argv: Sequence[str]) -> int:
+    interactive = not argv
     try:
         if not argv:
             return _prompt()
@@ -219,6 +220,12 @@ def _run(argv: Sequence[str]) -> int:
         except SystemExit as exit_request:
             # argparse uses SystemExit for --help and --version as well as errors.
             return exit_request.code
+        if options.command == "tui":
+            from sisyphus.tui import screen
+
+            interactive = True
+            with screen() as color:
+                return _prompt(no_color=not color)
         if options.command == "explain":
             try:
                 print(explain(options.pattern))
@@ -229,7 +236,7 @@ def _run(argv: Sequence[str]) -> int:
         return _check(options)
     except KeyboardInterrupt:
         print()
-        return 130 if argv else 0
+        return 0 if interactive else 130
     except UsageError as error:
         _diagnostic(error)
         return EXIT_USAGE
