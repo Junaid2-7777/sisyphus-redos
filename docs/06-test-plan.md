@@ -446,17 +446,23 @@ GitHub Actions, on every push.
 | Python | 3.9, 3.10, 3.11, 3.12, 3.13, 3.14 |
 
 Steps: check out, set up Python, `python -m unittest`. No dependency installation step
-exists, which is itself the proof that none is needed. A second job runs the host
-confirmation tests and uploads the timing table as an artifact.
+exists. The host confirmation job and timing table are still planned.
 
 The README carries the CI badge.
 
 ## 11. Evidence in the README
 
-Numbers quoted in the README are produced by `tools/evidence.py`, which prints them from
-a real run: test count, fuzz iterations and seed, corpus sizes and outcome breakdown,
-`UNPROVEN` rate, code point comparisons, mutation kill rate. No number is typed in by
-hand. If a number looks worse than hoped, it is published as it is.
+Run `python -m tools.evidence --deep` for the suite plus an extended run of
+the three syntax and serialization streams in `tests.test_hostile_input`.
+Each stream starts at the base seed plus 500, 501 or 502. The extended
+totals include the streams' default prefixes. Do not add the default
+iteration counts a second time. The command reports the interpreter,
+test count, seed, format count, code points per class and completed
+comparisons as JSON. A failing or skipped test prevents publication.
+The command leaves test progress on standard error.
+
+There are no CLI performance outcome counts, incident totals or mutation
+scores in this evidence. Publish those only from actual runs.
 
 ## 12. Definition of done for the suite
 
