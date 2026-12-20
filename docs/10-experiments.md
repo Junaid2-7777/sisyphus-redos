@@ -238,3 +238,9 @@ So 16 of 22 are found vulnerable (73%) and the other 6 are outside the dialect a
 rejected by name. Before the two T15 fixes, the Stack Overflow and urllib3 patterns
 ended `UNPROVEN`, no witness.
 
+## 12. Verdict fuzzing (20 December 2026)
+
+`tests/test_fuzz.py` checks properties F6 to F10 on generated patterns, seed 20261220.
+The default run takes 30 patterns: 18 `LINEAR`, 10 `UNPROVEN`, 2 `EXPONENTIAL`. A deep
+run with `SISYPHUS_FUZZ=300` passed all 300 in 77 s on the development laptop.
+

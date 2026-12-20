@@ -42,6 +42,7 @@ Times in UTC.
 | Sun 20 Dec, from 12:00 UTC, `--max-steps` and automaton size | Claude wrote both features and their tests | Owner said to continue until everything is finished | `--max-steps` tests check every run is within the budget; the automaton size test compares with `automaton.build_automaton` in each mode |
 | Sun 20 Dec, from 12:15 UTC, urllib3 | Claude wrote the `ida_only` switch, `verdict.masked_candidates` and the regression test | Owner said to continue until everything is finished | Expected value from the advisory; CPython timings on the witness recorded in the test |
 | Sun 20 Dec, from 12:30 UTC, safe corpus and linear bound | Claude chose the 62 safe patterns and wrote each one's reason from the theory, wrote both tests and cleaned the stale docs | Owner said to continue until everything is finished | Expected `LINEAR` from the stated reasons; the bound uses the reference matcher, and is shown to fail on `\s+$` under search |
+| Sun 20 Dec, from 12:45 UTC, verdict fuzzing | Claude wrote `tests/test_fuzz.py` on the existing generator | Owner said to continue until everything is finished | Properties use the reference matcher and repeated runs, not recorded outputs |
 
 ## Standing rules for AI use in this project
 

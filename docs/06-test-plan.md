@@ -87,7 +87,7 @@ tests/
   test_json_schema.py
   test_scan.py
   test_determinism.py
-  test_fuzz.py                # planned. Existing seeded streams live with their tests
+  test_fuzz.py                # F6 to F10 on verdicts; F1 to F5 live with their tests
   test_claims_ledger.py
   test_evidence.py            # successful counts and reproducible syntax checks
   test_confirm.py             # host confirmation rule and a live CPython run
@@ -487,6 +487,6 @@ scores in this evidence. Publish those only from actual runs.
 - [ ] Every limit has a boundary test
 - [ ] Every hostile-input row in section 5 has a test
 - [x] Corpus: at least 15 sourced incidents (22, `corpus/incidents.json`), the textbook table, at least 60 safe patterns (62, `corpus/safe.json`)
-- [ ] Fuzz properties F1 to F10 run by default
+- [x] Fuzz properties F1 to F10 run by default (F6 to F10 in `tests/test_fuzz.py`, 30 patterns by default, `SISYPHUS_FUZZ` for more)
 - [x] Claims ledger test is green and README behaviour claims have markers
-- [ ] Default run is under 90 seconds on a laptop
+- [ ] Default run is under 90 seconds on a laptop (not met: 100 to 250 s on the development laptop on 20 Dec)
