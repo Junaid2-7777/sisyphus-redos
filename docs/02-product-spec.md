@@ -167,7 +167,7 @@ python -m sisyphus scan PATH [PATH ...]
 
 Options: `--json`, `--fail-on`, `--exclude GLOB` (repeatable), `--strict` (see exit codes).
 
-Tier 2 only: following `import re as r` and `from re import compile` aliases.
+Tier 2, built 20 December: `import re as r` and `from re import compile, M` aliases are followed. A name that the file also binds another way (assignment, `def`, argument, another import) is not followed, since it may not be `re`.
 
 ### 5.4 `explain`
 

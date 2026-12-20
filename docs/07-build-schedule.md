@@ -155,3 +155,4 @@ One line per session. Time in UTC.
 | Sun 20 Dec, from 12:15 UTC | Claude: T15 closed. urllib3 found `POLYNOMIAL` via a masked-IDA fallback (`analyse(ida_only=True)` when no EDA candidate fits). Incidents: 16 vulnerable, 6 rejected, 0 `UNPROVEN` |
 | Sun 20 Dec, from 12:30 UTC | Claude: safe corpus (62 patterns, each with the reason it is linear; all proved `LINEAR`) and the section 4.8 linear-bound test, which also must reject a quadratic. Stale 'planned' and 'validation preview' statements removed from the spec, test plan and handoff. Fresh clone of d4268b6: 1,372 tests OK. Claim C-26 |
 | Sun 20 Dec, from 12:45 UTC | Claude: verdict fuzz properties F6 to F10 (`tests/test_fuzz.py`); deep run of 300 patterns passed. Test plan checklist updated; the 90-second target is still not met |
+| Sun 20 Dec, from 13:00 UTC | Claude: `scan` follows `import re as r` and `from re import ...` aliases (Tier 2), dropping any name the file rebinds. Claim C-27 |

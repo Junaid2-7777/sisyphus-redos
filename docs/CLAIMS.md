@@ -34,6 +34,7 @@ inventories and resolve every test name through unittest discovery.
 | C-24 | `scan` finds constant regexes in `re` calls without running the code, lists dynamic ones and skips bad files with a reason | `tests.test_scan.ScanTests.test_finds_constant_patterns_dynamic_ones_and_bad_files`, `tests.test_scan.ScanTests.test_flags_adjacent_literals_and_keywords`, `tests.test_scan.ScanTests.test_strict_turns_unproven_into_exit_three` |
 | C-25 | No sourced incident is called `LINEAR`; rejections name their construct | `tests.test_verdict_incidents.IncidentCorpusTests.test_no_incident_is_called_linear`, `tests.test_verdict_incidents.IncidentCorpusTests.test_at_least_fifteen_sourced_entries` |
 | C-26 | Every safe-corpus pattern is proved `LINEAR`, and every `LINEAR` corpus verdict passes the linear-bound check | `tests.test_verdict_safe.SafeCorpusTests.test_every_entry_is_proved_linear`, `tests.test_linear_bound.LinearBoundTests.test_steps_grow_at_most_linearly`, `tests.test_linear_bound.LinearBoundTests.test_the_bound_rejects_a_quadratic_pattern` |
+| C-27 | `scan` follows `re` import aliases, but not a name the file rebinds | `tests.test_scan.ScanTests.test_import_aliases_are_followed`, `tests.test_scan.ScanTests.test_a_rebound_alias_is_not_guessed` |
 
 ## Dialect exclusions
 

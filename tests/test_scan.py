@@ -119,6 +119,33 @@ class ScanTests(unittest.TestCase):
         first = self.scan(self.root, "--json").stdout
         self.assertEqual(first, self.scan(self.root, "--json").stdout)
 
+    def test_import_aliases_are_followed(self) -> None:
+        # docs/02 section 5.3, Tier 2: `import re as r` and `from re import compile`.
+        write(self.root, "al.py",
+              "import re as r\n"
+              "from re import compile, search as find, DOTALL\n"
+              "r.compile('(a+)+$')\n"
+              "compile('ab')\n"
+              "find('a.b', s, DOTALL | r.M)\n")
+        _, data = self.scan_json(self.root)
+        rows = [(x["line"], x["call"], x["pattern"], x["flags"], x["outcome"])
+                for x in data["results"]]
+        self.assertEqual(rows, [
+            (3, "re.compile", "(a+)+$", "", "EXPONENTIAL"),
+            (4, "re.compile", "ab", "", "LINEAR"),
+            (5, "re.search", "a.b", "ms", data["results"][2]["outcome"]),
+        ])
+
+    def test_a_rebound_alias_is_not_guessed(self) -> None:
+        # The name is bound again elsewhere, so a call through it may not be re at all.
+        write(self.root, "rb.py",
+              "from re import compile\n"
+              "def compile(x):\n"
+              "    return x\n"
+              "compile('(a+)+$')\n")
+        _, data = self.scan_json(self.root)
+        self.assertEqual(data["results"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

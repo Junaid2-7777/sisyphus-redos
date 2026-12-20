@@ -13,7 +13,7 @@ import fnmatch
 import io
 import os
 import tokenize
-from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Dict, FrozenSet, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from sisyphus import limits
 from sisyphus.verdict import Verdict, decide
@@ -98,7 +98,51 @@ def python_files(roots: Sequence[str], excludes: Sequence[str]
     return files, missing, False
 
 
-def _flags(node: Optional[ast.expr]) -> Optional[str]:
+class _Names(NamedTuple):
+    """How ``re`` is reachable in one file: module names (``re`` or an ``import re as``
+    alias), and functions and flags imported by name with ``from re import``."""
+
+    modules: FrozenSet[str]
+    functions: Dict[str, str]
+    flags: Dict[str, str]
+
+
+def _names(tree: ast.AST) -> _Names:
+    """Aliases bound only by the import itself. A name bound any other way in the file
+    (assignment, def, class, argument, another import) may not be ``re``, so it is
+    dropped rather than guessed at."""
+    modules = {"re"}
+    functions: Dict[str, str] = {}
+    flags: Dict[str, str] = {}
+    other: Set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".")[0]
+                (modules.add if alias.name == "re" else other.add)(bound)
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                bound = alias.asname or alias.name
+                if node.module == "re" and alias.name in FLAGS_POSITION:
+                    functions[bound] = alias.name
+                elif node.module == "re" and alias.name in FLAG_LETTERS:
+                    flags[bound] = FLAG_LETTERS[alias.name]
+                else:
+                    other.add(bound)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            other.add(node.id)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            other.add(node.name)
+        elif isinstance(node, ast.arg):
+            other.add(node.arg)
+    return _Names(
+        frozenset(modules - other),
+        {name: target for name, target in functions.items() if name not in other},
+        {name: letter for name, letter in flags.items() if name not in other},
+    )
+
+
+def _flags(node: Optional[ast.expr], names: _Names) -> Optional[str]:
     """Flag letters of a constant expression over ``re`` names, or None."""
     if node is None:
         return ""
@@ -109,8 +153,10 @@ def _flags(node: Optional[ast.expr]) -> Optional[str]:
         if isinstance(part, ast.BinOp) and isinstance(part.op, ast.BitOr):
             pending.extend((part.left, part.right))
         elif (isinstance(part, ast.Attribute) and isinstance(part.value, ast.Name)
-              and part.value.id == "re" and part.attr in FLAG_LETTERS):
+              and part.value.id in names.modules and part.attr in FLAG_LETTERS):
             letters.add(FLAG_LETTERS[part.attr])
+        elif isinstance(part, ast.Name) and part.id in names.flags:
+            letters.add(names.flags[part.id])
         elif isinstance(part, ast.Constant) and part.value == 0 and type(part.value) is int:
             continue
         else:
@@ -154,16 +200,22 @@ def _sites(path: str, source: str) -> Tuple[List[Tuple[Site, str, str, str]], Li
     lines = source.encode("utf-8").splitlines() or [b""]
     constant: List[Tuple[Site, str, str, str]] = []
     dynamic: List[Site] = []
+    names = _names(tree)
     for node in ast.walk(tree):
-        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name) and node.func.value.id == "re"
-                and node.func.attr in FLAGS_POSITION):
+        if not isinstance(node, ast.Call):
             continue
-        name = node.func.attr
+        function = node.func
+        if (isinstance(function, ast.Attribute) and isinstance(function.value, ast.Name)
+                and function.value.id in names.modules and function.attr in FLAGS_POSITION):
+            name = function.attr
+        elif isinstance(function, ast.Name) and function.id in names.functions:
+            name = names.functions[function.id]
+        else:
+            continue
         site = Site(_display_path(path), node.lineno,
                     _column(lines, node.lineno, node.col_offset), "re." + name)
         pattern = _argument(node, 0, "pattern")
-        flags = _flags(_argument(node, FLAGS_POSITION[name], "flags"))
+        flags = _flags(_argument(node, FLAGS_POSITION[name], "flags"), names)
         if (isinstance(pattern, ast.Constant) and isinstance(pattern.value, str)
                 and flags is not None):
             constant.append((site, pattern.value, flags, MODE.get(name, "search")))

@@ -71,7 +71,8 @@ expression. [C-22]
 Scan a project with `python -m sisyphus scan PATH`. It parses `*.py`
 files with `ast` and never runs them, checks every constant pattern passed
 to an `re` function, and lists patterns built at run time as dynamic. Each
-finding is printed as `path:line:column` with its verdict. [C-24]
+finding is printed as `path:line:column` with its verdict. It follows
+`import re as r` and `from re import compile` aliases. [C-24] [C-27]
 
 The incident corpus holds 22 regexes copied from real advisories and
 outages, each with its source URL. None is called `LINEAR`; 16 are found
