@@ -71,8 +71,8 @@ Checked 20 December 2026. See the [working commands](../README.md),
 | M2 | Exact compiler, reference matcher, CPython differential checks | No change to the existing matcher in the interface work |
 | M3 | Automaton, ambiguity and path-count tests | No change to this stage in the interface work |
 | M4 | Internal decision modules and textbook fixtures | No change to this stage in the interface work |
-| M5 | Syntax and size checks, prompt, bounded UTF-8 input, text and JSON formatting, rejection and exit tests | Accepted patterns remain unevaluated. No live performance results, generated inputs or measurement options in the CLI |
-| M6 | Word boundaries, tree and program listings, claims inventory | Automaton size, source scanning, host confirmation and sourced incident corpus |
+| M5 | Syntax and size checks, prompt, bounded UTF-8 input, text and JSON formatting, rejection and exit tests | `--max-steps` is diagnosed but not applied |
+| M6 | Word boundaries, tree and program listings, claims inventory | Automaton size, source scanning and sourced incident corpus. Host confirmation (`--confirm`) is built |
 | M7 | README, preview recording, CI, validation evidence, 60 format examples, extended syntax comparisons | Performance-labelled corpus, performance statistics and complete fuzz coverage |
 | M8 | Clean Windows checkout and cross-platform CI rehearsal | Final freeze, entrant review, eligibility declarations, submission and receipt |
 | Tier 2 | Terminal interface, local browser playground, fixed [mutation sample](evidence/mutations.json) | Full dialect extensions, import-alias tracking and exact degree for multiple pumps |

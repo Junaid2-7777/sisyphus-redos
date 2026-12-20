@@ -84,8 +84,13 @@ python -m sisyphus <command> [options]
 Analyse one pattern.
 
 **Status.** `check` and the prompt run the full decision procedure
-(`verdict.decide`) and print the witness. `--max-steps` is still diagnosed
-but not applied; `--confirm` is not built.
+(`verdict.decide`) and print the witness. `--confirm` times the attack on
+the host `re` (section 10 of the theory). `--max-steps` is still diagnosed
+but not applied.
+
+With `--confirm`, the JSON `confirmation` key is
+`{"engine": "CPython 3.x.y", "runs": [{"n", "seconds", "timed_out"}], "reproduced": bool}`,
+and null for a verdict with no attack.
 
 ```
 python -m sisyphus check PATTERN

@@ -94,6 +94,8 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     check.add_argument("--fail-on", choices=("polynomial", "exponential"), default="polynomial")
     check.add_argument("--max-steps", metavar="N", help="per-run limit (measurement unavailable)")
     check.add_argument("--no-color", action="store_true", help="use plain ASCII output")
+    check.add_argument("--confirm", action="store_true",
+                       help="also time the attack on this machine's re module")
     # argparse normally reports extra arguments against the top-level
     # parser. Show the usage for the command the caller actually chose.
     options, extra = parser.parse_known_args(argv)
@@ -154,15 +156,16 @@ def _diagnostic(error: UsageError) -> None:
     print("error: " + escape_for_display(error.message)[0], file=sys.stderr)
 
 
-def _write_result(result: Verdict, as_json: bool = False, no_color: bool = False) -> None:
+def _write_result(result: Verdict, as_json: bool = False, no_color: bool = False,
+                  confirmation=None) -> None:
     if as_json:
-        print(report.render_json(result))
+        print(report.render_json(result, confirmation))
     else:
         color = (
             not no_color and "NO_COLOR" not in os.environ and sys.stdout.isatty()
             and os.environ.get("TERM", "").startswith(("xterm", "screen", "tmux"))
         )
-        print(report.render_text(result, color=color),
+        print(report.render_text(result, color=color, confirmation=confirmation),
               file=sys.stderr if result.error else sys.stdout)
 
 
@@ -173,7 +176,12 @@ def _check(options: argparse.Namespace) -> int:
         result = Verdict(error.pattern or "", options.mode, options.flags, REJECTED, error=error)
     else:
         result = decide(pattern, options.flags, options.mode)
-    _write_result(result, options.json, options.no_color)
+    confirmation = None
+    if options.confirm and result.error is None:
+        from sisyphus.confirm import confirm
+
+        confirmation = confirm(result)
+    _write_result(result, options.json, options.no_color, confirmation)
     return exit_code(result.outcome, options.fail_on)
 
 

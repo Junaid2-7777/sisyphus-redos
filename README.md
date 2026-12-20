@@ -68,6 +68,10 @@ Reference matcher
 0. `--json` adds the witness as `prefix`, `pumps`, `suffix` and a `python`
 expression. [C-22]
 
+Add `--confirm` to time the attack on this machine's own `re` module, each
+run in a child process with a 5 second timeout. The timings are reported as
+measurements and never change the verdict. [C-23]
+
 ### Read the compiled pattern
 
 The interval `[1,3)` covers the two letters inside the parentheses.

@@ -39,7 +39,7 @@ run the performance analysis. The status below and [README](README.md) describe 
 | | |
 |---|---|
 | Done | M0 to M4, each ahead of its target. M4's exit test passes: every textbook row gets its outcome, degree and reason |
-| In progress | M5 due Sun 20 Dec 17:00 UTC. The prompt, input validation and rejection paths work. Performance outcomes, measurement options and the full report remain incomplete. |
+| In progress | `check` and the prompt run `verdict.decide` and print the attack; JSON carries the witness; `--confirm` works. Left: `scan`, sourced incidents, `--max-steps`, automaton size in `explain`. |
 | Branches | Work directly on `main` (the owner's instruction, 19 Dec). `main` is what judges clone and must stay green. `build/core` is kept at the end of M4 and is no longer used |
 | Head | see `git log -1` |
 | Suite | 1,340 tests with the terminal, playground and mutation runner. Run `python -m unittest`. The [recorded evidence](docs/evidence/validation.json) came from `python -m tools.evidence --deep`. |
@@ -66,7 +66,7 @@ Modules built and tested:
 | `witness.py` | `candidates(automaton, ambiguity, atoms)` | Attack candidates `(prefix, pump, suffix)` per finding, total-failure suffix first, then fallbacks |
 | `measure.py` | `StepBudget`, `measure(program, mode, candidate, budget)`, `exponential_fit`, `polynomial_fit` | Runs a candidate on the matcher and classifies the step series |
 | `verdict.py` | `decide(pattern, flags="", mode="search") -> Verdict` | The decision procedure: `LINEAR`, `POLYNOMIAL`, `EXPONENTIAL`, `UNPROVEN` (with reason) or `REJECTED` |
-| `cli.py` | `main(argv)` | M5 in progress. The prompt and `check` validate syntax and size. An accepted pattern leaves performance unevaluated (exit 3 for `check`). No measurements run. |
+| `cli.py` | `main(argv)` | `check` and the prompt call `verdict.decide`; exit 0 LINEAR, 1 vulnerable (per `--fail-on`), 2 rejected, 3 UNPROVEN. `--confirm` calls `confirm.confirm`. |
 | `pattern_input.py` | `read_pattern` | Bounded strict UTF-8 input for a whole stream or one prompt line |
 | `report.py` | `render_text`, `render_json` | Presentation of supplied results. No generated inputs are displayed. |
 | `explain.py` | `explain(pattern)` | Character offsets and exact instruction listing. No automaton size or execution. |
@@ -173,7 +173,7 @@ The video shows `f19fbcc`. The later interface code at `7154aae` passed
 [all 18 jobs](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50608198026).
 Registration was confirmed. Project submission and entrant review remain open.
 
-M6 has no source scanner, host confirmation or sourced incident corpus.
+M6 has no source scanner or sourced incident corpus. Host confirmation is built.
 The format examples check matching semantics only. They do not meet the
 performance-labelled corpus target. The extended evidence run covers syntax
 and serialization only. Full performance evidence is outstanding.

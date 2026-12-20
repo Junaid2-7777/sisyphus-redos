@@ -46,7 +46,30 @@ def _witness(result: Verdict) -> Optional[dict]:
     }
 
 
-def render_text(result: Verdict, *, color: bool = False) -> str:
+def _confirmation_json(confirmation) -> Optional[dict]:
+    if confirmation is None:
+        return None
+    return {
+        "engine": confirmation.engine,
+        "runs": [{"n": run.n, "seconds": run.seconds, "timed_out": run.timed_out}
+                 for run in confirmation.runs],
+        "reproduced": confirmation.reproduced,
+    }
+
+
+def _confirmation_lines(confirmation) -> list:
+    lines = ["", "confirmed on this machine (%s)" % confirmation.engine]
+    for run in confirmation.runs:
+        timing = "timed out" if run.timed_out else "%.4f s" % run.seconds
+        lines.append("  n = %-6d %s" % (run.n, timing))
+    lines.append("  reproduced: " + ("yes" if confirmation.reproduced else "no"))
+    if not confirmation.reproduced:
+        lines.append("  The verdict holds for backtracking matchers in general; this engine")
+        lines.append("  did not show the growth within the time allowed.")
+    return lines
+
+
+def render_text(result: Verdict, *, color: bool = False, confirmation=None) -> str:
     """Return the human-readable report without a trailing newline."""
     if result.error is not None:
         return render_error(result.error, result.pattern)
@@ -76,10 +99,12 @@ def render_text(result: Verdict, *, color: bool = False) -> str:
         lines.extend(("", "Reference matcher", "       n       length         steps"))
         for point in result.measurements:
             lines.append(f"{point.n:8,d} {point.length:12,d} {point.steps:13,d}")
+    if confirmation is not None:
+        lines.extend(_confirmation_lines(confirmation))
     return "\n".join(lines)
 
 
-def render_json(result: Verdict) -> str:
+def render_json(result: Verdict, confirmation=None) -> str:
     """Preserve the field order of docs/02 section 8 on every outcome."""
     summary = " ".join(text for text in (result.reason, result.note) if text)
     # A result need not carry source positions. Never invent a span from its text.
@@ -102,6 +127,6 @@ def render_json(result: Verdict) -> str:
         ],
         "explanation": explanation,
         "error": error_to_json(result.error) if result.error is not None else None,
-        "confirmation": None,
+        "confirmation": _confirmation_json(confirmation),
     }
     return json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
