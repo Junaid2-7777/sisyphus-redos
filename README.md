@@ -2,25 +2,34 @@
 
 **Precision · Code Olympics Winter Championship 2026**
 
-Python 3.9+ · Standard library · [Test matrix](.github/workflows/ci.yml)
+[![Tests](https://github.com/Junaid2-7777/sisyphus-redos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Junaid2-7777/sisyphus-redos/actions/workflows/ci.yml)
+[Captioned demo (MP4)](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) · [Test evidence](docs/evidence/validation.json) · [Claims ledger](docs/CLAIMS.md)
 
-Sisyphus is a Python regular expression analyzer. This development build checks
-syntax, supported features and size limits. The command line has no performance
-assessment yet. A valid pattern therefore returns `UNPROVEN` and exit code 3.
-Treat that as an open question. [C-01]
+Sisyphus checks Python regular expressions and shows how they compile.
+Use `check` to locate a syntax error and `explain` to see the tree and
+instructions behind a valid pattern. [C-02] [C-12]
 
-## Run it
+**Scope of this build.** The CLI checks syntax, supported features and size.
+It does not evaluate backtracking cost. Every accepted pattern returns
+`UNPROVEN` with exit code 3 from `check`, so a successful parse gives no
+performance guarantee. [C-01]
 
-From the repository root, run the whole suite with one command.
+## Run from a fresh clone
+
+Use Python 3.9 or later. The program and tests use the standard library.
+On systems where Python is called `python3` or `py -3`, use that launcher.
 
 ```sh
+git clone https://github.com/Junaid2-7777/sisyphus-redos.git
+cd sisyphus-redos
+python -m sisyphus explain "(ab)"
 python -m unittest
 ```
 
-If your Python launcher is called `python3` or `py -3`, substitute it for `python`.
-To try a deliberate syntax error, run the following command. The asterisk
-has nothing to repeat. The caret points at character 2, counting from zero.
-The diagnostic goes to standard error and the command exits with code 2. [C-02]
+### Find an error
+
+The asterisk has nothing to repeat. The caret points to character 2,
+counting from zero. This diagnostic goes to standard error with exit 2. [C-02]
 
 ```console
 $ python -m sisyphus check "a|*b"
@@ -29,47 +38,97 @@ error: syntax: nothing to repeat
     ^ position 2
 ```
 
-Run `python -m sisyphus` to enter patterns without shell quoting. Use `:help`
-for the commands, `:mode match` to change the mode and `:quit` to leave. [C-03]
+### Read the compiled pattern
 
-For scripts, give `check` one positional pattern, `--stdin` or
-`--pattern-file FILE`. The last two read UTF-8 and remove one final line ending.
-Add `--json` to receive a single object on standard output, including for
-pattern rejections. [C-04]
+The interval `[1,3)` covers the two letters inside the parentheses.
+The two `SAVE` instructions record the ends of the capture. The last
+instruction counts toward the program size. A complete listing exits 0. [C-12]
+
+```console
+$ python -m sisyphus explain "(ab)"
+Syntax tree  [start, end) in characters
+[0,4) Capture 1
+  [1,3) Sequence
+    [1,2) Char 'a'
+    [2,3) Char 'b'
+
+Program  5 instructions
+0  SAVE 0
+1  CHAR 'a'
+2  CHAR 'b'
+3  SAVE 1
+4  MATCH
+```
+
+### Use the prompt or a script
+
+- Run `python -m sisyphus` to enter raw patterns. Use `:help` for commands,
+  `:mode match` to change the mode and `:quit` to leave. [C-03]
+- Give `check` one positional pattern, `--stdin` or `--pattern-file FILE`.
+  The last two read UTF-8 and remove one final line ending. Add `--json` for
+  one object on standard output, including for pattern rejections. [C-04]
+- A decoding failure goes to standard error even with `--json`. It reports
+  a byte offset. Regex diagnostics use character offsets. [C-06]
 
 ## Try the edge cases
 
-| Input | What to check |
+| Input | What the tests check |
 |---|---|
-| Empty | An empty file, an empty argument and empty stdin all give the empty pattern. [C-05] |
-| Malformed | An invalid UTF-8 sequence reports its byte offset. Regex errors use character offsets. [C-06] |
-| Huge | A bounded read stops before loading a large file in full. JSON uses `null` for the unavailable pattern. [C-07] |
-| Ambiguous | The tests compare tricky brackets, braces and numeric escapes with Python's regex compiler. [C-08] |
+| Empty | An empty argument, an empty file and empty stdin give the same pattern. [C-05] |
+| Malformed | A syntax error keeps its position across input sources. [C-04] |
+| Huge | A bounded read stops early. When the complete pattern is unavailable, JSON uses `null`. [C-07] |
+| Ambiguous | Brackets, braces and numeric escapes are checked against Python's regex compiler. [C-08] |
 
 ## Limits
 
-The input limits are 10,000 characters, 200 nested groups and 20,000 compiled
-instructions. A rejection names the limit reached. [C-09]
+The limits are 10,000 characters, 200 nested groups and 20,000 compiled
+instructions. Errors name the limit reached. [C-09]
 
-The [dialect](docs/03-regex-dialect.md) lists unsupported constructs, including
-backreferences, lookarounds, conditional groups, possessive quantifiers, atomic
-groups, scoped flags, case-insensitive matching and `\z`. [C-10]
-The performance report, measurement options and source scanning are incomplete.
-The [product spec](docs/02-product-spec.md) distinguishes the current build
-from the planned interface.
+The [dialect](docs/03-regex-dialect.md) excludes backreferences, lookahead,
+lookbehind, conditionals, possessive quantifiers, atomic groups, scoped flags,
+case-insensitive matching and `\z`. [C-10] The CLI takes text patterns.
+The source scanner, bytes patterns, performance assessments, host confirmation
+and automaton size display remain outside this preview. See the
+[product spec](docs/02-product-spec.md) for the intended interface.
 
-## Design and evidence
+## How to check the results
 
-The project separates parsing, compilation and presentation so that a formatting
-change can be tested with a hand-written result. The tests compare syntax with
-the running interpreter's `re.compile`, use independent instruction counts for
-size boundaries and compare output bytes across hash seeds. [C-11]
-See the [claims and tests](docs/CLAIMS.md) and [architecture](docs/05-architecture.md).
+The [recorded run](docs/evidence/validation.json) used CPython 3.14.7 and
+seed `20261219`. All 1,315 tests passed on each of the
+[18 CI configurations](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600079270). [C-15]
+
+| Check | Independent reference |
+|---|---|
+| Syntax and report encoding | 600,000 extended comparisons across printable, metacharacter and Unicode inputs. CPython supplies syntax results, with [documented exceptions](tests/support.py). [C-11] [C-15] |
+| Matching and captures | 60 [bounded formats](corpus/formats.json), each with a match and a near miss verified by `re.fullmatch`. [C-13] |
+| Character classes | All 1,114,112 code points for each of `\d`, `\s` and `\w` in Unicode and ASCII modes, compared with `re`. [C-14] |
+| Program and display | Hand-compiled instruction counts, fixed report records and byte comparisons across process hash seeds. [C-11] [C-12] |
+
+To repeat the suite and the extended syntax comparisons, run
+`python -m tools.evidence --deep`. It writes progress to standard error
+and the JSON record to standard output after all checks pass. [C-15]
+The [ledger test](tests/test_claims_ledger.py) resolves the claim markers
+in this README against the tests collected by `unittest`. [C-16]
+
+## Design decisions
+
+- Pattern positions refer to the original text so escaping a character for
+  display preserves the location of a diagnostic. [C-06] [C-12]
+- The parser and compiler have separate tests. The report renderer takes a
+  fixed result so a formatting change can be checked independently. [C-11]
+- Input size is bounded before compilation and the instruction count is
+  checked separately. A short pattern and a small program are different
+  constraints. [C-07] [C-09]
+
+See the [architecture](docs/05-architecture.md), [test plan](docs/06-test-plan.md)
+and [MIT license](LICENSE).
 
 ## AI use
 
 Junaid Ahamed chose the project and made the scope and interface decisions.
 Claude Code helped research the contest, plan the design and write most of the
-core code, tests and documentation. Codex wrote the command-line validation,
-prompt, report formatting, related tests and this README. The
-[AI usage log](docs/11-ai-usage-log.md) records the checks and remaining review.
+core code, tests and documentation. Codex wrote the CLI validation, prompt,
+report formatting, syntax listing, new tests, format examples, evidence tool
+and README, and prepared the captioned replay from a clean checkout. The
+[AI usage log](docs/11-ai-usage-log.md) records the checks and outstanding
+human review.

@@ -1,0 +1,14 @@
+{
+  "code_points_per_class": 1114112,
+  "deep_syntax": {
+    "metacharacters": 200000,
+    "printable": 200000,
+    "unicode": 200000
+  },
+  "deep_syntax_total": 600000,
+  "fullmatch_formats": 60,
+  "implementation": "CPython",
+  "passed": 1315,
+  "python": "3.14.7",
+  "seed": 20261219
+}
