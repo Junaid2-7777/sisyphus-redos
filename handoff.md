@@ -1,6 +1,6 @@
 # Handoff for the validation preview
 
-Updated Sat 19 Dec 2026 during M5. Work directly on `main`. The rules are in
+Updated Sun 20 Dec 2026 after the Tier 2 interface work. Work directly on `main`. The rules are in
 [AGENTS.md](AGENTS.md), and the
 specification is in [docs/](docs/README.md). Where this file and those disagree, they win.
 
@@ -42,9 +42,9 @@ run the performance analysis. The status below and [README](README.md) describe 
 | In progress | M5 due Sun 20 Dec 17:00 UTC. The prompt, input validation and rejection paths work. Performance outcomes, measurement options and the full report remain incomplete. |
 | Branches | Work directly on `main` (the owner's instruction, 19 Dec). `main` is what judges clone and must stay green. `build/core` is kept at the end of M4 and is no longer used |
 | Head | see `git log -1` |
-| Suite | 1,315 tests in the validation preview. Run `python -m unittest`. The [recorded evidence](docs/evidence/validation.json) came from `python -m tools.evidence --deep`. |
+| Suite | 1,340 tests with the terminal, playground and mutation runner. Run `python -m unittest`. The [recorded evidence](docs/evidence/validation.json) came from `python -m tools.evidence --deep`. |
 | CI | GitHub Actions, 18 cells (Windows, macOS, Linux x Python 3.9 to 3.14). Check the run for the exact pushed commit. |
-| Commits | all authored `Junaid2-7777` |
+| Commits | All interface commits use the local `Junaid2-7777` identity. The repository's initial commit predates this workflow. |
 
 Modules built and tested:
 
@@ -71,6 +71,9 @@ Modules built and tested:
 | `report.py` | `render_text`, `render_json` | Presentation of supplied results. No generated inputs are displayed. |
 | `explain.py` | `explain(pattern)` | Character offsets and exact instruction listing. No automaton size or execution. |
 | `tools/evidence.py` | `python -m tools.evidence --deep` | Suite count, interpreter, seed, bounded format count and extended syntax comparisons |
+| `tui.py` | `python -m sisyphus tui` | Responsive ASCII banner and a temporary terminal screen around the same prompt |
+| `playground.py` and `web/` | `python -m sisyphus playground` | Local source selection, syntax tree and program, with separate host compilation notes |
+| `tools/mutate.py` | `python -m tools.mutate` | A fixed sample of eight mutations in a temporary copy, with named detecting tests |
 
 Every analysis limit ends in `AnalysisBudgetExceeded`, which the decision procedure turns
 into `UNPROVEN (analysis budget)`. `ambiguity` never answers `"finite"` after a limit.
@@ -148,9 +151,9 @@ more points whose ratios are all at least 1.9 and settled.
   UTC.
 - **`tests/test_matcher_experiments.py`** skips three experiment rows on purpose
   (possessive, atomic, `(.*a){8}$`). That is not a gap to close by loosening budgets.
-- **Suite time.** See the [risk review](docs/09-risk-register.md). All 18
-  preview CI cells ran under 90 seconds. Windows runs varied and some went
-  over budget. No default iterations were reduced.
+- **Suite time.** See the [risk review](docs/09-risk-register.md). All 18 jobs passed at
+  `7154aae`. Three macOS cells and the Windows rehearsal took over 90 seconds.
+  The iteration counts and runtime target are unchanged.
 
 ## 5. After M4
 
@@ -166,7 +169,8 @@ The [README](README.md) describes the validation build. The [claims ledger](docs
 and `tests.test_claims_ledger` cover its markers, the dialect exclusions and
 the named limits. The [submission plan](docs/08-submission-plan.md) includes
 the actual form fields, a short description and a [public demo](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview).
-The code at `f19fbcc` passed [all 18 jobs](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600079270).
+The video shows `f19fbcc`. The later interface code at `7154aae` passed
+[all 18 jobs](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50608198026).
 Registration was confirmed. Project submission and entrant review remain open.
 
 M6 has no source scanner, host confirmation or sourced incident corpus.
@@ -174,9 +178,12 @@ The format examples check matching semantics only. They do not meet the
 performance-labelled corpus target. The extended evidence run covers syntax
 and serialization only. Full performance evidence is outstanding.
 
-Tier 2 ([docs/02](docs/02-product-spec.md) section 11) waits until tiers 1 and 1b are
-green. It now includes a terminal interface (docs/02 section 13, logo in
-[ascii-art.txt](ascii-art.txt), open details in T10). Publishing on PyPI as
+The owner explicitly requested Tier 2 on 20 December while the earlier
+milestones were still partial. The terminal, browser and mutation work is
+complete for the validation build. The four dialect exclusions remain
+in force. The browser can compare those rejections with the local Python
+compiler, without matching a subject. See the [milestone table](docs/README.md#status)
+for the remaining work. Publishing on PyPI as
 `sisyphus-redos` comes after the final submission (docs/02 section 12, Q9).
 
 The owner approved T11 on 19 Dec. With no arguments the prompt opens, covered

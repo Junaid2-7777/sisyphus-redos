@@ -109,3 +109,18 @@ A check of reachable file versions and commit messages for common key formats,
 home paths and email addresses flagged the organiser's public address in an
 earlier contest brief. The current brief links to the event site. No history
 was rewritten. These automated checks cannot certify the absence of secrets.
+
+## 10. Interface review (20 December 2026)
+
+| Risk | What was checked |
+|---|---|
+| U1, U4 | All [18 jobs at `7154aae`](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50608198026) passed 1,340 tests each. A clean Windows clone exercised the new commands, including a request to the local playground. |
+| U3 | Test times in those jobs ranged from 33.815 s to 123.052 s. The three macOS jobs on Python 3.9 to 3.11 exceeded 90 seconds. The clean Windows suite took 129.795 s before extended syntax checks. Runtime remains an open risk. |
+| S2 | The owner requested Tier 2 before all earlier milestones were green. The added interfaces use validation only. The local compiler note never changes an unsupported result. |
+
+A desktop check found the editor decoration overlapping long text. It is now
+hidden for long or non-ASCII input. The browser also stopped counting before
+checking whether extra characters remained. The fix compares consumed UTF-16
+units with the full input. The editor was verified at 9,999, 10,000 and
+10,001 non-BMP characters. The mutation report covers eight presentation and
+input changes only. Both the original survivor and the rerun are recorded.
