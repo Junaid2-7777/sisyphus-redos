@@ -32,6 +32,7 @@ inventories and resolve every test name through unittest discovery.
 | C-22 | Polynomial, linear and `--fail-on`; JSON witness fields | `tests.test_cli_verdicts.CheckVerdictTests.test_trailing_whitespace_is_quadratic_and_fail_on_decides_the_exit`, `tests.test_cli_verdicts.CheckVerdictTests.test_unambiguous_pattern_is_linear`, `tests.test_cli_verdicts.CheckVerdictTests.test_nested_plus_is_exponential_with_its_witness` |
 | C-23 | `--confirm` times the attack on the host `re` in a child process and never changes the verdict | `tests.test_confirm.LiveConfirmationTests.test_nested_plus_slows_cpython_on_this_machine`, `tests.test_confirm.ReproducedRuleTests.test_exponential_needs_three_intervals_of_at_least_one_point_five`, `tests.test_confirm.LiveConfirmationTests.test_check_json_carries_the_confirmation_only_when_asked` |
 | C-24 | `scan` finds constant regexes in `re` calls without running the code, lists dynamic ones and skips bad files with a reason | `tests.test_scan.ScanTests.test_finds_constant_patterns_dynamic_ones_and_bad_files`, `tests.test_scan.ScanTests.test_flags_adjacent_literals_and_keywords`, `tests.test_scan.ScanTests.test_strict_turns_unproven_into_exit_three` |
+| C-25 | No sourced incident is called `LINEAR`; rejections name their construct | `tests.test_verdict_incidents.IncidentCorpusTests.test_no_incident_is_called_linear`, `tests.test_verdict_incidents.IncidentCorpusTests.test_at_least_fifteen_sourced_entries` |
 
 ## Dialect exclusions
 

@@ -1,0 +1,200 @@
+[
+  {
+    "what": "CPython difflib.IS_LINE_JUNK default pattern, CVE-2018-1061 / bpo-32981, fixed March 2018.",
+    "pattern": "\\s*#?\\s*$",
+    "mode": "match",
+    "flags": "",
+    "source": "https://github.com/python/cpython/commit/0e6c8ee2358a2e23117501826c008842acb835ac.patch",
+    "checked": "2026-12-20",
+    "note": "Compiled .match bound as default arg; called as pat(line) (verified in parent-commit Lib/difflib.py). CVE id confirmed from the commit message and NVD."
+  },
+  {
+    "what": "CPython poplib.POP3.apop timestamp regex, CVE-2018-1060 / bpo-32981, fixed March 2018.",
+    "pattern": "\\+OK.*(<[^>]+>)",
+    "mode": "match",
+    "flags": "a",
+    "source": "https://github.com/python/cpython/commit/0e6c8ee2358a2e23117501826c008842acb835ac.patch",
+    "checked": "2026-12-20",
+    "note": "Bytes pattern in the source; checked as a str pattern with re.ASCII, which gives the same character classes. BYTES pattern (br'...'). Called as self.timestamp.match(self.welcome) in the parent-commit file."
+  },
+  {
+    "what": "CPython http.cookiejar LOOSE_HTTP_DATE_RE (used by http2time), bpo-38804, fixed November 2019.",
+    "pattern": "^\n    (\\d\\d?)            # day\n       (?:\\s+|[-\\/])\n    (\\w+)              # month\n        (?:\\s+|[-\\/])\n    (\\d+)              # year\n    (?:\n          (?:\\s+|:)    # separator before clock\n       (\\d\\d?):(\\d\\d)  # hour:min\n       (?::(\\d\\d))?    # optional seconds\n    )?                 # optional clock\n       \\s*\n    ([-+]?\\d{2,4}|(?![APap][Mm]\\b)[A-Za-z]+)? # timezone\n       \\s*\n    (?:\\(\\w+\\))?       # ASCII representation of timezone in parens.\n       \\s*$",
+    "mode": "search",
+    "flags": "ax",
+    "source": "https://github.com/python/cpython/commit/1b779bfb8593739b11cbb988ef82a883ec9d077e.patch",
+    "checked": "2026-12-20",
+    "note": "Verbose pattern spanning lines 204-220 of the parent-commit file; the pattern value includes newlines, indentation and # comments, which re.X ignores. Extracted with ast.literal_eval of the raw triple-quoted literal. Called as LOOSE_HTTP_DATE_RE.search(text). No CVE id verified for bpo-38804."
+  },
+  {
+    "what": "CPython http.cookiejar ISO_DATE_RE (used by iso2time), fixed in the same bpo-38804 commit, November 2019.",
+    "pattern": "^\n    (\\d{4})              # year\n       [-\\/]?\n    (\\d\\d?)              # numerical month\n       [-\\/]?\n    (\\d\\d?)              # day\n   (?:\n         (?:\\s+|[-:Tt])  # separator before clock\n      (\\d\\d?):?(\\d\\d)    # hour:min\n      (?::?(\\d\\d(?:\\.\\d*)?))?  # optional seconds (and fractional)\n   )?                    # optional clock\n      \\s*\n   ([-+]?\\d\\d?:?(:?\\d\\d)?\n    |Z|z)?               # timezone  (Z is \"zero meridian\", i.e. GMT)\n      \\s*$",
+    "mode": "search",
+    "flags": "ax",
+    "source": "https://github.com/python/cpython/commit/1b779bfb8593739b11cbb988ef82a883ec9d077e.patch",
+    "checked": "2026-12-20",
+    "note": "Same commit as LOOSE_HTTP_DATE_RE; the commit's test says it guards against quadratic behaviour. Source writes the flag as 're. ASCII' (stray space, verbatim). Called as ISO_DATE_RE.search(text)."
+  },
+  {
+    "what": "CPython urllib.request.AbstractBasicAuthHandler.rx, CVE-2020-8492 / bpo-39503, fixed April 2020.",
+    "pattern": "(?:.*,)*[ \t]*([^ \t]+)[ \t]+realm=([\"']?)([^\"']*)\\2",
+    "mode": "search",
+    "flags": "i",
+    "source": "https://github.com/python/cpython/commit/0b297d4ff1c0e4480ad33acae793fbaf4bf015b4.patch",
+    "checked": "2026-12-20",
+    "note": "Two adjacent non-raw string literals: '\\t' becomes a real TAB character (3 occurrences, shown as \\t in this JSON) and '\\\\2' becomes the backreference \\2. Contains a backreference. Called as AbstractBasicAuthHandler.rx.search(authreq)."
+  },
+  {
+    "what": "CPython urllib.request.AbstractBasicAuthHandler.rx (second fix, quadratic), CVE-2021-3733 / bpo-43075, fixed April 2021.",
+    "pattern": "(?:^|,)[ \t]*([^ \t]+)[ \t]+realm=([\"']?)([^\"']*)\\2",
+    "mode": "search",
+    "flags": "i",
+    "source": "https://github.com/python/cpython/commit/7215d1ae25525c92b026166f9d5cac85fb1defe1.patch",
+    "checked": "2026-12-20",
+    "note": "Concatenation of 5 non-raw literals with interleaved comments; TABs are real TAB characters; \\2 is a backreference. Called via rx.finditer(header) (counted as search). CVE id confirmed via NVD, which cites this commit."
+  },
+  {
+    "what": "CPython tarfile pax header hdrcharset regex, CVE-2024-6232 / gh-121285, fixed August 2024.",
+    "pattern": "\\d+ hdrcharset=([^\\n]+)\\n",
+    "mode": "search",
+    "flags": "a",
+    "source": "https://github.com/python/cpython/commit/34ddb64d088dd7ccc321f6103d23153256caa5d4.patch",
+    "checked": "2026-12-20",
+    "note": "Bytes pattern in the source; checked as a str pattern with re.ASCII, which gives the same character classes. BYTES pattern; called as re.search(..., buf). The same commit also removed regex = re.compile(br\"(\\d+) ([^=]+)=\") used as regex.match(buf, pos) in a loop; NVD says 'Regular expressions' (plural) without saying which one backtracks, so the hdrcharset one is chosen here because it is the one used with search. CVE id confirmed via NVD."
+  },
+  {
+    "what": "CPython importlib.metadata EntryPoint.pattern, bpo-46474, fixed January 2022.",
+    "pattern": "(?P<module>[\\w.]+)\\s*(:\\s*(?P<attr>[\\w.]+))?\\s*(?P<extras>\\[.*\\])?\\s*$",
+    "mode": "match",
+    "flags": "",
+    "source": "https://github.com/python/cpython/commit/51c3e28c8a163e58dc753765e3cc51d5a717e70d.patch",
+    "checked": "2026-12-20",
+    "note": "Three adjacent raw literals, concatenated. Called as self.pattern.match(self.value). Filed as a Library (not Security) NEWS entry; no CVE."
+  },
+  {
+    "what": "CPython configparser RawConfigParser.OPTCRE, gh-146333 (labelled type-security), fixed April 2026.",
+    "pattern": "\n        (?P<option>.*?)                    # very permissive!\n        \\s*(?P<vi>=|:)\\s*              # any number of space/tab,\n                                           # followed by any of the\n                                           # allowed delimiters,\n                                           # followed by any space/tab\n        (?P<value>.*)$                     # everything up to eol\n        ",
+    "mode": "match",
+    "flags": "x",
+    "source": "https://github.com/python/cpython/commit/7e0a0be4097f9d29d66fe23f5af86f18a34ed7dd.patch",
+    "checked": "2026-12-20",
+    "note": "Built by _OPT_TMPL.format(delim=\"=|:\"); computed by ast.literal_eval of _OPT_TMPL then str.format. Verbose pattern: value includes newlines, indentation and comments. Used as self._optcre.match(line.clean) (default delimiters select OPTCRE). OPTCRE_NV (allow_no_value=True) has the same '(?P<option>.*?)\\s*' prefix and was fixed in the same commit. No CVE id verified."
+  },
+  {
+    "what": "CPython ftplib.parse227 PASV reply regex, quadratic, gh-162867, fixed 8 December 2026.",
+    "pattern": "(\\d+),(\\d+),(\\d+),(\\d+),(\\d+),(\\d+)",
+    "mode": "search",
+    "flags": "a",
+    "source": "https://github.com/python/cpython/commit/c2b2b9c5e834e3d1b9b8f42c5a3dad005241a377.patch",
+    "checked": "2026-12-20",
+    "note": "Called as _227_re.search(resp). Issue is labelled performance (not type-security) and its NEWS entry is under Library; no CVE. The commit message describes the cost as quadratic."
+  },
+  {
+    "what": "Stack Overflow outage of 20 July 2016 (post-mortem on stackstatus.net).",
+    "pattern": "^[\\s\\u200c]+|[\\s\\u200c]+$",
+    "mode": "search",
+    "flags": "",
+    "source": "https://web.archive.org/web/20160723041904id_/http://stackstatus.net:80/post/147710624694/outage-postmortem-july-20-2016",
+    "checked": "2026-12-20",
+    "note": "NOT Python: .NET regex. The post-mortem gives the pattern in a <code> element (source_line is that HTML, verbatim). \\u200c is a .NET escape; Python re (3.3+ str patterns) accepts \\u200c with the same meaning (ZERO WIDTH NON-JOINER). The post also gives a 'simplified version ... that exposes the same issue': \\s+$ . Mode is search (it is a trim used on arbitrary text)."
+  },
+  {
+    "what": "Cloudflare global outage of 2 July 2019, caused by a WAF XSS rule regex.",
+    "pattern": "(?:(?:\\\"|'|\\]|\\}|\\\\|\\d|(?:nan|infinity|true|false|null|undefined|symbol|math)|\\`|\\-|\\+)+[)]*;?((?:\\s|-|~|!|{}|\\|\\||\\+)*.*(?:.*=.*)))",
+    "mode": "search",
+    "flags": "",
+    "source": "https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/",
+    "checked": "2026-12-20",
+    "note": "NOT Python: Cloudflare WAF (PCRE-style engine). Pattern is the blog's <code> text with HTML entities decoded (&quot; -> \", &#39; -> '). The blog names .*(?:.*=.*) as the critical part. In Python re, \\` \\\" \\- are accepted identity escapes and {} is a literal. Mode: search (WAF rule applied anywhere in the request)."
+  },
+  {
+    "what": "Pygments AtomsLexer (archetype.py) float rule, CVE-2021-27291 / GHSA-pq64-v7f5-gqh8; fix commit dated 11 Jan 2021.",
+    "pattern": "[+-]?(\\d+)*\\.\\d+%?",
+    "mode": "match",
+    "flags": "m",
+    "source": "https://github.com/pygments/pygments/commit/2e7e8c4a7b318f4032493773732754e418279a14.patch",
+    "checked": "2026-12-20",
+    "note": "A RegexLexer token rule: compiled in pygments/lexer.py as re.compile(regex, rflags).match and called rexmatch(text, pos), i.e. match anchored at the current position, tried at many positions. AtomsLexer sets no flags, so RegexLexer's default flags = re.MULTILINE applies. The same commit fixed other lexers (factor, jvm, matlab, objective, templates, varnish)."
+  },
+  {
+    "what": "sqlparse StripComments filter, CVE-2021-32839 / GHSA-p5w8-wqhj-9hhf; fix commit dated 7 Sep 2021.",
+    "pattern": "((\\r\\n|\\r|\\n)+) *$",
+    "mode": "search",
+    "flags": "",
+    "source": "https://github.com/andialbrecht/sqlparse/commit/8238a9e450ed1524e40cb3a8b0b3c00606903aeb.patch",
+    "checked": "2026-12-20",
+    "note": "Called as re.search(r'...', token.value) in sqlparse/filters/others.py."
+  },
+  {
+    "what": "sqlparse SQL_REGEX single-quoted string rule, CVE-2023-30608 / GHSA-rrm6-wvj7-cwh2; fix commit dated 20 Mar 2023.",
+    "pattern": "'(''|\\\\\\\\|\\\\'|[^'])*'",
+    "mode": "match",
+    "flags": "iu",
+    "source": "https://github.com/andialbrecht/sqlparse/commit/c457abd5f097dd13fb21543381e7cfafe7d31cfb.patch",
+    "checked": "2026-12-20",
+    "note": "Entry in the SQL_REGEX list; lexer compiles each as re.compile(rx, FLAGS).match with FLAGS = re.IGNORECASE | re.UNICODE and calls rexmatch(text, pos). The same commit fixed the double-quoted twin on the next source line: r'\"(\"\"|\\\\\\\\|\\\\\"|[^\"])*\"' (raw literal)."
+  },
+  {
+    "what": "urllib3 URL authority parser SUBAUTHORITY_RE, CVE-2021-33503 / GHSA-q2q7-5pp4-w6pg; fix commit dated 26 May 2021.",
+    "pattern": "^(?:(.*)@)?((?:[^\\[\\]%:/?#]|%[a-fA-F0-9]{2})*|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}|\\[(?:(?:[0-9A-Fa-f]{1,4}:){6}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:[0-9]{1,3}\\.){3}[0-9]{1,3})|::(?:[0-9A-Fa-f]{1,4}:){5}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:[0-9]{1,3}\\.){3}[0-9]{1,3})|(?:[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){4}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:[0-9]{1,3}\\.){3}[0-9]{1,3})|(?:(?:[0-9A-Fa-f]{1,4}:)?[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){3}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:[0-9]{1,3}\\.){3}[0-9]{1,3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,2}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){2}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:[0-9]{1,3}\\.){3}[0-9]{1,3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,3}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}:(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:[0-9]{1,3}\\.){3}[0-9]{1,3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,4}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:[0-9]{1,3}\\.){3}[0-9]{1,3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,5}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}|(?:(?:[0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{1,4})?::)(?:(?:%25|%)(?:[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._!\\-~]|%[a-fA-F0-9]{2})+)?\\])(?::([0-9]{0,5}))?$",
+    "mode": "match",
+    "flags": "su",
+    "source": "https://github.com/urllib3/urllib3/commit/2d4a3fee6de2fa45eb82169361918f759269b4ec.patch",
+    "checked": "2026-12-20",
+    "note": "Built dynamically from IPV4_PAT, HEX_PAT, LS32_PAT, _variations, IPV6_PAT, ZONE_ID_PAT, IPV6_ADDRZ_PAT, REG_NAME_PAT with str.format, %-formatting, join and +. Final value computed by executing lines 28-70 of the parent-commit url.py (pure string operations) on CPython 3.14.7. Called as SUBAUTHORITY_RE.match(authority). Advisory title: catastrophic backtracking with many '@' characters."
+  },
+  {
+    "what": "Jinja2 urlize _punctuation_re, CVE-2020-28493 / GHSA-g3rq-g295-4j3m; fix commit dated 31 Jan 2021.",
+    "pattern": "^(?P<lead>(?:\\(|<|\\&lt;)*)(?P<middle>.*?)(?P<trail>(?:\\.|,|\\)|>|\\\n|\\&gt;)*)$",
+    "mode": "match",
+    "flags": "",
+    "source": "https://github.com/pallets/jinja/commit/15ef8f09b659f9100610583938005a7a10472d4d.patch",
+    "checked": "2026-12-20",
+    "note": "Built with %-formatting and re.escape. Final value computed by executing the assignment on CPython 3.14.7: re.escape output is version-dependent (3.7+ escapes only special characters, so '&lt;' -> '\\&lt;' and the newline -> backslash + real NEWLINE; Python <= 3.6 escaped every non-alphanumeric). All versions match the same strings. Called as _punctuation_re.match(word)."
+  },
+  {
+    "what": "Black lines_with_leading_tabs_expanded FIRST_NON_WHITESPACE_RE, CVE-2024-21503 / GHSA-fj7x-q9j7-g6q6; fix commit dated 15 Mar 2024.",
+    "pattern": "\\s*\\t+\\s*(\\S)",
+    "mode": "match",
+    "flags": "",
+    "source": "https://github.com/psf/black/commit/f00093672628d212b8965a8993cee8bedf5fe9b8.patch",
+    "checked": "2026-12-20",
+    "note": "Called as FIRST_NON_WHITESPACE_RE.match(line)."
+  },
+  {
+    "what": "NLTK comparative_sents corpus reader KEYWORD regex, CVE-2021-3828 / GHSA-2ww3-fxvq-293j; fix commit dated 25 Sep 2021.",
+    "pattern": "\\((?!.*\\()(.*)\\)$",
+    "mode": "search",
+    "flags": "",
+    "source": "https://github.com/nltk/nltk/commit/277711ab1dec729e626b27aab6fa35ea5efbd7e6.patch",
+    "checked": "2026-12-20",
+    "note": "Called as KEYWORD.findall(line) (counted as search). Contains a negative lookahead (?!.*\\(), which some analysers will reject."
+  },
+  {
+    "what": "python-multipart parse_options_header OPTION_RE (Content-Type header), CVE-2024-24762 / GHSA-2jv5-9r88-3w3p; fix commit dated 3 Feb 2024.",
+    "pattern": "(?:;|^)\\s*([^\\(\\)<>@,;:\\\\\"/\\[\\]\\?=\\{\\}\\ \\\t]+)\\s*=\\s*((?:[^\\(\\)<>@,;:\\\\\"/\\[\\]\\?=\\{\\}\\ \\\t]+|\"(?:\\\\.|[^\"])*\"))",
+    "mode": "search",
+    "flags": "a",
+    "source": "https://github.com/Kludex/python-multipart/commit/20f0ef6b4e4caf7d69a667c54dff57fe467109a4.patch",
+    "checked": "2026-12-20",
+    "note": "Bytes pattern in the source; checked as a str pattern with re.ASCII, which gives the same character classes. BYTES pattern built from SPECIAL_CHARS = re.escape(b'...'), QUOTED_STR, VALUE_STR by concatenation; computed by executing lines 69-74 on CPython 3.14.7. re.escape output is version-dependent (3.7+: escapes ()[]{}? space TAB and backslash only; the escaped space is backslash+SPACE and the escaped tab is backslash+real TAB). Called via OPTION_RE.finditer(rest) (search). The fix replaced the regex with the stdlib email header parser."
+  },
+  {
+    "what": "Django urlize/urlizetrunc simple_email_re, CVE-2018-7536 / GHSA-r28v-mw67-m5p9; fix commit dated 24 Feb 2018.",
+    "pattern": "^\\S+@\\S+\\.\\S+$",
+    "mode": "match",
+    "flags": "",
+    "source": "https://github.com/django/django/commit/1ca63a66ef3163149ad822701273e8a1844192c2.patch",
+    "checked": "2026-12-20",
+    "note": "Called as simple_email_re.match(middle) in django/utils/html.py (1.8.x branch commit)."
+  },
+  {
+    "what": "setuptools package_index REL regex (HTML rel= links), CVE-2022-40897 / GHSA-r9hx-vwmv-q579; fix commit dated 4 Nov 2022.",
+    "pattern": "<([^>]*\\srel\\s*=\\s*['\"]?([^'\">]+)[^>]*)>",
+    "mode": "search",
+    "flags": "i",
+    "source": "https://github.com/pypa/setuptools/commit/43a9c9bfa6aa626ec2a22540bea28d2ca77964be.patch",
+    "checked": "2026-12-20",
+    "note": "Called via REL.finditer(page) (search). Raw triple-quoted literal."
+  }
+]

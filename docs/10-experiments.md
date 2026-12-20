@@ -218,3 +218,23 @@ the settling rule: `(a+)+$` 4.08, 4.02, 4.01, 4.00; `(a|aa)+$` 4.36, 4.27, 4.25;
 `(a|b|ab)*$` 2.33, 2.18, 2.10, 2.06; `(a+)+b|a*c` 3.89, 3.89, 3.95. All settle within 5%
 at a ratio of 2 or more.
 
+## 11. Sourced incident corpus (20 December 2026)
+
+`corpus/incidents.json` holds 22 patterns, each copied from the fixing commit's patch
+or the vendor's post-mortem named in its `source` field: 12 from CPython's standard
+library, 8 from Python packages with advisories, and the Stack Overflow (2016, .NET)
+and Cloudflare (2019, WAF) outages. Four of the patches were re-fetched independently and
+show the same removed line. Bytes patterns are checked as str patterns with `re.ASCII`.
+
+Outcomes of `decide` in the mode each incident used (none is `LINEAR`):
+
+| Outcome | Count | Entries |
+|---|---|---|
+| `EXPONENTIAL` | 3 | pygments float rule, sqlparse StripComments, python-multipart |
+| `POLYNOMIAL` | 11 | difflib, poplib, cookiejar ISO date, tarfile, importlib.metadata (3), configparser, ftplib, Cloudflare (4), jinja urlize, black (3), Django urlize (3); degree 2 unless shown |
+| `REJECTED` | 6 | `IGNORECASE` flag: both urllib.request realm regexes, sqlparse strings, setuptools; lookahead: cookiejar loose date, nltk |
+| `UNPROVEN`, no witness | 2 | Stack Overflow trim `^[\s\u200c]+\|[\s\u200c]+$`, urllib3 authority (open question T15) |
+
+So 14 of 22 are found vulnerable (64%), 6 are outside the dialect and are rejected by
+name, and 2 are misses that the tool reports as `UNPROVEN` rather than as safe.
+

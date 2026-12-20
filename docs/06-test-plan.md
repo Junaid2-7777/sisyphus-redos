@@ -488,7 +488,7 @@ scores in this evidence. Publish those only from actual runs.
 - [ ] Every row of the dialect tables has a test
 - [ ] Every limit has a boundary test
 - [ ] Every hostile-input row in section 5 has a test
-- [ ] Corpus: at least 15 sourced incidents, the textbook table, at least 60 safe patterns
+- [ ] Corpus: at least 15 sourced incidents (done: 22, `corpus/incidents.json`), the textbook table, at least 60 safe patterns
 - [ ] Fuzz properties F1 to F10 run by default
 - [x] Claims ledger test is green and README behaviour claims have markers
 - [ ] Default run is under 90 seconds on a laptop
