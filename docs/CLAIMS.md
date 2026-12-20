@@ -33,6 +33,7 @@ inventories and resolve every test name through unittest discovery.
 | C-23 | `--confirm` times the attack on the host `re` in a child process and never changes the verdict | `tests.test_confirm.LiveConfirmationTests.test_nested_plus_slows_cpython_on_this_machine`, `tests.test_confirm.ReproducedRuleTests.test_exponential_needs_three_intervals_of_at_least_one_point_five`, `tests.test_confirm.LiveConfirmationTests.test_check_json_carries_the_confirmation_only_when_asked` |
 | C-24 | `scan` finds constant regexes in `re` calls without running the code, lists dynamic ones and skips bad files with a reason | `tests.test_scan.ScanTests.test_finds_constant_patterns_dynamic_ones_and_bad_files`, `tests.test_scan.ScanTests.test_flags_adjacent_literals_and_keywords`, `tests.test_scan.ScanTests.test_strict_turns_unproven_into_exit_three` |
 | C-25 | No sourced incident is called `LINEAR`; rejections name their construct | `tests.test_verdict_incidents.IncidentCorpusTests.test_no_incident_is_called_linear`, `tests.test_verdict_incidents.IncidentCorpusTests.test_at_least_fifteen_sourced_entries` |
+| C-26 | Every safe-corpus pattern is proved `LINEAR`, and every `LINEAR` corpus verdict passes the linear-bound check | `tests.test_verdict_safe.SafeCorpusTests.test_every_entry_is_proved_linear`, `tests.test_linear_bound.LinearBoundTests.test_steps_grow_at_most_linearly`, `tests.test_linear_bound.LinearBoundTests.test_the_bound_rejects_a_quadratic_pattern` |
 
 ## Dialect exclusions
 

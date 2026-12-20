@@ -41,7 +41,7 @@ Optional runs:
 | `python -m tools.evidence --deep` | Repeats the suite and runs the validation comparisons from section 11 | Minutes |
 
 On Windows set environment variables with `set` or PowerShell's `$env:` syntax first.
-Host confirmation remains planned.
+Host confirmation is `tests/test_confirm.py`.
 
 ## 3. Test modules
 
@@ -70,10 +70,10 @@ tests/
   test_measure.py               # step budget, series, exponential and polynomial fits
   test_verdict.py               # the decision procedure on small cases
   test_verdict_textbook.py      # corpus/textbook.json
-  test_verdict_incidents.py     # planned
-  test_verdict_safe.py          # planned
+  test_verdict_incidents.py     # corpus/incidents.json: never LINEAR
+  test_verdict_safe.py          # corpus/safe.json: all LINEAR
   test_formats.py               # fullmatch examples and capture spans against CPython
-  test_linear_bound.py          # planned
+  test_linear_bound.py          # section 4.8 on every LINEAR corpus entry
   test_limits.py
   test_hostile_input.py
   test_pattern_input.py       # UTF-8, line endings, bounded reads and EOF
@@ -85,12 +85,12 @@ tests/
   test_explain.py             # syntax tree spans and exact instruction listing
   test_report.py              # text formatting and exit statuses for fixed results
   test_json_schema.py
-  test_scan.py                # planned
+  test_scan.py
   test_determinism.py
   test_fuzz.py                # planned. Existing seeded streams live with their tests
   test_claims_ledger.py
   test_evidence.py            # successful counts and reproducible syntax checks
-  test_host_confirmation.py   # planned
+  test_confirm.py             # host confirmation rule and a live CPython run
 ```
 
 ## 4. What each layer tests
@@ -250,10 +250,8 @@ ordering, and exit codes with and without `--strict`.
 
 ## 5. Hostile input
 
-The tables are targets for the intended tool. In the validation preview,
-accepted patterns including empty input give `UNPROVEN` and exit 3 through
-`check`. Scanner, measurement and performance assertions in this section
-remain targets. See the [current commands](../README.md).
+`check` runs the full decision procedure, so an accepted pattern gets a verdict;
+the empty pattern is `LINEAR`. See the [current commands](../README.md).
 
 The brief names four kinds of judge input. Each has its own group in
 `test_hostile_input.py`, and the README lists them under the same four headings.
@@ -464,7 +462,7 @@ GitHub Actions, on every push.
 | Python | 3.9, 3.10, 3.11, 3.12, 3.13, 3.14 |
 
 Steps: check out, set up Python, `python -m unittest`. No dependency installation step
-exists. The host confirmation job and timing table are still planned.
+exists. Host confirmation runs inside the suite (`tests/test_confirm.py`); there is no separate timing job.
 
 The README carries the CI badge.
 
@@ -488,7 +486,7 @@ scores in this evidence. Publish those only from actual runs.
 - [ ] Every row of the dialect tables has a test
 - [ ] Every limit has a boundary test
 - [ ] Every hostile-input row in section 5 has a test
-- [ ] Corpus: at least 15 sourced incidents (done: 22, `corpus/incidents.json`), the textbook table, at least 60 safe patterns
+- [x] Corpus: at least 15 sourced incidents (22, `corpus/incidents.json`), the textbook table, at least 60 safe patterns (62, `corpus/safe.json`)
 - [ ] Fuzz properties F1 to F10 run by default
 - [x] Claims ledger test is green and README behaviour claims have markers
 - [ ] Default run is under 90 seconds on a laptop

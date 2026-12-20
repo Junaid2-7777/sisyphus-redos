@@ -78,6 +78,11 @@ outages, each with its source URL. None is called `LINEAR`; 16 are found
 vulnerable and 6 use constructs outside the dialect and are rejected by
 name. [C-25]
 
+The safe corpus holds 62 patterns that must be `LINEAR`, among them
+shapes that naive checkers flag, such as `(a+b)+` and `(\w+\.)*\w+`. All
+62 are proved linear, and each is also measured at lengths n and 4n on the
+reference matcher. [C-26]
+
 Add `--confirm` to time the attack on this machine's own `re` module, each
 run in a child process with a 5 second timeout. The timings are reported as
 measurements and never change the verdict. [C-23]

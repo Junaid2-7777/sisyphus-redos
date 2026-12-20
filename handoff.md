@@ -1,4 +1,4 @@
-# Handoff for the validation preview
+# Handoff
 
 Updated Sun 20 Dec 2026 after the Tier 2 interface work. Work directly on `main`. The rules are in
 [AGENTS.md](AGENTS.md), and the
@@ -143,8 +143,8 @@ more points whose ratios are all at least 1.9 and settled.
 - **Input validation belongs to `cli.py`.** `parse` raises a plain `ValueError` for a flag
   letter outside `aimsux`, and the matcher and automaton raise `ValueError` for a bad
   mode. Validate both before calling them, or they surface as internal errors.
-- **Two "scanners".** `sisyphus/scanner.py` is the parser's lexer. The planned `scan`
-  command goes in a new `scan.py`.
+- **Two "scanners".** `sisyphus/scanner.py` is the parser's lexer. The `scan`
+  command lives in `scan.py`.
 - **`sisyphus/__init__.py`** has only `__version__`. docs/05 plans a public `check()`
   there; nothing provides it yet.
 - **Timestamps.** `git log` shows IST (+05:30); docs/07 section 8 and docs/11 are in
@@ -174,9 +174,10 @@ The video shows `f19fbcc`. The later interface code at `7154aae` passed
 Registration was confirmed. Project submission and entrant review remain open.
 
 `scan`, host confirmation and the sourced incident corpus are built.
-The format examples check matching semantics only. They do not meet the
-performance-labelled corpus target. The extended evidence run covers syntax
-and serialization only. Full performance evidence is outstanding.
+Performance evidence: `corpus/incidents.json` (22 sourced, 16 found vulnerable, 6
+rejected by name), `corpus/safe.json` (62, all `LINEAR`, each checked by the
+linear-bound test) and the textbook corpus. The format examples check matching
+semantics only.
 
 The owner explicitly requested Tier 2 on 20 December while the earlier
 milestones were still partial. The terminal, browser and mutation work is

@@ -54,9 +54,9 @@ Every pattern ends in exactly one of these.
 | `REJECTED: unsupported` | Valid Python regex using a construct Sisyphus does not model | Construct name, position |
 | `REJECTED: too large` | A limit on the pattern itself was hit: length, group nesting depth or compiled program size | Which limit, the value reached and the maximum |
 
-The table describes the intended analysis. In the current CLI every accepted
-pattern is unevaluated. The planned README metric is the `UNPROVEN` rate on
-the test corpus once performance is assessed. Keep it distinct from `LINEAR`.
+`check`, the prompt and `scan` report these outcomes from `verdict.decide`. On the
+sourced incident corpus none is `UNPROVEN` and none `LINEAR` (docs/10 section 11); on
+the safe corpus all 62 are `LINEAR`. Keep `UNPROVEN` distinct from `LINEAR`.
 
 ## 4. Match modes
 
@@ -420,9 +420,8 @@ Before the first upload:
 
 ## 13. Terminal interface (tier 2)
 
-The owner requested Tier 2 work on 20 December while performance and scanning
-remain incomplete. The validation preview includes `python -m sisyphus tui`.
-It opens on the banner and uses the same prompt and validation as `check`.
+The owner requested Tier 2 work on 20 December. `python -m sisyphus tui`
+opens on the banner and uses the same prompt and verdicts as `check`.
 Capable terminals switch to a temporary screen. Quit, EOF and Ctrl-C restore
 the previous screen. Redirection, a nonempty `NO_COLOR`, a dumb terminal
 or a failed console setup select plain ASCII output.
