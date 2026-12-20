@@ -1,8 +1,10 @@
 # README claims
 
-This starting ledger covers the [M5 README](../README.md). Each identifier
-points to tests collected by `python -m unittest`. The full limit and dialect
-inventory and automated ledger check belong to M6.
+Each C identifier appears in the [README](../README.md). Internal rows
+track the [dialect exclusions](03-regex-dialect.md#4-rejected-as-unsupported)
+and [work limits](../sisyphus/limits.py), including components outside the
+CLI. Run `python -m unittest tests.test_claims_ledger` to check both
+inventories and resolve every test name through unittest discovery.
 
 | ID | Claim | Tests |
 |---|---|---|
@@ -17,3 +19,44 @@ inventory and automated ledger check belong to M6.
 | C-09 | Character, group depth and exact program size boundaries | `tests.test_limits.InputLimitTests.test_length_is_counted_in_characters`, `tests.test_limits.InputLimitTests.test_first_excess_group_is_at_offset_200`, `tests.test_limits.InputLimitTests.test_exact_program_size_includes_the_final_match` |
 | C-10 | Unsupported constructs named in the README | `tests.test_parser_rejects.UnsupportedFeatureTests.test_numbered_backreference`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_positive_lookahead`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_negative_lookahead`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_positive_lookbehind`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_negative_lookbehind`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_conditional_group_by_number`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_possessive_plus`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_atomic_group`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_scoped_flag_other_than_ignorecase`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_inline_ignorecase`, `tests.test_parser_rejects.UnsupportedFeatureTests.test_backslash_z` |
 | C-11 | Fixed report records, syntax oracle, hand-counted sizes and deterministic bytes | `tests.test_json_schema.SchemaTests.test_measurements_are_ordered_numbers_not_display_strings`, `tests.test_hostile_input.MalformedInputTests.test_seeded_printable_metacharacter_and_unicode_input`, `tests.test_limits.InputLimitTests.test_exact_program_size_includes_the_final_match`, `tests.test_determinism.DeterminismTests.test_both_streams_are_identical_across_interpreters_with_different_hash_seeds` |
+
+## Dialect exclusions
+
+| ID | Claim | Tests |
+|---|---|---|
+| D-01 | internal `backreference` | `tests.test_parser_rejects.UnsupportedFeatureTests.test_numbered_backreference` |
+| D-02 | internal `lookahead` | `tests.test_parser_rejects.UnsupportedFeatureTests.test_positive_lookahead` |
+| D-03 | internal `lookbehind` | `tests.test_parser_rejects.UnsupportedFeatureTests.test_positive_lookbehind` |
+| D-04 | internal `conditional group` | `tests.test_parser_rejects.UnsupportedFeatureTests.test_conditional_group_by_number` |
+| D-05 | internal `possessive quantifier` | `tests.test_parser_rejects.UnsupportedFeatureTests.test_possessive_plus` |
+| D-06 | internal `atomic group` | `tests.test_parser_rejects.UnsupportedFeatureTests.test_atomic_group` |
+| D-07 | internal `IGNORECASE flag` | `tests.test_parser_rejects.UnsupportedFeatureTests.test_inline_ignorecase` |
+| D-08 | internal `scoped flags` | `tests.test_parser_rejects.UnsupportedFeatureTests.test_scoped_flag_other_than_ignorecase` |
+| D-09 | internal `\z escape` | `tests.test_parser_rejects.UnsupportedFeatureTests.test_backslash_z` |
+| D-10 | internal `bytes pattern` diagnostic only. No source scanning in this build | `tests.test_errors.UnsupportedHintTests.test_hint_phrases_for_each_rejected_feature` |
+
+## Work limits
+
+| ID | Claim | Tests |
+|---|---|---|
+| L-01 | internal `MAX_PATTERN_LENGTH` | `tests.test_limits.InputLimitTests.test_length_is_counted_in_characters` |
+| L-02 | internal `MAX_NESTING_DEPTH` | `tests.test_limits.InputLimitTests.test_first_excess_group_is_at_offset_200` |
+| L-03 | internal `MAX_PROGRAM_SIZE` | `tests.test_limits.InputLimitTests.test_exact_program_size_includes_the_final_match` |
+| L-04 | internal `MAX_COUNTED_COPIES` | `tests.test_program_analysis.NullableOverBudgetTests.test_nullable_body_at_exactly_the_budget_is_written_out` |
+| L-05 | internal `MAX_AUTOMATON_STATES` | `tests.test_automaton.LimitTests.test_states_over_the_limit_raise` |
+| L-06 | internal `MAX_PAIR_NODES` | `tests.test_ambiguity.TestBudget.test_pair_product_one_node_over_budget_raises` |
+| L-07 | internal `MAX_TRIPLE_NODES` | `tests.test_ambiguity.TestBudget.test_triple_product_over_budget_raises_instead_of_finite` |
+| L-08 | internal `MAX_PRODUCT_STEPS` | `tests.test_ambiguity.TestBudget.test_product_steps_exactly_at_budget_complete` |
+| L-09 | internal `MAX_TRANSITION_CHECKS` | `tests.test_automaton.LimitTests.test_wide_alternation_under_a_star_stops_on_transition_checks` |
+| L-10 | internal `MAX_CHARSET_WORK` | `tests.test_budget.SetOperationsTests.test_work_past_the_budget_raises` |
+| L-11 | internal `MAX_CACHED_INTERVALS` | `tests.test_budget.SetOperationsTests.test_nothing_more_is_remembered_past_the_cache_limit` |
+| L-12 | internal `MAX_STEPS_PER_RUN` | `tests.test_measure.StepBudgetTests.test_run_at_limit_leaves_only_the_remainder` |
+| L-13 | internal `MAX_TOTAL_STEPS` | `tests.test_measure.StepBudgetTests.test_one_over_total_is_refused_even_within_run_limit` |
+| L-14 | internal `MAX_EPSILON_PATHS` | `tests.test_automaton.LimitTests.test_epsilon_paths_at_the_limit_build` |
+| L-15 | internal `MAX_EPSILON_STEPS` | `tests.test_automaton.LimitTests.test_epsilon_steps_count_every_dispatched_instruction` |
+| L-16 | internal `MAX_CANDIDATES` | `tests.test_witness.TestOrder.test_at_most_max_candidates_after_dropping_duplicates` |
+| L-17 | internal `MAX_ALPHABET_ATOMS` | `tests.test_alphabet.TestBudget.test_one_atom_over_the_limit_raises` |
+| L-18 | internal `MAX_SET_SEARCH_STEPS` | `tests.test_paths.TestSearchSteps.test_cost_counts_every_atom` |
+| L-19 | internal `MAX_LINEAR_PATHS` | `tests.test_paths.TestCap.test_linear_paths_limit_on_both_sides` |
+| L-20 | internal `MAX_ATTACK_LENGTH` | `tests.test_measure.MeasureTests.test_attack_length_limit_ends_the_polynomial_series` |
+| L-21 | internal `MAX_SCAN_FILE_BYTES` constant only. No source scanning in this build | `tests.test_errors.LimitsTests.test_limit_values_match_the_spec_table` |
