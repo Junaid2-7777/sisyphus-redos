@@ -171,6 +171,13 @@ the automaton. For debugging and for curious readers.
 python -m sisyphus explain PATTERN
 ```
 
+**Current build.** The tree and exact instruction listing are available.
+Tree spans are zero-based character offsets with an exclusive end. Ranges
+use inclusive endpoints. Sets larger than four intervals show their interval
+count. Program addresses start at zero. Exit 0 means the listing was printed,
+and 2 means a usage or pattern error. This command does not run the pattern.
+The analysis automaton size remains outside the listing.
+
 ### 5.5 Global
 
 `--version` prints the version and the Python version. `--help` on any command prints

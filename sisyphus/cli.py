@@ -17,6 +17,7 @@ from typing import BinaryIO, NoReturn, Sequence
 
 from sisyphus import __version__, report
 from sisyphus.errors import PatternError, UsageError, escape_for_display, render_error
+from sisyphus.explain import explain
 from sisyphus.parser import ACCEPTED_FLAG_ARGUMENTS, parse
 from sisyphus.pattern_input import InputTooLarge, InvalidUTF8, read_pattern
 from sisyphus.program import build_program
@@ -69,7 +70,12 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
         action="version",
         version="sisyphus %s (Python %s)" % (__version__, platform.python_version()),
     )
-    commands = parser.add_subparsers(required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    listing = commands.add_parser(
+        "explain", allow_abbrev=False, help="show the syntax tree and compiled program",
+        description="Show the syntax tree and program without running the pattern.",
+    )
+    listing.add_argument("pattern", metavar="PATTERN", help="use -- before a leading dash")
     check = commands.add_parser(
         "check", allow_abbrev=False, help="validate one pattern",
         description="Supply one pattern. Performance is not evaluated in this build.",
@@ -85,7 +91,14 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     check.add_argument("--fail-on", choices=("polynomial", "exponential"), default="polynomial")
     check.add_argument("--max-steps", metavar="N", help="per-run limit (measurement unavailable)")
     check.add_argument("--no-color", action="store_true", help="use plain ASCII output")
-    options = parser.parse_args(argv)
+    # argparse normally reports extra arguments against the top-level
+    # parser. Show the usage for the command the caller actually chose.
+    options, extra = parser.parse_known_args(argv)
+    if extra:
+        command = listing if options.command == "explain" else check
+        command.error("unrecognized arguments: " + " ".join(extra))
+    if options.command == "explain":
+        return options
     if (options.pattern is not None) + options.stdin + len(options.pattern_file) != 1:
         check.error("give exactly one of PATTERN, --stdin or --pattern-file FILE")
     if len(options.flags) > 1:
@@ -206,6 +219,13 @@ def _run(argv: Sequence[str]) -> int:
         except SystemExit as exit_request:
             # argparse uses SystemExit for --help and --version as well as errors.
             return exit_request.code
+        if options.command == "explain":
+            try:
+                print(explain(options.pattern))
+            except PatternError as error:
+                print(render_error(error, options.pattern), file=sys.stderr)
+                return EXIT_USAGE
+            return 0
         return _check(options)
     except KeyboardInterrupt:
         print()
