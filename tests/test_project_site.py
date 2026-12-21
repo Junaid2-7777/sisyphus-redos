@@ -54,6 +54,15 @@ class ProjectSiteTests(unittest.TestCase):
         self.assertTrue(any(a.get("class") == "curtain" for a in page.attributes("div")))
         self.assertNotIn("sessionStorage", (SITE / "index.html").read_text(encoding="utf-8"))
 
+    def test_footer_artwork_starts_before_scrolling(self):
+        # Jumping to the end during a slow load left a blank band above the credits.
+        for route in PAGES:
+            with self.subTest(route=route):
+                images = Page(route).attributes("img")
+                horizon, = [image for image in images if image.get("class") == "horizon"]
+                self.assertNotEqual(horizon.get("loading"), "lazy")
+                self.assertEqual(horizon.get("fetchpriority"), "low")
+
     def test_slow_stylesheet_cannot_delay_the_transition_opt_in(self):
         # A delayed CSS response aborted transitions when entering the docs in Chrome.
         # Both pages must opt in before the first render, including a cold cache.

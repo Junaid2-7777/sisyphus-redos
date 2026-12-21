@@ -491,7 +491,6 @@ footer .i-up-right { width: .9em; height: .9em; margin-left: 4px; color: var(--g
 }
 
 /* The entrance belongs to a fresh homepage document, never a route change. */
-.curtain { display: none }
 .entering .curtain {
   position: fixed;
   inset: 0;
@@ -627,7 +626,11 @@ dialog::backdrop { background: #031934bd }
   aside { position: static; display: flex; flex-wrap: wrap; gap: 0 20px; border-bottom: 1px solid var(--line); padding-bottom: 20px }
   aside strong { width: 100%; margin-bottom: 6px }
 }
+@media (scripting: none) {
+  header { background-color: #092f57 }
+}
 @media (max-width: 850px) and (scripting: none) {
+  :root { scroll-padding-top: 122px }
   header { margin-bottom: 0; background: #044898 }
   .mast { height: auto; flex-wrap: wrap; padding-block: 8px }
   nav { display: flex; position: static; width: 100%; order: 1; justify-content: space-between; padding: 0 8px; border-radius: 4px; box-shadow: none }
