@@ -15,6 +15,18 @@ pattern. [C-02] [C-12]
 `UNPROVEN` exits 3 at either `--fail-on` threshold, so an inconclusive
 answer is never reported as success. [C-01]
 
+## Install from PyPI
+
+```sh
+pip install sisyphus-redos        # or: pipx install sisyphus-redos
+sisyphus check "(a+)+$"
+```
+
+The package has no dependencies and installs a `sisyphus` command; `python -m sisyphus`
+works too. Version 0.1.0 was published on 21 December 2026 from the `v0.1.0` tag:
+https://pypi.org/project/sisyphus-redos/. The project page, with every corpus result as
+JSON at `/benchmarks.json`, is https://sisyphus-redos.vercel.app.
+
 ## Run from a fresh clone
 
 Use Python 3.9 or later. The program and tests use the standard library.

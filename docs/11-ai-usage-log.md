@@ -45,6 +45,7 @@ Times in UTC.
 | Sun 20 Dec, from 12:45 UTC, verdict fuzzing | Claude wrote `tests/test_fuzz.py` on the existing generator | Owner said to continue until everything is finished | Properties use the reference matcher and repeated runs, not recorded outputs |
 | Sun 20 Dec, from 13:00 UTC, import aliases | Claude wrote alias tracking in `scan.py` and two tests | Owner said to continue until everything is finished | Lines and flags counted by hand in the test source |
 | Mon 21 Dec, from 13:45 UTC, audits | Claude wrote the scan limit boundary tests and `tests/test_hostile_verdicts.py`, and the two fixes they exposed | Owner asked to do as much as possible in 3.5 hours | Expected values from the test plan's tables |
+| Mon 21 Dec, from 14:30 UTC, PyPI and site | Claude wrote the packaging, the publish workflow and the project page, registered the trusted publisher in the owner's signed-in browser, and generated the page's benchmarks JSON by running the corpora | Owner asked for PyPI, a Vercel page and the merge | Wheel installed in a fresh virtual environment and run; publish workflow green; PyPI and every page endpoint return 200 |
 
 ## Standing rules for AI use in this project
 

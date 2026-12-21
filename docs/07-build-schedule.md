@@ -36,8 +36,9 @@ until its exit test passes.
 | M7 | README, evidence numbers, demo video, deep fuzz run, tier 2 only if all above is green | Mon 21 Dec 06:00 | Mon 21 Dec 11:30 | README claims all carry ledger markers. Video uploaded |
 | M8 | Freeze. Fresh-clone rehearsal on Windows and through CI on Linux and macOS. Final submission | Mon 21 Dec 12:00 | Mon 21 Dec 17:30 | Section 6 checklist complete. Form resubmitted |
 
-Publishing on PyPI ([product spec section 12](02-product-spec.md)) happens after the
-final submission. It is not a milestone, and it must not change the submitted commit.
+Publishing on PyPI ([product spec section 12](02-product-spec.md)) was planned for after
+the final submission. The owner asked for it on 21 December; 0.1.0 was published from the
+`release/pypi` branch and then merged into `main`.
 
 Sleep is not scheduled here because it depends on the person. The milestone times assume
 about 14 working hours a day. If the real figure is lower, apply the cut lines early
@@ -157,3 +158,4 @@ One line per session. Time in UTC.
 | Sun 20 Dec, from 12:45 UTC | Claude: verdict fuzz properties F6 to F10 (`tests/test_fuzz.py`); deep run of 300 patterns passed. Test plan checklist updated; the 90-second target is still not met |
 | Sun 20 Dec, from 13:00 UTC | Claude: `scan` follows `import re as r` and `from re import ...` aliases (Tier 2), dropping any name the file rebinds. Claim C-27 |
 | Mon 21 Dec, from 13:45 UTC | Claude: boundary tests for the two scan limits (every limit now has one); hostile-input rows that need a verdict tested, which fixed two spec gaps (`scan` file count, `measurement budget` for a series stopped before any slope) |
+| Mon 21 Dec, from 14:30 UTC | Claude: packaged for PyPI (`pyproject.toml` build backend and `sisyphus` command, `cli.console`, trusted-publishing workflow), published 0.1.0 from the `v0.1.0` tag, merged `release/pypi` into `main`; built the project page on Vercel (outside this repository) |

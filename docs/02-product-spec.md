@@ -382,13 +382,11 @@ Stated in the README under "Limits", each with a test proving the clean rejectio
 
 A tier 2 feature that is not finished is removed, not shipped half-working.
 
-## 12. Distribution on PyPI, after the contest
+## 12. Distribution on PyPI
 
-During the contest nothing changes: no install step, and every command runs from a fresh
-clone as `python -m sisyphus`.
-
-After the final submission, Sisyphus goes on PyPI so that people can install it once and
-type `sisyphus`:
+Status 21 December: version 0.1.0 is published as https://pypi.org/project/sisyphus-redos/.
+A fresh clone still needs no install step: every command runs as `python -m sisyphus`.
+Installing from PyPI adds the `sisyphus` command:
 
 ```
 pipx install sisyphus-redos      # or: pip install sisyphus-redos
@@ -405,18 +403,23 @@ sisyphus check '(a+)+$'
   install. `pipx` puts each tool in its own environment, which avoids any clash with
   another package that also imports as `sisyphus`.
 
-Before the first upload:
+How the release was made:
 
-1. `cli.main` takes `argv` as a required argument; a console script calls its function
-   with none. Give it a default of `sys.argv[1:]`, with a test.
-2. Add `[build-system]` and `[project.scripts]` to `pyproject.toml`. The build backend is
-   needed only to build the package; nothing in `sisyphus/`, `tests/` or `tools/` may
-   import it.
-3. CI job: build the wheel, install it into a fresh virtual environment on all three
-   operating systems, then run `sisyphus --version` and one `check`.
-4. Check that the README renders on PyPI, and that the version matches `--version`.
-5. The repository owner uploads with their own PyPI account and token. The token never
-   goes into the repository or CI logs.
+1. `cli.console()` is the console-script entry point. It passes `sys.argv[1:]` to
+   `cli.main`, which keeps its required `argv` argument.
+2. `pyproject.toml` has `[build-system]` (setuptools, used only to build; nothing in
+   `sisyphus/`, `tests/` or `tools/` imports it), `[project.scripts]` and the `web/`
+   playground files as package data.
+3. The wheel was built and installed into a fresh virtual environment on Windows, where
+   `sisyphus --version` and `sisyphus check "(a+)+$"` worked. A CI job that does the same
+   on all three operating systems is not built yet.
+4. Upload uses PyPI trusted publishing: `.github/workflows/publish.yml` runs on a `v*`
+   tag, runs the test suite, builds, and uploads through GitHub's OIDC identity. No token
+   exists, so none can leak into the repository or CI logs. The PyPI side (project
+   `sisyphus-redos`, workflow `publish.yml`, environment `pypi`) is registered on the
+   owner's account.
+5. To release again: raise `__version__` and `pyproject.toml` together, then push a new
+   `v*` tag.
 
 ## 13. Terminal interface (tier 2)
 

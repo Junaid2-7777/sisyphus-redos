@@ -184,8 +184,9 @@ milestones were still partial. The terminal, browser and mutation work is
 complete for the validation build. The four dialect exclusions remain
 in force. The browser can compare those rejections with the local Python
 compiler, without matching a subject. See the [milestone table](docs/README.md#status)
-for the remaining work. Publishing on PyPI as
-`sisyphus-redos` comes after the final submission (docs/02 section 12, Q9).
+for the remaining work. Version 0.1.0 is on PyPI as
+`sisyphus-redos` (docs/02 section 12, Q9); a `v*` tag publishes the next one. The project
+page is https://sisyphus-redos.vercel.app; its source is not in this repository.
 
 The owner approved T11 on 19 Dec. With no arguments the prompt opens, covered
 by the new prompt tests. Output reads `__version__` (T12). The default for

@@ -76,7 +76,7 @@ Checked 20 December 2026. See the [working commands](../README.md),
 | M7 | README, preview recording, CI, validation evidence, 60 format examples, extended syntax comparisons | Performance-labelled corpus, performance statistics and complete fuzz coverage |
 | M8 | Clean Windows checkout and cross-platform CI rehearsal | Final freeze, entrant review, eligibility declarations, submission and receipt |
 | Tier 2 | Terminal interface, local browser playground, fixed [mutation sample](evidence/mutations.json) | Full dialect extensions, import-alias tracking and exact degree for multiple pumps |
-| After submission | Distribution plan in the product spec | Packaging and PyPI release |
+| 21 Dec | Distribution in the product spec, section 12 | Packaging and PyPI release: 0.1.0 published |
 
 The browser compares four unsupported features with the running Python compiler.
 The Sisyphus parser still rejects them. The [recording](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview)
