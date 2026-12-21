@@ -168,7 +168,8 @@ more points whose ratios are all at least 1.9 and settled.
 The [README](README.md) describes the validation build. The [claims ledger](docs/CLAIMS.md)
 and `tests.test_claims_ledger` cover its markers, the dialect exclusions and
 the named limits. The [submission plan](docs/08-submission-plan.md) includes
-the actual form fields, a short description and a [public demo](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview).
+the actual form fields and a short description; the demo is the project site,
+https://sisyphus.junaidahamed.cv.
 The video shows `f19fbcc`. The later interface code at `7154aae` passed
 [all 18 jobs](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50608198026).
 Registration was confirmed. Project submission and entrant review remain open.

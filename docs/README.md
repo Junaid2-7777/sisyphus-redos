@@ -41,7 +41,7 @@ It is an entry in the **Precision** lane of Code Olympics Winter Championship 20
 | [05-architecture.md](05-architecture.md) | Modules, data structures, algorithms, pseudo-code |
 | [06-test-plan.md](06-test-plan.md) | The test suite: oracles, fuzzing, corpus, claims ledger, mutation run |
 | [07-build-schedule.md](07-build-schedule.md) | Milestones with clock times, cut lines, daily checklist |
-| [08-submission-plan.md](08-submission-plan.md) | Submission checklist, README outline, demo video script |
+| [08-submission-plan.md](08-submission-plan.md) | Submission checklist, form answers and the demo (the project site) |
 | [09-risk-register.md](09-risk-register.md) | What can go wrong and what we do about each |
 | [10-experiments.md](10-experiments.md) | Measurements already taken on CPython 3.14.7 |
 | [11-ai-usage-log.md](11-ai-usage-log.md) | Running record of how AI tools were used (required by rule R7) |

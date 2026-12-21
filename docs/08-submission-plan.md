@@ -16,7 +16,7 @@ the project submission. No project submission was sent in this session.
 | Discipline | Precision |
 | What it does | Use the two sentences in section 2 |
 | Public repository | https://github.com/Junaid2-7777/sisyphus-redos |
-| One way to see it | The README's "Find a slow pattern" example (`python -m sisyphus check "(a+)+$"`). The [earlier demo (MP4)](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) shows the validation preview only; replace it if a new one is recorded. |
+| One way to see it | https://sisyphus.junaidahamed.cv (the project site, with a scripted terminal demo and the benchmarks) |
 | Test command | `python -m unittest` |
 | Sprint count | Applies to Sprint entries only |
 | Optional judge notes | Run from the repository root with Python 3.9 or later. Try `python -m sisyphus check "(a+)+$"` (exponential, with the attack string), `check "\s+$"` (quadratic), `check "^\w+@\w+\.com$"` (linear), `scan PATH`, `check ... --confirm` and `explain "(ab)"`. The README links the incident and safe corpora, the claims ledger and the limitations. |
@@ -55,26 +55,14 @@ cover the validation build available today.
 - The CLI does not perform backtracking assessments, reproduce slow matches or
   scan source trees. The incident corpus and performance statistics are absent.
 
-## 4. Demo video
+## 4. Demo
 
-This recording covers the earlier CLI preview at `f19fbcc`. It predates
-the terminal banner, local playground and mutation checks. Its test count
-belongs to that checkout. The current count is in the [run record](evidence/validation.json).
-
-[Download the demo](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) or open the
-[GitHub prerelease](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview). This is a captioned
-terminal replay. The commands, output, exit statuses and elapsed times were
-captured in a fresh checkout. The display wraps the JSON line and shows
-test progress with a counter. The full test command runs at recorded speed.
-
-| Start | Segment |
-|---|---|
-| 0:00 | A caret identifies a syntax error |
-| 0:08 | A group becomes a tree and five instructions |
-| 0:21 | A JSON rejection preserves the input |
-| 0:31 | Accepted syntax leaves performance unevaluated |
-| 0:42 | A bounded read rejects a five-megabyte input |
-| 0:51 | All tests run from a fresh checkout |
+The project site is the demo: https://sisyphus.junaidahamed.cv. It explains the
+problem, replays a scripted terminal session, and publishes every corpus result at
+`/benchmarks.json`. No video is planned. The earlier captioned replay of the CLI preview
+at `f19fbcc` stays on the
+[validation-preview prerelease](https://github.com/Junaid2-7777/sisyphus-redos/releases/tag/validation-preview)
+for the record, but it no longer shows the tool.
 
 ## 5. AI disclosure
 
