@@ -75,5 +75,5 @@ inventories and resolve every test name through unittest discovery.
 | L-18 | internal `MAX_SET_SEARCH_STEPS` | `tests.test_paths.TestSearchSteps.test_cost_counts_every_atom` |
 | L-19 | internal `MAX_LINEAR_PATHS` | `tests.test_paths.TestCap.test_linear_paths_limit_on_both_sides` |
 | L-20 | internal `MAX_ATTACK_LENGTH` | `tests.test_measure.MeasureTests.test_attack_length_limit_ends_the_polynomial_series` |
-| L-21 | internal `MAX_SCAN_FILE_BYTES`: `scan` skips larger files with a note | `tests.test_errors.LimitsTests.test_limit_values_match_the_spec_table` |
-| L-22 | internal `MAX_SCAN_FILES`: `scan` stops walking and says so | `tests.test_errors.LimitsTests.test_limit_values_match_the_spec_table` |
+| L-21 | internal `MAX_SCAN_FILE_BYTES`: `scan` skips larger files with a note | `tests.test_scan.ScanLimitTests.test_file_at_the_byte_limit_is_read_and_one_byte_more_is_skipped` |
+| L-22 | internal `MAX_SCAN_FILES`: `scan` stops walking and says so | `tests.test_scan.ScanLimitTests.test_walk_stops_one_file_past_the_file_limit` |

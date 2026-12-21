@@ -147,5 +147,44 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(data["results"], [])
 
 
+class ScanLimitTests(unittest.TestCase):
+    """Boundaries of MAX_SCAN_FILE_BYTES and MAX_SCAN_FILES (docs/02 section 9), with
+    the limits patched small so the files stay tiny."""
+
+    def setUp(self) -> None:
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+
+    def test_file_at_the_byte_limit_is_read_and_one_byte_more_is_skipped(self) -> None:
+        from unittest import mock
+
+        from sisyphus import limits
+        from sisyphus.scan import scan
+
+        line = "import re\nre.compile('ab')\n"  # 27 bytes
+        write(self.root, "at.py", line)
+        write(self.root, "over.py", line + "#")
+        with mock.patch.object(limits, "MAX_SCAN_FILE_BYTES", len(line)):
+            result = scan([self.root])
+        self.assertEqual([os.path.basename(f.site.path) for f in result.findings], ["at.py"])
+        self.assertEqual([os.path.basename(s.path) for s in result.skipped], ["over.py"])
+        self.assertIn("larger than %d bytes" % len(line), result.skipped[0].reason)
+
+    def test_walk_stops_one_file_past_the_file_limit(self) -> None:
+        from unittest import mock
+
+        from sisyphus import limits
+        from sisyphus.scan import python_files
+
+        for name in ("a.py", "b.py"):
+            write(self.root, name, "")
+        with mock.patch.object(limits, "MAX_SCAN_FILES", 2):
+            files, _, reached = python_files([self.root], ())
+            self.assertEqual((len(files), reached), (2, False))
+            write(self.root, "c.py", "")
+            files, _, reached = python_files([self.root], ())
+            self.assertEqual(([os.path.basename(f) for f in files], reached), (["a.py", "b.py"], True))
+
+
 if __name__ == "__main__":
     unittest.main()
