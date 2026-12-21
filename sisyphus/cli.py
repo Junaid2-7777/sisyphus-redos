@@ -168,16 +168,26 @@ def _diagnostic(error: UsageError) -> None:
     print("error: " + escape_for_display(error.message)[0], file=sys.stderr)
 
 
+def _color_terminal() -> bool:
+    """A Windows console sets no TERM; it gets colour once ANSI processing is switched on."""
+    term = os.environ.get("TERM")
+    if term is None and os.name == "nt":
+        from sisyphus.tui import enable_terminal
+
+        return enable_terminal() is not None
+    return (term or "").startswith(("xterm", "screen", "tmux"))
+
+
 def _write_result(result: Verdict, as_json: bool = False, no_color: bool = False,
-                  confirmation=None) -> None:
+                  confirmation=None, footer: str = "") -> None:
     if as_json:
         print(report.render_json(result, confirmation))
     else:
         color = (
             not no_color and "NO_COLOR" not in os.environ and sys.stdout.isatty()
-            and os.environ.get("TERM", "").startswith(("xterm", "screen", "tmux"))
+            and _color_terminal()
         )
-        print(report.render_text(result, color=color, confirmation=confirmation),
+        print(report.render_text(result, color=color, confirmation=confirmation, footer=footer),
               file=sys.stderr if result.error else sys.stdout)
 
 
@@ -218,10 +228,11 @@ def _scan(options: argparse.Namespace) -> int:
 def _prompt(*, no_color: bool = False) -> int:
     mode = "search"
     styled = not no_color and "NO_COLOR" not in os.environ and sys.stdout.isatty()
+    tally = {}
     if styled:
-        print(f"\x1b[1;38;2;242;196;0msisyphus {__version__}\x1b[0m  \x1b[38;2;130;140;150m"
-              f"proves a regex linear, or measures the input that makes it slow\x1b[0m")
-        print(f"\x1b[38;2;130;140;150mtype a regex  |  :help  |  {MODE_HELP}  |  :quit\x1b[0m\n")
+        from sisyphus.tui import welcome
+
+        print(welcome(mode))
     else:
         print(f"sisyphus {__version__}  (type a regex, or :help, {MODE_HELP}, :quit)")
     # Each event is a separate bounded request. Never consume a second line
@@ -257,7 +268,11 @@ def _prompt(*, no_color: bool = False) -> int:
             else:
                 _diagnostic(UsageError("use " + MODE_HELP))
         else:
-            _write_result(decide(line, "", mode), no_color=no_color)
+            result = decide(line, "", mode)
+            tally[result.outcome] = tally.get(result.outcome, 0) + 1
+            footer = "session: %d checked, %s" % (sum(tally.values()), ", ".join(
+                "%d %s" % (count, outcome.lower()) for outcome, count in sorted(tally.items())))
+            _write_result(result, no_color=no_color, footer=footer if styled else "")
 
 
 def inspect_pattern(pattern: str) -> dict:

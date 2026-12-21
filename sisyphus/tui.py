@@ -9,7 +9,9 @@ import shutil
 import sys
 from typing import Iterator, Optional
 
-from sisyphus.report import GREEN, SUN, can_encode, gradient
+from sisyphus import __version__, limits
+from sisyphus.report import (GREEN, OLIVE, SUN, badge, box, can_encode, gradient, panel_width,
+                             _fg)
 
 # Five columns per glyph. One separator keeps the word readable in 47 columns.
 _GLYPHS = {
@@ -50,14 +52,71 @@ def banner(columns: int, rows: int, color: bool, blocks: Optional[bool] = None) 
     if color:
         if blocks is None:
             blocks = can_encode("\u2588")
-        if blocks and lines[-len(_TITLE):] == list(_TITLE):
-            wide = columns >= 2 * len(_TITLE[0])
-            lettering = ["".join(c * (2 if wide else 1) for c in line).replace("#", "\u2588")
-                         for line in _TITLE]
-            lines = lines[:-len(_TITLE)] + lettering
+        if blocks and lines[-len(_TITLE):] == list(_TITLE) and columns > len(_TITLE[0]):
+            scale = 2 if columns >= 2 * len(_TITLE[0]) + 2 else 1
+            return "\n".join(lines[:-len(_TITLE)] + _lettering(scale))
         span = max(map(len, lines))
         lines = [gradient(line, GREEN, SUN, span) if line.strip() else line for line in lines]
     return "\n".join(lines)
+
+
+def _lettering(scale: int) -> list:
+    """Solid block letters with an olive drop shadow one cell down and ``scale`` cells
+    right, blended green to yellow from left to right."""
+    grid = ["".join(c * scale for c in line) for line in _TITLE]
+    width = max(map(len, grid)) + scale
+    grid = [line.ljust(width) for line in grid] + [" " * width]
+    filled = lambda r, c: 0 <= r < len(_TITLE) and 0 <= c < len(grid[r]) and grid[r][c] == "#"
+    out = []
+    for r, line in enumerate(grid):
+        cells = []
+        for c, character in enumerate(line):
+            if character == "#":
+                share = c / max(1, width - scale - 1)
+                rgb = tuple(round(a + (b - a) * min(1.0, share)) for a, b in zip(GREEN, SUN))
+                cells.append("\x1b[38;2;%d;%d;%dm\u2588" % rgb)
+            elif filled(r - 1, c - scale):
+                cells.append("\x1b[38;2;%d;%d;%dm\u2591" % OLIVE)
+            else:
+                cells.append(" ")
+        out.append("".join(cells).rstrip() + "\x1b[0m")
+    return out
+
+
+_EXAMPLES = (
+    ("(a+)+$", "EXPONENTIAL", "nested repetition"),
+    ("(a|aa)+$", "EXPONENTIAL", "overlapping alternatives"),
+    ("\\s+$", "POLYNOMIAL", "trailing-space trim, search mode"),
+    ("^\\w+@\\w+\\.com$", "LINEAR", "anchored, unambiguous"),
+)
+
+
+def welcome(mode: str) -> str:
+    """The start screen of the colour prompt: what the tool is, the session, examples."""
+    width = panel_width()
+    muted = (130, 140, 150)
+    lines = [
+        _fg(GREEN, "ReDoS analysis for Python regular expressions ") + _fg(SUN, "v" + __version__, True),
+        _fg(muted, "Proves a regex linear, or builds the input that makes it slow and measures it."),
+        _fg(muted, "Source and benchmarks: ") + _fg(GREEN, "github.com/Junaid2-7777/sisyphus-redos"),
+        "",
+    ]
+    session = [
+        _fg(GREEN, "mode".ljust(9)) + " " + _fg(SUN, mode, True) + _fg(muted, "   switch with :mode match | fullmatch"),
+        _fg(GREEN, "engine".ljust(9)) + " step-counting backtracking matcher, same result on any machine",
+        _fg(GREEN, "budget".ljust(9)) + " %s steps per run, %s per pattern" % (
+            format(limits.MAX_STEPS_PER_RUN, ","), format(limits.MAX_TOTAL_STEPS, ",")),
+        _fg(GREEN, "verdicts".ljust(9)) + " " + badge("LINEAR") + _fg(muted, " proved  ")
+        + badge("EXPONENTIAL") + " " + badge("POLYNOMIAL") + _fg(muted, " measured  ")
+        + badge("UNPROVEN") + _fg(muted, " neither"),
+    ]
+    lines += box("SESSION", session, width, "the boulder awaits")
+    examples = [_fg(SUN, pattern.ljust(18), True) + badge(outcome) + " " * (12 - len(outcome))
+                + _fg(muted, why) for pattern, outcome, why in _EXAMPLES]
+    lines += box("TRY THESE", examples, width)
+    keys = [(":help", "commands"), (":mode", "search | match | fullmatch"), (":quit", "leave, or Ctrl-C")]
+    lines.append(" " + "   ".join(_fg(GREEN, key) + " " + _fg(muted, what) for key, what in keys))
+    return "\n".join(lines) + "\n"
 
 
 def enable_terminal() -> Optional[int]:

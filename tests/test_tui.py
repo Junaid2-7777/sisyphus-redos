@@ -43,18 +43,23 @@ class BannerTests(unittest.TestCase):
 
         from sisyphus.tui import banner
 
-        # Owner's request of 21 Dec: green (92,170,40) on the left to the page's sunflower
-        # yellow (242,196,0) on the right, in solid blocks, doubled when 94 columns fit.
+        # Owner's requests of 21 Dec: solid letters blending from green (92,170,40) to the
+        # page's sunflower yellow (242,196,0), with an olive (74,106,30) drop shadow one
+        # row down and one letter-cell right; doubled in width when 96 columns fit.
         plain = lambda text: re.sub(r"\x1b\[[0-9;]*m", "", text)
-        narrow = banner(80, 24, True, blocks=True).splitlines()
-        self.assertEqual([plain(line) for line in narrow],
-                         [line.replace("#", "\u2588") for line in LETTERS])
-        self.assertTrue(narrow[1].startswith("\x1b[38;2;92;170;40m\u2588"))
-        self.assertIn("\x1b[38;2;242;196;0m\u2588", narrow[4] + narrow[3])
-        self.assertTrue(all(line.endswith("\x1b[0m") for line in narrow))
-        wide = banner(94, 24, True, blocks=True).splitlines()
-        self.assertEqual([plain(line) for line in wide],
-                         ["".join(c * 2 for c in line).replace("#", "\u2588") for line in LETTERS])
+        letters = lambda text: [plain(line).replace("\u2591", " ").rstrip()
+                                for line in text.splitlines()]
+        narrow = banner(80, 24, True, blocks=True)
+        self.assertEqual(letters(narrow), [line.replace("#", "\u2588") for line in LETTERS] + [""])
+        lines = narrow.splitlines()
+        self.assertTrue(lines[1].startswith("\x1b[38;2;92;170;40m\u2588"))
+        self.assertIn("\x1b[38;2;242;196;0m\u2588", narrow)
+        self.assertIn("\x1b[38;2;74;106;30m\u2591", lines[5])
+        self.assertLessEqual(max(len(plain(line)) for line in lines), 48)
+        wide = banner(96, 24, True, blocks=True)
+        self.assertEqual(letters(wide),
+                         ["".join(c * 2 for c in line).replace("#", "\u2588") for line in LETTERS] + [""])
+        self.assertEqual(letters(banner(95, 24, True, blocks=True)), letters(narrow))
         self.assertEqual([plain(line) for line in banner(80, 24, True, blocks=False).splitlines()],
                          LETTERS)
         short = banner(12, 24, True, blocks=True)

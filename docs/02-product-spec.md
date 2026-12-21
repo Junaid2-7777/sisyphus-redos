@@ -427,9 +427,14 @@ Colour layout, added 21 December at the owner's request: when standard output is
 colour-capable terminal, the bare `sisyphus` command prints the banner in place (no
 temporary screen) and then the prompt. The banner lettering blends from green
 (92,170,40) to yellow (242,196,0) left to right, in solid blocks when the console can
-encode them and doubled in width from 94 columns. Verdicts print as a card: an outcome
-badge, labelled rows, a plain-language meaning, and a bar per measurement scaled to the
-largest step count. Without colour, every byte of output is as before.
+encode them, with an olive drop shadow, and doubled in width from 96 columns. Below it,
+panels framed in box-drawing characters (ASCII frames on a legacy code page): SESSION
+(mode, engine, step budgets, what each verdict means) and TRY THESE (four example
+patterns with the verdict each gets). Each verdict prints as a VERDICT panel (outcome
+badge, pattern, mode, attack, plain-language meaning, exit code, and a running session
+tally in its frame) and, when measured, a REFERENCE MATCHER panel with a bar per run
+scaled to the largest step count. A Windows console, which sets no `TERM`, gets colour
+once ANSI processing is switched on. Without colour, every byte of output is as before.
 
 The owner requested Tier 2 work on 20 December. `python -m sisyphus tui`
 opens on the banner and uses the same prompt and verdicts as `check`.

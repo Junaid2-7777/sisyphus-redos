@@ -24,9 +24,10 @@ sisyphus check "(a+)+$"
 
 The package has no dependencies and installs a `sisyphus` command; `python -m sisyphus`
 works too. Typed alone in a colour terminal, `sisyphus` opens the interactive prompt
-under a green-to-yellow SISYPHUS banner and shows each verdict as a card with step bars;
+under a shadowed green-to-yellow SISYPHUS banner with session and example panels, and
+shows each verdict in framed panels with step bars and a running tally;
 piped output, `--json`, `--no-color` and `NO_COLOR` keep the plain format. Version 0.1.0
-was published on 21 December 2026 from the `v0.1.0` tag, and 0.1.1 adds the colour layout:
+was published on 21 December 2026 from the `v0.1.0` tag, 0.1.1 added the colour layout and 0.1.2 the panels:
 https://pypi.org/project/sisyphus-redos/. The project page, with every corpus result as
 JSON at `/benchmarks.json`, is https://sisyphus-redos.vercel.app.
 

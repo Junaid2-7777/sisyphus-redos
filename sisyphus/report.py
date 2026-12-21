@@ -7,6 +7,8 @@ reports offsets into the original input. Neither format prints generated inputs.
 from __future__ import annotations
 
 import json
+import re
+import shutil
 import sys
 from typing import Optional, Tuple
 
@@ -66,49 +68,91 @@ def gradient(text: str, start: Tuple[int, int, int], end: Tuple[int, int, int],
     return "".join(out) + "\x1b[0m"
 
 
-def _render_card(result: Verdict, confirmation=None) -> str:
-    """The colour layout: a verdict badge, labelled rows and step bars."""
-    fancy = can_encode("\u2500\u2588")
-    rule = "  " + _fg(_MUTED, ("\u2500" if fancy else "-") * 60)
-    background, foreground = _BADGES.get(result.outcome, _BADGES["UNPROVEN"])
-    badge = "\x1b[1;38;2;%d;%d;%d;48;2;%d;%d;%dm  %s  \x1b[0m" % (
-        *foreground, *background, result.outcome)
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+OLIVE = (74, 106, 30)
+_EXIT_MEANING = {"LINEAR": "0  safe", "POLYNOMIAL": "1  vulnerable", "EXPONENTIAL": "1  vulnerable",
+                 "UNPROVEN": "3  not decided"}
+
+
+def visible_len(text: str) -> int:
+    return len(_ANSI.sub("", text))
+
+
+def panel_width() -> int:
+    """Panels fill the terminal up to 100 columns, never under 60."""
+    return max(60, min(100, shutil.get_terminal_size((100, 24)).columns - 1))
+
+
+def badge(outcome: str) -> str:
+    background, foreground = _BADGES.get(outcome, _BADGES["UNPROVEN"])
+    return "\x1b[1;38;2;%d;%d;%d;48;2;%d;%d;%dm %s \x1b[0m" % (*foreground, *background, outcome)
+
+
+def fit(text: str, width: int) -> str:
+    """Shorten plain text to ``width`` columns, marking the cut."""
+    return text if len(text) <= width else text[:max(0, width - 3)] + "..."
+
+
+def box(title: str, rows, width: int, footer: str = "", accent=SUN) -> list:
+    """A titled panel. Rows must already fit ``width - 4`` visible columns."""
+    fancy = can_encode("\u256d\u2500\u256e\u2502\u2570\u256f")
+    tl, h, tr, v, bl, br = (("\u256d", "\u2500", "\u256e", "\u2502", "\u2570", "\u256f") if fancy
+                            else ("+", "-", "+", "|", "+", "+"))
+    lines = [_fg(_MUTED, tl + h) + " " + _fg(accent, title, bold=True) + " "
+             + _fg(_MUTED, h * max(0, width - 5 - len(title)) + tr)]
+    for row in rows:
+        pad = max(0, width - 4 - visible_len(row))
+        lines.append(_fg(_MUTED, v) + " " + row + " " * pad + " " + _fg(_MUTED, v))
+    if footer:
+        lines.append(_fg(_MUTED, bl + h * max(0, width - 4 - len(footer)) + " ")
+                     + _fg(GREEN, footer) + _fg(_MUTED, " " + br))
+    else:
+        lines.append(_fg(_MUTED, bl + h * (width - 2) + br))
+    return lines
+
+
+def _render_card(result: Verdict, confirmation=None, footer: str = "") -> str:
+    """The colour layout: a verdict panel and a panel of measured runs with bars."""
+    width = panel_width()
+    inner = width - 4
     detail = ""
     if result.degree is not None:
-        detail = "degree %d   (time ~ n^%d)" % (result.degree, result.degree)
+        detail = "degree %d  -  time grows like n^%d" % (result.degree, result.degree)
     elif result.growth_ratio is not None:
-        detail = "x%.2f per repeat" % result.growth_ratio
-    lines = ["", "  " + badge + "  " + _fg((235, 235, 235), detail, bold=True), rule]
+        detail = "x%.2f work per repeat of the attack" % result.growth_ratio
+    rows = [badge(result.outcome) + "  " + _fg((235, 235, 235), fit(detail, inner - 16), bold=True), ""]
 
-    def row(label: str, value: str) -> None:
-        lines.append("  " + _fg(_MUTED, label.ljust(9)) + " " + value)
+    def row(label: str, value: str, color=None, bold: bool = False) -> None:
+        value = fit(value, inner - 10)
+        rows.append(_fg(GREEN, label.ljust(9)) + " " + (_fg(color, value, bold) if color else value))
 
     row("pattern", _display(result.pattern) or "''")
-    row("mode", result.mode)
-    if result.flags:
-        row("flags", result.flags)
+    row("mode", result.mode + ("   flags " + result.flags if result.flags else ""))
     expression = witness_expression(result)
     if expression is not None:
-        row("attack", _fg(SUN, expression, bold=True))
+        row("attack", expression, SUN, True)
     row("meaning", _MEANING.get(result.outcome, ""))
     if result.reason:
         row("reason", _display(result.reason))
     if result.note:
         row("note", _display(result.note))
+    row("exit", _EXIT_MEANING.get(result.outcome, ""), _MUTED)
+    lines = [""] + box("VERDICT", rows, width, footer)
     if result.measurements:
+        bar_width = max(8, inner - 33)
         largest = max(point.steps for point in result.measurements) or 1
-        lines.extend((rule, "  " + _fg(_MUTED, "reference matcher, steps as the attack grows"),
-                      "  " + _fg(_MUTED, "%7s %9s %13s" % ("n", "length", "steps"))))
-        block = "\u2588" if fancy else "#"
+        block = "\u2588" if can_encode("\u2588") else "#"
+        rows = [_fg(GREEN, "%7s %9s %13s  %s" % ("n", "length", "steps", "growth"))]
         for point in result.measurements:
-            width = max(1, round(_BAR_WIDTH * point.steps / largest))
-            bar = gradient(block * width, GREEN, SUN, _BAR_WIDTH)
-            lines.append(f"  {point.n:7,d} {point.length:9,d} {point.steps:13,d}  {bar}")
+            width_here = max(1, round(bar_width * point.steps / largest))
+            bar = gradient(block * width_here, GREEN, SUN, bar_width)
+            rows.append(f"{point.n:7,d} {point.length:9,d} {point.steps:13,d}  {bar}")
+        total = sum(point.steps for point in result.measurements)
+        lines += box("REFERENCE MATCHER", rows, width,
+                     "%d runs, %s steps" % (len(result.measurements), format(total, ",")))
     if confirmation is not None:
         lines.extend(_confirmation_lines(confirmation))
-    lines.append("")
     return "\n".join(lines)
-
 
 def witness_expression(result: Verdict) -> Optional[str]:
     """The attack string as a Python expression in ``n``, ASCII only, or None."""
@@ -160,12 +204,13 @@ def _confirmation_lines(confirmation) -> list:
     return lines
 
 
-def render_text(result: Verdict, *, color: bool = False, confirmation=None) -> str:
+def render_text(result: Verdict, *, color: bool = False, confirmation=None,
+                footer: str = "") -> str:
     """Return the human-readable report without a trailing newline."""
     if result.error is not None:
         return render_error(result.error, result.pattern)
     if color:
-        return _render_card(result, confirmation)
+        return _render_card(result, confirmation, footer)
 
     lines = [
         "pattern   " + (_display(result.pattern) or "''"),
