@@ -1,8 +1,8 @@
 <div align="center">
 
-<a href="https://sisyphus-redos.vercel.app"><img src="https://sisyphus-redos.vercel.app/assets/ascent.webp" alt="A marble Sisyphus pushes a boulder up a ridge above the Aegean Sea" width="100%"></a>
+<a href="https://sisyphus.junaidahamed.cv"><img src="https://sisyphus.junaidahamed.cv/assets/ascent.webp" alt="A marble Sisyphus pushes a boulder up a ridge above the Aegean Sea" width="100%"></a>
 
-<img src="https://sisyphus-redos.vercel.app/assets/crest.svg" alt="" width="64">
+<img src="https://sisyphus.junaidahamed.cv/assets/crest.svg" alt="" width="64">
 
 # Sisyphus
 
@@ -14,9 +14,9 @@
 [![Dependencies](https://img.shields.io/badge/dependencies-0-4A6A1E)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-[**Website**](https://sisyphus-redos.vercel.app) ·
+[**Website**](https://sisyphus.junaidahamed.cv) ·
 [**PyPI**](https://pypi.org/project/sisyphus-redos/) ·
-[**Benchmarks (JSON)**](https://sisyphus-redos.vercel.app/benchmarks.json) ·
+[**Benchmarks (JSON)**](https://sisyphus.junaidahamed.cv/benchmarks.json) ·
 [**Claims ledger**](docs/CLAIMS.md) ·
 [**Theory**](docs/04-theory.md)
 
@@ -72,7 +72,7 @@ expression in `n`, ready to paste into a test.
 Every number above is reproducible from this repository; see
 [Verify it yourself](#verify-it-yourself). Every corpus result, pattern by
 pattern, is published as JSON at
-[sisyphus-redos.vercel.app/benchmarks.json](https://sisyphus-redos.vercel.app/benchmarks.json).
+[sisyphus.junaidahamed.cv/benchmarks.json](https://sisyphus.junaidahamed.cv/benchmarks.json).
 
 ### Real incidents it catches
 
