@@ -44,6 +44,7 @@ Times in UTC.
 | Sun 20 Dec, from 12:30 UTC, safe corpus and linear bound | Claude chose the 62 safe patterns and wrote each one's reason from the theory, wrote both tests and cleaned the stale docs | Owner said to continue until everything is finished | Expected `LINEAR` from the stated reasons; the bound uses the reference matcher, and is shown to fail on `\s+$` under search |
 | Sun 20 Dec, from 12:45 UTC, verdict fuzzing | Claude wrote `tests/test_fuzz.py` on the existing generator | Owner said to continue until everything is finished | Properties use the reference matcher and repeated runs, not recorded outputs |
 | Sun 20 Dec, from 13:00 UTC, import aliases | Claude wrote alias tracking in `scan.py` and two tests | Owner said to continue until everything is finished | Lines and flags counted by hand in the test source |
+| Mon 21 Dec, from 13:45 UTC, audits | Claude wrote the scan limit boundary tests and `tests/test_hostile_verdicts.py`, and the two fixes they exposed | Owner asked to do as much as possible in 3.5 hours | Expected values from the test plan's tables |
 
 ## Standing rules for AI use in this project
 

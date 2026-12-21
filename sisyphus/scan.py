@@ -57,6 +57,7 @@ class ScanResult(NamedTuple):
     skipped: Tuple[Skipped, ...]
     unreadable_roots: Tuple[str, ...]
     file_limit_reached: bool
+    files: int
 
 
 def _display_path(path: str) -> str:
@@ -254,4 +255,4 @@ def scan(roots: Sequence[str], excludes: Sequence[str] = ()) -> ScanResult:
     findings.sort(key=lambda finding: _order(finding.site))
     dynamic.sort(key=_order)
     return ScanResult(tuple(findings), tuple(dynamic), tuple(skipped), tuple(missing),
-                      limit_reached)
+                      limit_reached, len(files))

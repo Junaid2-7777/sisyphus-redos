@@ -188,7 +188,9 @@ def measure(
     if fit is not None:
         return Measurement(POLYNOMIAL, None, fit[0], tuple(growing), None)
     slopes = _slopes(growing)
-    cut_short = runs.stopped and bool(slopes) and slopes[-1] >= SMALLEST_SLOPE
+    # Stopped by the per-run limit while still steep, or before a slope existed at all
+    # (as with --max-steps 1): the series says nothing about growth either way.
+    cut_short = runs.stopped and (not slopes or slopes[-1] >= SMALLEST_SLOPE)
     reason = MEASUREMENT_BUDGET if runs.out_of_total or cut_short else NO_GROWTH
     return Measurement(
         NOT_CONFIRMED, None, None, tuple(growing), reason, runs.out_of_total

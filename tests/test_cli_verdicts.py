@@ -89,6 +89,7 @@ class MaxStepsTests(unittest.TestCase):
         result = run_sisyphus("check", "(a+)+$", "--json", "--max-steps", "1")
         data = json.loads(result.stdout)
         self.assertEqual((data["outcome"], data["measurements"]), ("UNPROVEN", []))
+        self.assertIn("measurement budget", data["explanation"]["summary"])
         self.assertEqual(result.returncode, 3)
 
 

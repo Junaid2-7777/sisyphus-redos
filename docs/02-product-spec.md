@@ -143,8 +143,8 @@ The prompt has the same validation scope as `check` in section 5.1.
 
 Find every regex in Python source files and check each one. Built 20 December.
 Columns count characters from 1. JSON is one object with `results` (each a `check`
-object preceded by `path`, `line`, `column`, `call`), `dynamic`, `skipped` and
-`file_limit_reached`. A flag outside the dialect, such as `re.I`, gives a `REJECTED`
+object preceded by `path`, `line`, `column`, `call`), `dynamic`, `skipped`,
+`file_limit_reached` and `files` (the number of Python files read). A flag outside the dialect, such as `re.I`, gives a `REJECTED`
 result by name; `re.L` and non-constant flags make the call dynamic.
 
 ```

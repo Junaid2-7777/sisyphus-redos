@@ -170,7 +170,7 @@ def render_scan_text(result) -> str:
               for outcome in SCAN_OUTCOMES]
     counts += [("dynamic", len(result.dynamic)), ("skipped files", len(result.skipped))]
     lines.append("")
-    lines.append("Summary")
+    lines.append("Summary  %d file%s" % (result.files, "" if result.files == 1 else "s"))
     lines.extend("  %-13s %d" % (name, count) for name, count in counts)
     return "\n".join(lines)
 
@@ -188,5 +188,6 @@ def render_scan_json(result) -> str:
         "dynamic": [site_data(site) for site in result.dynamic],
         "skipped": [{"path": item.path, "reason": item.reason} for item in result.skipped],
         "file_limit_reached": result.file_limit_reached,
+        "files": result.files,
     }
     return json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":"))

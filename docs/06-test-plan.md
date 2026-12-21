@@ -485,7 +485,7 @@ scores in this evidence. Publish those only from actual runs.
 - [x] `python -m unittest` is green on all 18 [preview CI cells](https://github.com/Junaid2-7777/sisyphus-redos/actions/runs/50600079270)
 - [ ] Every row of the dialect tables has a test
 - [x] Every limit has a boundary test (each `L-` row of docs/CLAIMS.md names one)
-- [ ] Every hostile-input row in section 5 has a test
+- [ ] Every hostile-input row in section 5 has a test (the rows that need a verdict are in `tests/test_hostile_verdicts.py`, which found and fixed two gaps on 21 Dec: `scan` now reports the file count, and `--max-steps 1` ends `measurement budget`; the validation rows were not re-audited)
 - [x] Corpus: at least 15 sourced incidents (22, `corpus/incidents.json`), the textbook table, at least 60 safe patterns (62, `corpus/safe.json`)
 - [x] Fuzz properties F1 to F10 run by default (F6 to F10 in `tests/test_fuzz.py`, 30 patterns by default, `SISYPHUS_FUZZ` for more)
 - [x] Claims ledger test is green and README behaviour claims have markers

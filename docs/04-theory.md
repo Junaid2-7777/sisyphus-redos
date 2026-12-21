@@ -335,6 +335,10 @@ pumps, `((L + p) / L)^k` for a pump of length `p`, keeps falling, and one of at 
 1.9 that changes by at most 5% needs `L` and `k` so large that the run is far over the
 per-run step budget (found by the M4 review, 19 December 2026).
 
+**Stopped before any slope.** A series the per-run budget stops before it has two
+points to compare (for example under `--max-steps 1`) ends with the reason
+`measurement budget`, not `no witness`: it says nothing about growth either way.
+
 **Steep exponential.** An EDA pump reads both cycles of the finding, so some series
 grow about 9x per pump (`(a|a|a)+$`, `(\d+|\w+)+$`) and the per-run budget stops them
 after three or four points, before the six above. When the per-run budget (not the
