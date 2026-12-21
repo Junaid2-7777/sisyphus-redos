@@ -1,6 +1,5 @@
 // The shore and lyre share a single audio clock that sleeps between visits.
 const AudioEngine = window.AudioContext || window.webkitAudioContext;
-const button = document.querySelector("[data-sound]");
 
 function shore(context, output) {
   // Two channels of softened noise swell more slowly than the loop.
@@ -84,7 +83,8 @@ function lyre(context, output) {
   phrase();
 }
 
-function enableSound() {
+export function enableSound(button) {
+  if (!AudioEngine) return;
   let context, master, sleep;
   let enabled = false;
   function setEnabled(value) {
@@ -128,5 +128,3 @@ function enableSound() {
     }
   });
 }
-
-if (AudioEngine && button) enableSound();

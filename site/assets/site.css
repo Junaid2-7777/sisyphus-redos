@@ -28,7 +28,7 @@
   --gutter: max(6vw, (100vw - 1540px) / 2);
   --nav: clamp(84px, 7vw, 110px);
   scroll-behavior: smooth;
-  scroll-padding-top: 32px;
+  scroll-padding-top: calc(var(--nav) + 20px);
 }
 
 *, *::before, *::after { box-sizing: border-box }
@@ -65,8 +65,44 @@ h3 { font-size: clamp(22px, 1.8vw, 32px); margin-bottom: 16px }
 p { text-wrap: pretty }
 code, pre, kbd { font-family: var(--mono) }
 
-/* Navigation */
-header { position: absolute; inset: 0 0 auto; z-index: 3; color: var(--marble) }
+/* Keep the header in the document, over the panorama even at the top. */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-bottom: calc(-1 * var(--nav));
+  color: var(--marble);
+  transition: background-color .3s, box-shadow .3s;
+}
+header.raised, header:has(nav.open) {
+  background-color: #092f57;
+  box-shadow: 0 6px 24px #041a3626;
+}
+header.raised .mast { border-color: transparent }
+header[aria-busy]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  height: 2px;
+  background: var(--gold);
+  transform-origin: left;
+  animation: progress 1.8s .18s var(--ease) both;
+}
+@keyframes progress { from { transform: scaleX(0) } to { transform: scaleX(.94) } }
+main:focus { outline: none }
+@supports not selector(::-webkit-scrollbar) {
+  :root { scrollbar-color: #c69b48 #092e55; scrollbar-width: thin }
+}
+::-webkit-scrollbar { width: 11px; height: 11px }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: #092e55 }
+::-webkit-scrollbar-thumb {
+  border: 3px solid #092e55;
+  background: linear-gradient(#d5a74c, #ffe19a, #d5a74c);
+  border-radius: 20px;
+}
+::-webkit-scrollbar-thumb:hover { background: #ffe398 }
 .mast {
   height: var(--nav);
   display: grid;
@@ -268,7 +304,6 @@ canvas:active { cursor: grabbing }
 .band {
   color: var(--marble);
   background: radial-gradient(ellipse at top right, #086db1, transparent 78%), var(--deep);
-  border-block: 4px double #d6ad46;
 }
 .band .text-link, .band .eyebrow, .verdicts dt { color: var(--gold) }
 .band .prose p:not(.eyebrow) { color: #e0edf7 }
@@ -311,11 +346,10 @@ details p { color: var(--soft); padding: 0 24px 28px 0 }
 .stages details p { margin-left: 48px }
 .stages summary { font-size: clamp(18px, 1.5vw, 24px) }
 .manual { grid-template-columns: 22% minmax(0, 48rem); justify-content: center }
-aside { display: grid; align-self: start; position: sticky; top: 48px; color: var(--soft); font-size: 15px }
+aside { display: grid; align-self: start; position: sticky; top: calc(var(--nav) + 32px); color: var(--soft); font-size: 15px }
 aside strong { color: var(--olive); margin-bottom: 1.3em }
 aside a { padding: .5em 0 }
 aside a:hover { color: var(--aegean) }
-.manual section + section { margin-top: 68px }
 .manual h3 { margin-top: 38px }
 .command, .example, .terminal {
   display: flex;
@@ -334,7 +368,7 @@ aside a:hover { color: var(--aegean) }
 .command button, .demo-foot button { display: flex; align-items: center; gap: 8px; color: var(--gold); font-size: 14px; min-height: 44px }
 .command button:hover { color: white }
 .manual .command { margin: 22px 0 }
-.example { background: #ede8db; color: var(--soft); border: 1px solid var(--line); margin: 0 0 22px }
+.example { display: block; background: #ede8db; color: var(--soft); border: 1px solid var(--line); margin: 0 0 22px }
 .example strong { color: var(--olive) }
 .codes { display: grid; grid-template-columns: 55px 1fr; margin-top: 20px }
 .codes :is(dt,dd) { border-top: 1px solid var(--line); padding: 12px 0 }
@@ -365,47 +399,142 @@ td { font: 600 14px var(--mono); text-transform: uppercase; color: var(--deep) }
 [data-outcome=REJECTED] td { color: var(--soft) }
 [data-outcome=POLYNOMIAL] td { color: #885900 }
 
-footer { background: var(--ink); color: var(--marble); padding: 56px 0 32px; font-size: 15px }
-footer .shell, .credits, .sitemap { display: flex; align-items: center; flex-wrap: wrap }
-footer .shell, .credits { justify-content: space-between; gap: 32px }
-.sitemap { gap: 16px 30px }
-footer a:hover { color: var(--gold) }
-.credits { width: 100%; color: #bccad6; padding-top: 26px; border-top: 1px solid #fff3; font-size: 13px }
+/* The tile follows the 10 by 11 grid of the supplied Greek key. */
+.meander {
+  --key: 22px;
+  height: calc(var(--key) + 10px);
+  padding-block: 5px;
+  background: #062b52;
+}
+.meander::before {
+  content: "";
+  display: block;
+  height: var(--key);
+  background: linear-gradient(110deg, #ba8f3d, #f4d37b 35%, #ffe2a2 56%, #d2a454 90%);
+  -webkit-mask: url(meander.svg) center/auto 100% repeat-x;
+  mask: url(meander.svg) center/auto 100% repeat-x;
+}
+.manual .meander, .results .meander { --key: 15px; background: none; margin-block: 38px }
+.manual .meander::before, .results .meander::before { background: #b38a41 }
+.charts { margin-bottom: 0; border-bottom: none }
 
-/* Entrance and page transitions. All content remains visible without script. */
+footer {
+  background: #062b52;
+  color: var(--marble);
+  font-size: clamp(14px, 1.02vw, 17px);
+}
+.footer-grid {
+  padding-top: clamp(60px, 6vw, 116px);
+  display: grid;
+  align-items: start;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: 4vw;
+}
+.signature .brand { font-size: clamp(24px, 2.8vw, 48px); gap: .45em; letter-spacing: .06em; font-weight: 500 }
+.signature p { max-width: 29ch; color: #d1e0ed; font-size: 1.07em; line-height: 1.6; margin-top: 14px }
+.column { display: grid; align-items: start; justify-items: start; gap: 8px }
+.column h2 { color: var(--gold); margin: 6px 0 12px; font: 600 12px Inter, system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase }
+footer a { transition: color .22s; line-height: 1.65 }
+footer a:hover { color: var(--gold) }
+footer .i-up-right { width: .9em; height: .9em; margin-left: 4px; color: var(--gold); vertical-align: baseline }
+.summit { display: inline-flex; align-items: center; gap: 12px }
+.summit span {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid #d6b460a1;
+  color: var(--gold);
+  transition: background .25s, border-color .25s;
+}
+.summit .icon { transform: rotate(-90deg); width: 22px; height: 22px; transition: transform .35s var(--ease) }
+.summit:hover span { background: #fff1; border-color: var(--gold) }
+.summit:hover .icon { transform: translateY(-4px) rotate(-90deg) }
+.horizon {
+  display: block;
+  width: 100%;
+  height: max(112px, 15.3125vw);
+  object-fit: cover;
+  object-position: 78% bottom;
+  pointer-events: none;
+}
+.credits {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 28px;
+  padding-block: 23px;
+  color: #c7d9e8;
+  font-size: 13px;
+  border-top: 1px solid #eac67066;
+}
+.credits a { white-space: nowrap }
+@media (max-width: 1000px) {
+  .footer-grid { grid-template-columns: 1.65fr 1fr 1fr; gap: 32px }
+  .summit { grid-column: 1; grid-row: 2; margin-top: -58px; justify-self: start }
+  .signature p { max-width: 26ch }
+}
+@media (max-width: 740px) {
+  .meander { --key: 16.5px; padding-block: 4px; height: calc(var(--key) + 8px) }
+  .manual .meander, .results .meander { --key: 12px; margin-block: 26px }
+  .footer-grid { grid-template-columns: 1fr 1fr; padding-top: 38px; gap: 30px 12px }
+  .signature { grid-area: 1 / 1 / 2 / -1; padding-right: 50px }
+  .signature p { font-size: 14px; margin: 10px 0 0; max-width: 32ch }
+  .summit { grid-area: 1 / 2; margin: 0; font-size: 0; gap: 0; justify-self: end }
+  .summit span { width: 42px; height: 42px }
+  .column h2 { font-size: 11px; margin-bottom: 8px }
+  .column a { line-height: 1.45; padding-block: 4px }
+  .horizon { margin-top: 18px; height: max(15.3125vw, min(103px, 26vw)); object-position: 73% bottom }
+  .credits { align-items: start; font-size: 12px; padding-block: 18px }
+  .credits span { max-width: 26ch }
+}
+
+/* The entrance belongs to a fresh homepage document, never a route change. */
 .curtain { display: none }
 .entering .curtain {
-  display: grid;
   position: fixed;
   inset: 0;
-  z-index: 5;
-  background: #03478e;
-  color: var(--marble);
-  place-content: center;
-  justify-items: center;
-  gap: 15px;
-  font: 500 24px var(--serif);
-  letter-spacing: .18em;
+  display: grid;
+  place-items: center;
+  z-index: 8;
+  background: radial-gradient(ellipse at 50% 45%, #0960ad, #033f81 65%, #062b52);
+  color: #fff8e6;
   pointer-events: none;
-  animation: timeout 1ms 1.95s both;
+  animation: timeout 1ms 3.3s both;
 }
-.curtain img { width: 82px; height: auto }
-.curtain i { width: 160px; height: 1px; background: var(--gold); transform-origin: left; animation: fill .46s var(--ease) both }
-.entering.arrived .curtain { animation: dismiss .46s var(--ease) both }
-/* Separate clocks keep the safety timeout from consuming the fade on fast loads. */
+.insignia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35em;
+  font: 500 clamp(38px, 9.6vw, 164px)/1 var(--serif);
+  letter-spacing: .05em;
+  animation: inscription .9s var(--ease) both;
+}
+.insignia img { width: 1.38em; height: auto }
+.insignia span { transform: translateY(.045em) }
+@media (max-width: 640px) {
+  .insignia { flex-direction: column; gap: .6em; font-size: 14vw }
+  .insignia img { width: 1.72em }
+}
+.entering.arrived .curtain { animation: dismiss 1.18s cubic-bezier(.45,0,.18,1) both }
+@keyframes inscription {
+  from { opacity: 0; transform: translateY(10px) scale(.96) }
+  to { opacity: 1; transform: none }
+}
 @keyframes timeout { to { visibility: hidden } }
-@keyframes fill { from { transform: scaleX(0) } }
 @keyframes dismiss { to { opacity: 0; visibility: hidden } }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) } }
 @keyframes settle { from { transform: scale(1.035) } }
 @keyframes glide { from { transform: translate(-35%, 35%); opacity: 0 } }
 @keyframes appear { from { opacity: 0 } }
 @media (prefers-reduced-motion: no-preference) {
-  .entering.arrived .hero-body > * { animation: rise .76s var(--ease) both }
-  .entering.arrived .hero-body h1 { animation-delay: 70ms }
-  .entering.arrived .hero-body .lead { animation-delay: 130ms }
-  .entering.arrived .actions { animation-delay: 180ms }
-  .entering.arrived .hero .panorama { animation: settle 1.6s var(--ease) both }
+  .entering.arrived .hero-body > * { animation: rise .88s var(--ease) both }
+  .entering.arrived .hero-body h1 { animation-delay: 120ms }
+  .entering.arrived .hero-body .lead { animation-delay: 210ms }
+  .entering.arrived .actions { animation-delay: 280ms }
+  .entering.arrived .hero .panorama { animation: settle 1.15s var(--ease) both }
   .sky svg { animation: glide 4s var(--ease) both }
   @supports (animation-timeline: view()) {
     .hero { view-timeline-name: --summit }
@@ -417,8 +546,8 @@ footer a:hover { color: var(--gold) }
     @keyframes recede { to { transform: translateY(14%) } }
   }
   .reveal.seen, details[open] p, dialog[open] { animation: rise .55s var(--ease) both }
-  ::view-transition-old(root) { animation: appear .18s ease reverse both }
-  ::view-transition-new(root) { animation: appear .28s .04s ease both }
+  ::view-transition-old(root) { animation: none; mix-blend-mode: normal }
+  ::view-transition-new(root) { animation: appear .42s var(--ease) both; mix-blend-mode: normal }
 }
 body:has(dialog[open]) { overflow: hidden }
 dialog {
@@ -499,7 +628,7 @@ dialog::backdrop { background: #031934bd }
   aside strong { width: 100%; margin-bottom: 6px }
 }
 @media (max-width: 850px) and (scripting: none) {
-  header { position: relative; background: #044898 }
+  header { margin-bottom: 0; background: #044898 }
   .mast { height: auto; flex-wrap: wrap; padding-block: 8px }
   nav { display: flex; position: static; width: 100%; order: 1; justify-content: space-between; padding: 0 8px; border-radius: 4px; box-shadow: none }
   nav a { border: none; font-size: clamp(11px, 3vw, 15px) }
@@ -559,12 +688,11 @@ dialog::backdrop { background: #031934bd }
   .command button { justify-content: center; width: 40px }
   .command button.copied .icon { display: none }
   .command button.copied span { position: static; clip-path: none; font-size: 11px }
-  .charts { margin: 40px 0 48px }
+  .charts { margin-top: 40px }
   .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
   .filters button { padding: 10px 14px; font-size: 14px }
   th { font-size: 14px }
   td { font-size: 12px }
-  .sitemap { font-size: 14px; gap: 14px 22px }
   .credits { gap: 12px }
 }
 @media (max-aspect-ratio: 2/3) and (max-height: 790px) {
@@ -574,6 +702,7 @@ dialog::backdrop { background: #031934bd }
   .hero-foot { bottom: 12px }
 }
 @media (max-width: 370px) {
+  .column a { font-size: 13px }
   .button { padding: 14px 16px; gap: 8px }
   .actions { gap: 12px }
   .hero-body { padding-top: 94px }

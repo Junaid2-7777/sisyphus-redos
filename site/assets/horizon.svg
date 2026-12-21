@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 245" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <title>The sun setting over a Greek coastal temple</title>
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#edcb82"/>
+      <stop offset="1" stop-color="#c48a3d"/>
+    </linearGradient>
+    <linearGradient id="sea">
+      <stop stop-color="#061c39"/>
+      <stop offset=".51" stop-color="#174268"/>
+      <stop offset="1" stop-color="#061c39"/>
+    </linearGradient>
+    <pattern id="lines" width="15" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 2H15" stroke="#80502b" stroke-opacity=".6"/>
+    </pattern>
+    <pattern id="shade" width="5" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M2 0V20" stroke="#011e36" stroke-width="2" opacity=".45"/>
+    </pattern>
+    <pattern id="flutes" width="2.5" height="10" patternUnits="userSpaceOnUse">
+      <path d="M1 0V10" stroke="#ad966b" stroke-width=".8"/>
+    </pattern>
+    <pattern id="frieze" width="10.7" height="9" patternUnits="userSpaceOnUse">
+      <path d="M1 0V9M3 0V9M5 0V9" stroke="#cfaf71"/>
+    </pattern>
+    <g id="cypress">
+      <path fill="#041c35" stroke="#776c55" stroke-width=".85"
+        d="M-1 0v-8l-5-5 1-3-3-7 2-1-3-10 2-3-1-9 2 1-1-7 2-4v-11l2-4 1-11 3-10 1 16 2 6-1 3 3 8v11l2 6-1 3 2 10-2 5 1 7-3 6 1 2-5 3v8"/>
+      <path stroke="#bb995c" stroke-width="1.5" d="M-3-13l-2-11m-1-5v-7l1-5m1-7 1-6v-9m2-4 1-9"/>
+      <path stroke="#284364" stroke-width="1.4" d="M0-10v-29m3 21 1-14m-2-6v-16"/>
+    </g>
+    <g id="pillar">
+      <path d="M-4 3h8L5 51H-5Z" fill="#123456" stroke="#cfb679" stroke-width="1.4"/>
+      <path d="M-4 4H4V50H-4Z" fill="url(#flutes)"/>
+      <path d="M-5 2H5M-4 5H4M-5 50H5" stroke="#d4b87d" stroke-width="1.2"/>
+      <path d="M-7 0H7l-3 3h-8Z" fill="#d4b87d"/>
+    </g>
+    <g id="rays" stroke="#dbb971">
+      <path d="M0-92V-133M8-91l2-20m6 21 5-31m3 32 8-28m0 31 11-30" stroke-width="1.1"/>
+    </g>
+    <path id="bird" stroke="#d1bb8b" stroke-width="1.2" d="M0 0q6-2 11 3 4-7 13-7"/>
+  </defs>
+
+  <!-- Sky, sun and its outer dial -->
+  <g transform="translate(816 190)">
+    <circle r="79" fill="url(#sun)"/>
+    <circle r="79" fill="url(#lines)" stroke="#efcf90" stroke-width="1.4"/>
+    <circle r="85" stroke="#d6b67a"/>
+    <circle r="88" stroke="#e7c483" stroke-dasharray=".2 4.4"/>
+    <g opacity=".72">
+      <use href="#rays"/>
+      <use href="#rays" transform="rotate(25)"/>
+      <use href="#rays" transform="rotate(50)"/>
+      <use href="#rays" transform="rotate(75)"/>
+      <use href="#rays" transform="rotate(-25)"/>
+      <use href="#rays" transform="rotate(-50)"/>
+      <use href="#rays" transform="rotate(-75)"/>
+      <use href="#rays" transform="rotate(-100)"/>
+    </g>
+  </g>
+  <use href="#bird" transform="translate(505 84) rotate(11) scale(.84)"/>
+  <use href="#bird" transform="translate(543 100) rotate(-4)"/>
+  <use href="#bird" transform="translate(572 76) rotate(6) scale(.6)"/>
+  <use href="#bird" transform="translate(597 97) rotate(3) scale(.48)"/>
+
+  <!-- Distant ridges -->
+  <path fill="#194365" stroke="#58728a" d="M0 111L134 132 159 120 192 125 224 115 245 116 276 105 289 102 304 108 312 107 327 115 350 118 375 129 397 130 417 138 437 142 448 141 470 151 489 150 508 145 538 148 549 143 577 144 596 151 607 149 622 157 647 159 685 169 703 169 735 176 773 181 799 185 816 188 843 185 862 178 885 177 903 167 924 164 957 151 977 150 993 141 1008 143 1034 129 1047 126 1058 128 1091 111 1105 113 1117 108 1177 129 1304 113 1358 105 1382 106 1411 93 1429 94 1450 80 1462 81 1495 63 1514 68 1544 60 1600 44H1602V205H-2"/>
+  <g stroke="#496881" stroke-width="1.1">
+    <path d="M284 107l-21 16-17 6-24 17m69-41 16 13 26 9 16 12m-52-27 4 9 21 11m8-14 29 13 10 10m10-8 21 10 13 4 23 15m-68-28 19 14 25 13m98-12 20 6 10 5m38-12 15 8 21 6 25 9m-17-11 28 7 10 6"/>
+    <path d="M911 175l35-8 27-13m12-4-19 14-19 7m92-40-20 11-17 14-20 8m21-13-14 6m64-24-24 14-6 8-20 13m94-54-18 18-13 6-17 12m52-28-26 20m420-74-20 17-22 10-14 12m37-19-34 22m65-36-21 22-22 8"/>
+  </g>
+  <path fill="#103457" stroke="#55728b" d="M0 101L156 118 171 111 202 125 247 131 269 143 303 149 342 139 365 147 395 151 420 163 449 166 470 161 510 166 542 173 583 164 607 168 637 167 646 170 682 174 704 180 731 181 779 190H0ZM848 190l45-7 31-1 29-10 36-2 49-19 24 3 48-19 31-3 30 8 99-14 63 5 77-12 68-21 11 2 47-13 64 1v102Z"/>
+  <path stroke="#aa946c" opacity=".76" d="M315 152l26-10 33 12 15 1 37 14m20 0 27-5 34 6 19 6m50-7 24 2 28-1 25 6 32 3m203 7 38-1 29-10 29-2 29-11m39-4 41-13 26-4 14 1"/>
+  <path fill="url(#sea)" d="M0 189H1600V245H0Z"/>
+  <path d="M222 189H1210" stroke="#baa678" stroke-width="1.3"/>
+  <g stroke="#7193aa" stroke-width=".85">
+    <path d="M363 194h31m7 0h76m19 1h24m9-2h73m15 2h57m26-2h39m142 2h49m20 0h38m12 0h58m23 0h34m-739 6h123m152 0h42m12 1h37m15 0h16m165 0h75m18 0h67"/>
+    <path d="M284 208h94m14 1h65m13-2h45m98-1h46m17 2h73m143-1h40m18 0h108m-755 9h46m41-1h112m17 1h61m36-3h44m27 2h87m122 2h43m22-4h44m19 3h71"/>
+    <path d="M210 225h85m29-2h43m31 1h73m18 2h100m36-3h125m137 1h62m18-1h37m12 3h121M337 235h116m40 1h63m22-2h94m14 3h43m144-4h53m45 2h98m31-1h26"/>
+  </g>
+  <g stroke="#dcbd80" stroke-width="1.3">
+    <path d="M747 193h107m9 0h18m-119 4h23m14-1h60m6 2h12m-133 3h107m-79 4h22m6 0h73m-125 4h37m7 0h62m7 1h19m-110 3h54m7 1h17m8 0h14m-87 4h56m-82 4h39m12-1h43m-73 6h52m12 0h21m-104 5h45m13-1h36m-82 6h57m-18 4h39"/>
+  </g>
+  <path stroke="#a88e56" d="M401 206h43m11 6h17m151-3h35m-158 14h20m84-1h53m42 6h41m161-24h22m-24 12h42m-467 21h39m26-3h25m115 5h36m163-11h55"/>
+  <!-- Single-masted boat -->
+  <g transform="translate(560 204)">
+    <path d="M-29 0Q-1 5 30 0l-8 7h-40Z" fill="#06203d" stroke="#ebcd8c" stroke-width="1.4"/>
+    <path d="M-1 1v-48m-7 44L-1-40M30 0-1-40" stroke="#efcf90" stroke-width="1.2"/>
+    <path fill="#dfc086" d="M-4-39Q-6-14-7-3L-30-5Q-18-20-4-39ZM2-36Q8-16 24-3L1-4Z"/>
+    <path stroke="#7b6038" stroke-width=".8" d="M-7-30-23-6m15-19L-17-6m9-12-4 13M4-22 12-5m-5-11 10 11"/>
+    <path fill="#dfc086" d="M0-46l17 2-17 3Z"/>
+    <path stroke="#d7b780" d="M-46 8h68m9 0h14m-56 3h24m-35 4H5"/>
+  </g>
+  <!-- Hilltop temple. Six pillars across the portico, receding colonnade to the right. -->
+  <g transform="translate(1184 49)" stroke="#d2b473" stroke-width="1.3">
+    <path fill="#061e3b" d="M0 52H122L183 42V99L122 110H0Z"/>
+    <path fill="#163b5a" stroke="none" d="M10 60H106V104H10Z"/>
+    <path stroke="#44617a" d="M13 59V103M36 59V103M58 59V103M80 59V103M100 59V103"/>
+    <g transform="translate(6 53)">
+      <use href="#pillar"/>
+      <use href="#pillar" x="22"/>
+      <use href="#pillar" x="44"/>
+      <use href="#pillar" x="66"/>
+      <use href="#pillar" x="88"/>
+      <use href="#pillar" x="110"/>
+    </g>
+    <g transform="translate(129 51) skewY(-9) scale(.68 1)" opacity=".68">
+      <use href="#pillar"/>
+      <use href="#pillar" x="15"/>
+      <use href="#pillar" x="29"/>
+      <use href="#pillar" x="42"/>
+      <use href="#pillar" x="54"/>
+      <use href="#pillar" x="65"/>
+      <use href="#pillar" x="75"/>
+    </g>
+    <path fill="#0a2849" d="M-7 37H129L190 28V42L123 53H-4Z"/>
+    <path fill="url(#frieze)" d="M-4 40H124V48H-4Z"/>
+    <path d="M124 40l64-10M123 48l64-10M123 52V40M-5 51H123L189 41"/>
+    <path fill="#0e314d" d="M-12 36 61 11 120 5 193 28 128 38H-10Z"/>
+    <path fill="url(#shade)" d="M61 11 120 5 193 28 128 38Z"/>
+    <path d="M-11 37 61 11 132 37M64 11l70 25m-55-24 65 22m-53-24 62 22m-48-23 61 21M116 7l64 21"/>
+    <path fill="#062342" d="M1 34 61 15 119 34Z"/>
+    <path d="M12 32 61 18 110 32M-8 34v-6m137 6v-6M61 9V3m-4 3 4 5 4-5"/>
+    <circle cx="61" cy="27" r="3" fill="#ecce8b"/>
+    <path stroke-width="1" d="m54 24 2 2m-3 4h3m12-6-2 2m3 4h-3M50 27l-12 4m34-4 12 4"/>
+    <path fill="#0a2745" d="M-3 104H125L184 94V97L188 96V100L192 99V103L133 113H-11V110H-7V107H-3Z"/>
+    <path d="M-4 107H127L184 97M-7 110H130L188 100M125 104l8 9"/>
+  </g>
+
+  <use href="#cypress" transform="translate(1390 150) scale(.68 .69)"/>
+  <use href="#cypress" transform="translate(1404 157) scale(.85 1.11)"/>
+  <use href="#cypress" transform="translate(1421 156) scale(.8 .83)"/>
+  <use href="#cypress" transform="translate(1435 151) scale(.62 .55)"/>
+  <use href="#cypress" transform="translate(1159 174) scale(.7 .75)"/>
+  <use href="#cypress" transform="translate(1146 172) scale(.62 .51)"/>
+  <use href="#cypress" transform="translate(1134 175) scale(.68 .59)"/>
+  <path fill="#062240" stroke="#a39870" stroke-width="1.1" d="M962 198l29-7 23-1 41-10 20 1 15-7 20-1 12-6 22-3 9-3 40-3 55 5 65-2 56-10 28-3 8-3 21 3 37-10 31-15 55-8 51 2V207"/>
+  <path fill="#0a2949" stroke="#d0b076" stroke-width="1.5" d="M1600 107l-29 5-9 6-10-1-16 5-8 9-26 8-15 1-13 7-13-2-13 6-31 1-33 4-11-1-38 6-14 4-44-1-21-2-29 4-17-4-28 1-13 6-13-2-22 4-6 4-17 1-6 4-20 3-18 8-33 1-6 7-22 3-19 10-35 6-16 10-20 3-18 14L906 248H1602V107"/>
+  <path fill="url(#shade)" d="M1009 231l21-19 38-6 33-16 63-8 34-10-5 18-66 41ZM1221 179l20-9 32 5 45-3-11 9-7 20-43 5-59 27ZM1335 181l69-11 52-16 22 4-11 17-102 45-55 20Z"/>
+  <g stroke="#a78e5e" stroke-width="1.1">
+    <path d="M991 217l26-6 13-7 24-2 6-6 25-2 12-6 21-2 7-5 24-3 15-8m-95 37 24-6 8-6 31-5 12-7 21-2 15-7 16-2"/>
+    <path d="M1106 214l15-14 22-7 13-7 21-2 21-12 21-2 7 3 26-7 19 4 34 1 10-3m-161 47 10-11 23-9 8-10 22-10 13 2-12 10-6 14m-73 0 16-6 9-6"/>
+    <path d="M1243 173l-20 19-6 16-19 16m46-47-5 10-8 3-6 16m58-32-13 3-12 14 1 8-11 12m58-21 9-10 12-3 5-12m-26 11-10 11-12 14-10 2m72-36 21-5 15 3 31-6 15 1 24-6m-128 32 12-9 18-4 6-6"/>
+    <path d="M1376 174l14-4 8-6m21 0-13 12-17 7-8 12-18 16m63-42 14-8 12-3m35-9 19-5 30-9 6-9m-13 21 16-4 9-11 21-6m-46 15-24 20-24 3-21 15"/>
+  </g>
+  <path fill="#041d38" stroke="#a38a5e" d="M1029 245l32-17 19-2 37-10 39-3 25-10 15 2 8-3 10 2 12-4 15 1 19-6 35 4 32-20 25-3 17-6 23-1 10-3 17 2 32-12 30 2 7-4 21-1 42-15 49-7L1602 131V248H1029"/>
+  <path stroke="#344d68" stroke-width="1.4" d="M1071 239l75-20 15 3 36-11 20 1 21-5 35-3m-123 29 58-15 11 1m-38 16 35-9 54-9 27-11 14-10 23-9 45-9 37-3m-142 54 29-17 51-14 19-9 40-6 26-8 36-5m-140 54 24-15 30-5 46-18 38-5 22-11 57-10 27-10m-62 30-21 3-20 13-58 16"/>
+  <use href="#cypress" transform="translate(1492 189) scale(.7 .98)"/>
+  <use href="#cypress" transform="translate(1514 189) scale(1.1 1.3)"/>
+  <use href="#cypress" transform="translate(1534 185) scale(1 .86)"/>
+  <use href="#cypress" transform="translate(1570 185) scale(.74 .94)"/>
+  <use href="#cypress" transform="translate(1589 191) scale(1 1.55)"/>
+  <path fill="#041932" stroke="#9f8a59" stroke-width="1.25" d="M1230 245l58-8 23-8 40-1 39-14 19-1 18-8 27-5 22-10 18-7 53-7 18-10 35-9h2V248H1230"/>
+
+  <!-- Near headland framing the open sea -->
+  <path fill="#0a2d50" stroke="#65737d" d="M0 75l90 28 65 6 36 31 29-3 27 11 43 10 14 6 29-3 29 9 24 4 23 8 26-1 49 9H0Z"/>
+  <use href="#cypress" transform="translate(219 166) scale(.65 .63)"/>
+  <use href="#cypress" transform="translate(236 172) scale(.85 .83)"/>
+  <use href="#cypress" transform="translate(247 172) scale(.54 .56)"/>
+  <g fill="#0a2542" stroke="#b69c6e">
+    <path d="M0 96l25-1 32 11 13-2 12 7 15 3 19 17 20 2 23 8 19 3 9 5 29 12 20-2 7 5 24 4 19 10 30 1 13 8 41 5 21 7 25 5H0Z"/>
+    <path d="M187 165l17-1 24 6 14-1 17 4 17 9 12 2 20 1 17 8 35 6m-195-36 25 10 20 3 29 8 17 1 11 8 43 6m-90-28-13-5m52 13 13 5m24 6 10 3"/>
+  </g>
+  <path fill="#031b35" stroke="#806e51" d="M0 133l78 13 64 8 19 10 15-1 10 9 38 11 21 16 19 11 28 1 27 6 32 7 43 16 12 5v3H-2"/>
+  <use href="#cypress" transform="translate(169 196) scale(.93 .94)"/>
+  <use href="#cypress" transform="translate(184 200) scale(.71 .69)"/>
+  <use href="#cypress" transform="translate(129 187) scale(1.18 1.24)"/>
+  <use href="#cypress" transform="translate(112 183) scale(.91 .85)"/>
+  <use href="#cypress" transform="translate(94 176) scale(1.1 1.48)"/>
+  <use href="#cypress" transform="translate(78 165) scale(.74 .92)"/>
+  <use href="#cypress" transform="translate(56 175) scale(1.12 1.14)"/>
+  <use href="#cypress" transform="translate(33 156) scale(.94 1.39)"/>
+  <use href="#cypress" transform="translate(13 165) scale(1 1.2)"/>
+  <path fill="#041932" stroke="#bea36f" stroke-width="1.4" d="M0 136l26 5 18 11 21 2 15 5 9 9 19-1 28 11 18 1 26 11 24 1 13 7 15 3 13 8 11 1 20 15 22 3 15 10 32 7v3H-2"/>
+  <g stroke="#927c55">
+    <path d="M0 146l24 5 16 7 23 5 23 15 16 1 27 6 18 1 33 12 22 2 20 7 12 7 22 9 18 9m-41-12-16-4-9-7-20-4m-118-28 18 8 19 1 32 10 16 2 27 11m35 20 14 3 13 8m12-37 22 10 27 2 50 16"/>
+    <path d="M1 159l30 7 17 14 29 9 33 4 17 8 41 13 24 3 28 11m-105-29 13 8 29 10m-104-27 32 11 22 4m-85-32 19 3"/>
+  </g>
+  <path stroke="#36516d" d="M0 180l20 2 31 19 24 9 50 7 11 6 36 3 23 11m-183-42 46 20 33 3 31 6 24 10m-113-15 29 9 28 4 20 9m-101-32 19 6m-28 13 39 13"/>
+</svg>

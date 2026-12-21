@@ -256,7 +256,8 @@ function renderer(gl) {
   };
 }
 
-function mount(canvas) {
+export function mount(canvas) {
+  if (!("IntersectionObserver" in window)) return;
   const model = canvas.closest("[data-model]");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let draw, visible = false, pending = 0, drag;
@@ -334,6 +335,3 @@ function mount(canvas) {
     request();
   }).observe(canvas);
 }
-
-const canvas = document.querySelector("[data-temple]");
-if (canvas?.closest("[data-model]") && "IntersectionObserver" in window) mount(canvas);

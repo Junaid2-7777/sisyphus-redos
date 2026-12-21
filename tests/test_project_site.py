@@ -28,6 +28,32 @@ class Page(HTMLParser):
 
 
 class ProjectSiteTests(unittest.TestCase):
+    def test_all_pages_use_the_same_persistent_header_and_footer(self):
+        # A visitor can open any URL first. Navigation replaces only the main content.
+        headers = set()
+        footers = set()
+        for route in PAGES:
+            with self.subTest(route=route):
+                page = Page(route)
+                self.assertEqual(len(page.attributes("header")), 1)
+                self.assertEqual(len(page.attributes("footer")), 1)
+                self.assertEqual([a.get("id") for a in page.attributes("main")], ["main"])
+                self.assertIn("#top", [a.get("href") for a in page.attributes("a")])
+                html = (SITE / route.strip("/") / "index.html").read_text(encoding="utf-8")
+                header = html.split("<header>", 1)[1].split("</header>", 1)[0]
+                headers.add(header.replace(' aria-current="page"', ''))
+                footers.add(html.split("<footer>", 1)[1].split("</footer>", 1)[0])
+                dividers = [a for a in page.attributes("div") if a.get("class") == "meander"]
+                self.assertGreaterEqual(len(dividers), len(page.attributes("section")))
+                self.assertTrue(all(a.get("aria-hidden") == "true" for a in dividers))
+        self.assertEqual(len(headers), 1)
+        self.assertEqual(len(footers), 1)
+
+    def test_home_intro_can_replay_after_refresh(self):
+        page = Page("/")
+        self.assertTrue(any(a.get("class") == "curtain" for a in page.attributes("div")))
+        self.assertNotIn("sessionStorage", (SITE / "index.html").read_text(encoding="utf-8"))
+
     def test_slow_stylesheet_cannot_delay_the_transition_opt_in(self):
         # A delayed CSS response aborted transitions when entering the docs in Chrome.
         # Both pages must opt in before the first render, including a cold cache.

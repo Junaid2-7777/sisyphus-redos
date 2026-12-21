@@ -21,9 +21,10 @@
   <link rel="alternate" type="text/plain" href="/llms.txt" title="Project summary">
   <link rel="preload" href="/assets/cinzel.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
-  <script defer src="/assets/site.js"></script>
+  <link rel="stylesheet" href="/assets/coin.css">
+  <script type="module" src="/assets/site.js"></script>
 </head>
-<body>
+<body id="top">
   <a class="skip" href="#main">Skip to content</a>
   <header>
     <div class="shell mast">
@@ -38,7 +39,7 @@
       <button type="button" hidden class="menu" aria-label="Menu" aria-controls="pages" aria-expanded="false"><i></i><i></i></button>
     </div>
   </header>
-  <main id="main">
+  <main id="main" tabindex="-1">
     <section class="banner">
       <img class="panorama" src="/assets/acropolis.webp" alt="" fetchpriority="high">
       <div class="shell">
@@ -46,6 +47,7 @@
         <h1>Documentation</h1>
       </div>
     </section>
+    <div class="meander" aria-hidden="true"></div>
     <div class="shell manual">
       <aside aria-label="Documentation contents">
         <strong>On this page</strong>
@@ -61,6 +63,7 @@
           <div class="command"><code>pip install sisyphus-redos</code><button hidden type="button" data-copy aria-label="Copy command"><svg aria-hidden="true" class="icon i-copy"><use href="/assets/symbols.svg#copy"/></svg><span aria-live="polite">Copy</span></button></div>
           <p>See the <a href="https://pypi.org/project/sisyphus-redos/">package on PyPI</a> for release information.</p>
         </section>
+        <div class="meander" aria-hidden="true"></div>
         <section id="first-check">
           <h2>Your first check</h2>
           <p>Start with a literal string. The default mode searches anywhere in the input.</p>
@@ -75,6 +78,7 @@ verdict   <strong>LINEAR</strong></pre>
           <p>For a command overview, use the built-in help.</p>
           <div class="command"><code>sisyphus --help</code><button hidden type="button" data-copy aria-label="Copy command"><svg aria-hidden="true" class="icon i-copy"><use href="/assets/symbols.svg#copy"/></svg><span aria-live="polite">Copy</span></button></div>
         </section>
+        <div class="meander" aria-hidden="true"></div>
         <section id="exit-codes">
           <h2>Exit codes</h2>
           <p>These codes apply to <code>check</code> with the default settings.</p>
@@ -85,6 +89,7 @@ verdict   <strong>LINEAR</strong></pre>
             <dt>3</dt><dd>Unproven, with a reason</dd>
           </dl>
         </section>
+        <div class="meander" aria-hidden="true"></div>
         <section id="faq">
           <h2>FAQ</h2>
           <details><summary>What is ReDoS?<svg aria-hidden="true" class="icon i-plus"><use href="/assets/symbols.svg#plus"/></svg></summary><p>Regular expression denial of service occurs when matching a pattern takes so much work that the application struggles to serve other requests.</p></details>
@@ -97,21 +102,33 @@ verdict   <strong>LINEAR</strong></pre>
       </div>
     </div>
   </main>
+  <div class="meander" aria-hidden="true"></div>
   <footer>
-    <div class="shell">
-      <a class="brand" href="/" aria-label="Sisyphus home"><img src="/assets/crest.svg" alt="" width="48" height="45">Sisyphus</a>
-      <div class="sitemap">
+    <div class="shell footer-grid">
+      <div class="signature">
+        <a class="brand" href="/" aria-label="Sisyphus home"><img src="/assets/crest.svg" alt="" width="76" height="71">Sisyphus</a>
+        <p>ReDoS analysis for Python regular expressions.</p>
+      </div>
+      <div class="column">
+        <h2>Explore</h2>
+        <a href="/">Overview</a>
         <a href="/how-it-works/">How it works</a>
         <a href="/benchmarks/">Benchmarks</a>
-        <a href="/docs/">Docs</a>
+        <a href="/docs/">Documentation</a>
+      </div>
+      <div class="column">
+        <h2>Resources</h2>
         <a href="/docs/#faq">FAQ</a>
-        <a href="https://pypi.org/project/sisyphus-redos/">PyPI <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
         <a href="https://github.com/Junaid2-7777/sisyphus-redos">GitHub <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+        <a href="https://pypi.org/project/sisyphus-redos/">PyPI <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+        <a href="https://sisyphus-redos.vercel.app/benchmarks.json">Benchmarks JSON <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
       </div>
-      <div class="credits">
-        <span>Code Olympics Winter Championship 2026 &nbsp;·&nbsp; Precision</span>
-        <a href="https://github.com/Junaid2-7777/sisyphus-redos/blob/main/LICENSE">MIT License</a>
-      </div>
+      <a class="summit" href="#top"><span><svg aria-hidden="true" class="icon i-arrow"><use href="/assets/symbols.svg#arrow"/></svg></span>Back to top</a>
+    </div>
+    <img class="horizon" src="/assets/horizon.svg" width="1600" height="245" loading="lazy" alt="">
+    <div class="shell credits">
+      <span>Code Olympics Winter Championship 2026 &nbsp;·&nbsp; Precision</span>
+      <a href="https://github.com/Junaid2-7777/sisyphus-redos/blob/main/LICENSE">MIT License <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
     </div>
   </footer>
 </body>

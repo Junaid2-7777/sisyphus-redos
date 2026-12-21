@@ -1,45 +1,31 @@
 // Each page is usable as a static document. Motion and controls are optional.
+import { startNavigation } from "./navigation.js";
+
 const root = document.documentElement;
 const motion = matchMedia("(prefers-reduced-motion: no-preference)");
-const hero = document.querySelector(".hero");
+const header = document.querySelector("header");
 
-if (hero) {
-  // Keep bookmarks from the original one-page site working.
-  function oldSection() {
-    const pages = new Map([
-      ["#how", "/how-it-works/"],
-      ["#verdicts", "/how-it-works/#verdicts"],
-      ["#faq", "/docs/#faq"],
-    ]);
-    const url = pages.get(location.hash);
-    if (url) location.replace(url);
-  }
-  oldSection();
-  window.addEventListener("hashchange", oldSection);
+function updateHeader() {
+  header.classList.toggle("raised", window.scrollY > 16);
 }
+updateHeader();
+window.addEventListener("scroll", updateHeader, { passive: true });
 
 if (root.classList.contains("entering")) {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const painting = hero.querySelector("img");
-  // Never trap the visitor behind the entrance on a slow connection.
+  const curtain = document.querySelector(".curtain");
+  const painting = document.querySelector(".hero img");
+  const finish = () => root.classList.remove("entering", "arrived");
+  curtain.addEventListener("animationend", event => {
+    if (event.target === curtain) finish();
+  });
+  // The document owns the entrance. A new visit or reload creates a new curtain.
   Promise.race([
-    Promise.allSettled([painting.decode(), document.fonts.ready, wait(460)]),
-    wait(1200)
+    Promise.allSettled([painting.decode(), document.fonts.ready, wait(960)]),
+    wait(1750)
   ]).then(() => {
-    root.classList.add("arrived");
-    try { sessionStorage.setItem("arrived", "1"); } catch {}
+    if (root.classList.contains("entering")) root.classList.add("arrived");
   });
-}
-
-if (motion.matches && "IntersectionObserver" in window) {
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      observer.unobserve(entry.target);
-      if (entry.boundingClientRect.top > 0) entry.target.classList.add("seen");
-    }
-  });
-  document.querySelectorAll(".reveal").forEach(section => observer.observe(section));
 }
 
 const menu = document.querySelector(".menu");
@@ -68,59 +54,80 @@ for (const name of ["click", "focusin"]) {
 nav.addEventListener("click", () => setMenu(false));
 matchMedia("(max-width: 850px)").addEventListener("change", () => setMenu(false));
 
-for (const button of document.querySelectorAll("[data-copy]")) {
-  if (!navigator.clipboard) continue;
-  button.hidden = false;
-  const label = button.querySelector("span");
-  const command = button.previousElementSibling;
-  let reset;
-  button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(command.textContent);
-      label.textContent = "Copied";
-    } catch {
-      const selection = window.getSelection();
-      selection.selectAllChildren(command);
-      label.textContent = "Selected";
-    }
-    button.classList.add("copied");
-    clearTimeout(reset);
-    reset = setTimeout(() => {
-      label.textContent = "Copy";
-      button.classList.remove("copied");
-    }, 1900);
-  });
-}
-
-const filters = document.querySelector(".filters");
-if (filters) {
-  filters.hidden = false;
-  const rows = document.querySelectorAll("[data-outcome]");
-  for (const button of filters.querySelectorAll("button")) {
-    button.addEventListener("click", () => {
-      const choice = button.dataset.filter;
-      filters.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
-      button.setAttribute("aria-pressed", "true");
-      let count = 0;
-      for (const row of rows) {
-        row.hidden = choice !== "all" && choice !== row.dataset.outcome;
-        if (!row.hidden) count++;
+// Each of the four main elements is initialized once and retained for return visits.
+function mountPage(main) {
+  if (motion.matches && "IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        if (entry.boundingClientRect.top > 0) entry.target.classList.add("seen");
       }
-      document.querySelector("caption").textContent = count + " incidents";
     });
+    main.querySelectorAll(".reveal").forEach(section => observer.observe(section));
+  }
+
+  for (const button of main.querySelectorAll("[data-copy]")) {
+    if (!navigator.clipboard) continue;
+    button.hidden = false;
+    const label = button.querySelector("span");
+    const command = button.previousElementSibling;
+    let reset;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(command.textContent);
+        label.textContent = "Copied";
+      } catch {
+        const selection = window.getSelection();
+        selection.selectAllChildren(command);
+        label.textContent = "Selected";
+      }
+      button.classList.add("copied");
+      clearTimeout(reset);
+      reset = setTimeout(() => {
+        label.textContent = "Copy";
+        button.classList.remove("copied");
+      }, 1900);
+    });
+  }
+
+  const filters = main.querySelector(".filters");
+  if (filters) {
+    filters.hidden = false;
+    const rows = main.querySelectorAll("[data-outcome]");
+    for (const button of filters.querySelectorAll("button")) {
+      button.addEventListener("click", () => {
+        const choice = button.dataset.filter;
+        filters.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-pressed", "true");
+        let count = 0;
+        for (const row of rows) {
+          row.hidden = choice !== "all" && choice !== row.dataset.outcome;
+          if (!row.hidden) count++;
+        }
+        main.querySelector("caption").textContent = count + " incidents";
+      });
+    }
+  }
+
+  const coin = main.querySelector(".coin");
+  if (coin) {
+    coin.parentElement.hidden = false;
+    coin.addEventListener("click", () => {
+      coin.setAttribute("aria-pressed", String(coin.getAttribute("aria-pressed") !== "true"));
+    });
+  }
+
+  if (main.querySelector(".hero")) {
+    import("./sculpture.js").then(module => module.mount(main.querySelector("[data-temple]"))).catch(() => {});
+    import("./ambience.js").then(module => module.enableSound(main.querySelector("[data-sound]"))).catch(() => {});
+    mountDemo(main);
   }
 }
 
-const coin = document.querySelector(".coin");
-if (coin) {
-  coin.parentElement.hidden = false;
-  coin.addEventListener("click", () => {
-    coin.setAttribute("aria-pressed", String(coin.getAttribute("aria-pressed") !== "true"));
-  });
-}
-
-const demo = document.querySelector("dialog");
-if (demo?.showModal) {
+function mountDemo(main) {
+  const demo = main.querySelector("dialog");
+  if (!demo?.showModal) return;
   const commands = demo.querySelectorAll("[data-typing]");
   const output = demo.querySelector("pre");
   const running = [];
@@ -146,7 +153,7 @@ if (demo?.showModal) {
   }
   demo.addEventListener("close", stop);
   motion.addEventListener("change", stop);
-  document.querySelector("[data-demo]").addEventListener("click", event => {
+  main.querySelector("[data-demo]").addEventListener("click", event => {
     event.preventDefault();
     demo.showModal();
     play();
@@ -160,3 +167,8 @@ if (demo?.showModal) {
         event.clientY < box.top || event.clientY > box.bottom) demo.close();
   });
 }
+
+startNavigation(mountPage, () => {
+  setMenu(false);
+  updateHeader();
+});

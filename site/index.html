@@ -22,23 +22,23 @@
   <link rel="preload" href="/assets/cinzel.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
   <link rel="stylesheet" href="/assets/coin.css">
-  <script defer src="/assets/site.js"></script>
-  <script type="module" src="/assets/sculpture.js"></script>
-  <script type="module" src="/assets/ambience.js"></script>
+  <script type="module" src="/assets/site.js"></script>
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Sisyphus","alternateName":"sisyphus-redos","applicationCategory":"DeveloperApplication","operatingSystem":"Windows, macOS, Linux","programmingLanguage":"Python","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"codeRepository":"https://github.com/Junaid2-7777/sisyphus-redos","downloadUrl":"https://pypi.org/project/sisyphus-redos/","description":"A command-line tool for analyzing catastrophic backtracking in Python regular expressions. See how it works, explore the benchmarks and install Sisyphus."}
   </script>
   <script>
-    if (!location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      try {
-        if (!sessionStorage.getItem("arrived")) document.documentElement.classList.add("entering")
-      } catch {}
+    if (["", "#top", "#main"].includes(location.hash) &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        performance.getEntriesByType("navigation")[0]?.type !== "back_forward") {
+      document.documentElement.classList.add("entering");
     }
   </script>
 </head>
-<body class="home">
+<body id="top">
   <a class="skip" href="#main">Skip to content</a>
-  <div class="curtain" aria-hidden="true"><img src="/assets/crest.svg" alt="" width="48" height="45"><span>Sisyphus</span><i></i></div>
+  <div class="curtain" aria-hidden="true">
+    <div class="insignia"><img src="/assets/crest.svg" alt="" width="144" height="135"><span>SISYPHUS</span></div>
+  </div>
   <header>
     <div class="shell mast">
       <a class="brand" href="/" aria-label="Sisyphus home"><img src="/assets/crest.svg" alt="" width="48" height="45">Sisyphus</a>
@@ -52,7 +52,7 @@
       <button type="button" hidden class="menu" aria-label="Menu" aria-controls="pages" aria-expanded="false"><i></i><i></i></button>
     </div>
   </header>
-  <main id="main">
+  <main id="main" tabindex="-1">
     <section class="hero" aria-labelledby="title">
       <picture>
         <source media="(max-aspect-ratio: 2/3)" srcset="/assets/ascent-portrait.webp">
@@ -86,6 +86,7 @@
         </button>
       </div>
     </section>
+    <div class="meander" aria-hidden="true"></div>
 
     <section class="shell story" id="myth">
       <div class="prose reveal">
@@ -104,6 +105,7 @@
         </div>
       </div>
     </section>
+    <div class="meander" aria-hidden="true"></div>
 
     <section class="band" id="evidence">
       <div class="shell evidence">
@@ -125,6 +127,7 @@
         </div>
       </div>
     </section>
+    <div class="meander" aria-hidden="true"></div>
 
     <section class="shell install reveal" id="use">
       <div>
@@ -157,21 +160,33 @@ verdict   <strong>LINEAR</strong></pre>
       </div>
     </dialog>
   </main>
+  <div class="meander" aria-hidden="true"></div>
   <footer>
-    <div class="shell">
-      <a class="brand" href="/" aria-label="Sisyphus home"><img src="/assets/crest.svg" alt="" width="48" height="45">Sisyphus</a>
-      <div class="sitemap">
+    <div class="shell footer-grid">
+      <div class="signature">
+        <a class="brand" href="/" aria-label="Sisyphus home"><img src="/assets/crest.svg" alt="" width="76" height="71">Sisyphus</a>
+        <p>ReDoS analysis for Python regular expressions.</p>
+      </div>
+      <div class="column">
+        <h2>Explore</h2>
+        <a href="/">Overview</a>
         <a href="/how-it-works/">How it works</a>
         <a href="/benchmarks/">Benchmarks</a>
-        <a href="/docs/">Docs</a>
+        <a href="/docs/">Documentation</a>
+      </div>
+      <div class="column">
+        <h2>Resources</h2>
         <a href="/docs/#faq">FAQ</a>
-        <a href="https://pypi.org/project/sisyphus-redos/">PyPI <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
         <a href="https://github.com/Junaid2-7777/sisyphus-redos">GitHub <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+        <a href="https://pypi.org/project/sisyphus-redos/">PyPI <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+        <a href="https://sisyphus-redos.vercel.app/benchmarks.json">Benchmarks JSON <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
       </div>
-      <div class="credits">
-        <span>Code Olympics Winter Championship 2026 &nbsp;·&nbsp; Precision</span>
-        <a href="https://github.com/Junaid2-7777/sisyphus-redos/blob/main/LICENSE">MIT License</a>
-      </div>
+      <a class="summit" href="#top"><span><svg aria-hidden="true" class="icon i-arrow"><use href="/assets/symbols.svg#arrow"/></svg></span>Back to top</a>
+    </div>
+    <img class="horizon" src="/assets/horizon.svg" width="1600" height="245" loading="lazy" alt="">
+    <div class="shell credits">
+      <span>Code Olympics Winter Championship 2026 &nbsp;·&nbsp; Precision</span>
+      <a href="https://github.com/Junaid2-7777/sisyphus-redos/blob/main/LICENSE">MIT License <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
     </div>
   </footer>
 </body>
