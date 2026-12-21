@@ -417,7 +417,6 @@ footer a:hover { color: var(--gold) }
     @keyframes recede { to { transform: translateY(14%) } }
   }
   .reveal.seen, details[open] p, dialog[open] { animation: rise .55s var(--ease) both }
-  @view-transition { navigation: auto }
   ::view-transition-old(root) { animation: appear .18s ease reverse both }
   ::view-transition-new(root) { animation: appear .28s .04s ease both }
 }
@@ -500,10 +499,10 @@ dialog::backdrop { background: #031934bd }
   aside strong { width: 100%; margin-bottom: 6px }
 }
 @media (max-width: 850px) and (scripting: none) {
-  nav { display: flex; justify-content: space-between; padding: 0 8px }
+  header { position: relative; background: #044898 }
+  .mast { height: auto; flex-wrap: wrap; padding-block: 8px }
+  nav { display: flex; position: static; width: 100%; order: 1; justify-content: space-between; padding: 0 8px; border-radius: 4px; box-shadow: none }
   nav a { border: none; font-size: clamp(11px, 3vw, 15px) }
-  .hero-body { margin-top: 52px }
-  .banner { padding-top: 150px }
 }
 @media (max-aspect-ratio: 6/5), (max-width: 780px) {
   .hero { min-height: max(660px, 80vw); max-height: max(800px, 150vw); align-items: start }

@@ -28,6 +28,16 @@ class Page(HTMLParser):
 
 
 class ProjectSiteTests(unittest.TestCase):
+    def test_slow_stylesheet_cannot_delay_the_transition_opt_in(self):
+        # A delayed CSS response aborted transitions when entering the docs in Chrome.
+        # Both pages must opt in before the first render, including a cold cache.
+        for route in PAGES:
+            with self.subTest(route=route):
+                markup = (SITE / route.strip("/") / "index.html").read_text(encoding="utf-8")
+                head = markup.split('<link rel="stylesheet"', 1)[0]
+                self.assertIn("prefers-reduced-motion: no-preference", head)
+                self.assertRegex(head, r"@view-transition\s*\{\s*navigation:\s*auto")
+
     def test_pages_are_discoverable_and_identify_the_current_route(self):
         sitemap = ElementTree.parse(SITE / "sitemap.xml")
         locations = {node.text for node in sitemap.iterfind(".//{*}loc")}
