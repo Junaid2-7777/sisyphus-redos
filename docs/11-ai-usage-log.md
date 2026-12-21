@@ -47,6 +47,7 @@ Times in UTC.
 | Mon 21 Dec, from 13:45 UTC, audits | Claude wrote the scan limit boundary tests and `tests/test_hostile_verdicts.py`, and the two fixes they exposed | Owner asked to do as much as possible in 3.5 hours | Expected values from the test plan's tables |
 | Mon 21 Dec, from 14:30 UTC, PyPI and site | Claude wrote the packaging, the publish workflow and the project page, registered the trusted publisher in the owner's signed-in browser, and generated the page's benchmarks JSON by running the corpora | Owner asked for PyPI, a Vercel page and the merge | Wheel installed in a fresh virtual environment and run; publish workflow green; PyPI and every page endpoint return 200 |
 | Mon 21 Dec, from 15:50 UTC, colour layout | Claude wrote the banner gradient, verdict card and prompt styling, and replaced the old gold-banner test with one for the new colours | Owner asked for a more impressive TUI and a PyPI update | Expected colours are the stated palette values; plain-output tests unchanged and passing |
+| Mon 21 Dec, from 15:45 UTC, project site | Codex wrote the static pages, responsive styles, motion, WebGL temple, coin, opt-in audio and site tests. OpenAI image generation produced the landscape and temple artwork. | Owner requested a more polished Greek website on main and authorized publication to Vercel. | Compared the incident totals against the published archive. Ran unittest and browser checks for navigation, layout, motion, keyboard use, audio controls, fallback rendering and mobile views. |
 
 ## Standing rules for AI use in this project
 

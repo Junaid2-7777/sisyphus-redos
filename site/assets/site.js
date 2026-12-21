@@ -111,21 +111,41 @@ if (filters) {
   }
 }
 
+const coin = document.querySelector(".coin");
+if (coin) {
+  coin.parentElement.hidden = false;
+  coin.addEventListener("click", () => {
+    coin.setAttribute("aria-pressed", String(coin.getAttribute("aria-pressed") !== "true"));
+  });
+}
+
 const demo = document.querySelector("dialog");
 if (demo?.showModal) {
-  const command = demo.querySelector("[data-typing]");
+  const commands = demo.querySelectorAll("[data-typing]");
   const output = demo.querySelector("pre");
-  const text = command.textContent;
-  function play() {
-    for (const animation of demo.getAnimations({ subtree: true })) {
-      if (animation.effect.target !== demo) animation.cancel();
-    }
-    if (!motion.matches) return;
-    command.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }],
-      { duration: 1300, easing: "steps(" + text.length + ")" });
-    output.animate([{ opacity: 0 }, { opacity: 1 }],
-      { duration: 350, delay: 1430, fill: "backwards" });
+  const running = [];
+  function stop() {
+    for (const animation of running) animation.cancel();
+    running.length = 0;
   }
+  function play() {
+    stop();
+    if (!motion.matches || !output.animate) return;
+    let delay = 210;
+    for (const command of commands) {
+      const length = command.textContent.length;
+      const duration = 48 * length;
+      running.push(command.animate(
+        [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }],
+        { duration, delay, easing: "steps(" + length + ")", fill: "backwards" }
+      ));
+      delay += duration + 360;
+    }
+    running.push(output.animate([{ opacity: 0 }, { opacity: 1 }],
+      { duration: 350, delay, fill: "backwards" }));
+  }
+  demo.addEventListener("close", stop);
+  motion.addEventListener("change", stop);
   document.querySelector("[data-demo]").addEventListener("click", event => {
     event.preventDefault();
     demo.showModal();

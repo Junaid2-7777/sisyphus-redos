@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -47,7 +48,7 @@ class ProjectSiteTests(unittest.TestCase):
             ids = [a["id"] for _, a in page.tags if "id" in a]
             self.assertEqual(len(ids), len(set(ids)), route)
             for tag, attrs in page.tags:
-                for key in ("src", "href"):
+                for key in ("src", "href", "srcset"):
                     if key not in attrs:
                         continue
                     link = urlsplit(attrs[key])
@@ -60,7 +61,23 @@ class ProjectSiteTests(unittest.TestCase):
                             if link.fragment:
                                 self.assertIn(link.fragment, [a.get("id") for _, a in pages[target].tags])
                         else:
-                            self.assertTrue((SITE / target.lstrip("/")).is_file())
+                            path = SITE / target.lstrip("/")
+                            self.assertTrue(path.is_file())
+                            if tag == "use":
+                                svg = ElementTree.parse(path)
+                                self.assertIn(link.fragment, [node.get("id") for node in svg.iter()])
+
+    def test_artwork_and_type_are_served_from_the_site(self):
+        for sheet in (SITE / "assets").glob("*.css"):
+            sources = re.findall(r"url\(([^)]+)\)", sheet.read_text(encoding="utf-8"))
+            for source in sources:
+                with self.subTest(sheet=sheet.name, source=source):
+                    asset = sheet.parent / source.strip("\"'")
+                    self.assertTrue(asset.is_file())
+                    if asset.suffix == ".svg":
+                        ElementTree.parse(asset)
+                    elif asset.suffix == ".woff2":
+                        self.assertEqual(asset.read_bytes()[:4], b"wOF2")
 
     def test_benchmark_summary_matches_the_published_incident_snapshot(self):
         # 21 Dec 2026 archive at https://sisyphus-redos.vercel.app/benchmarks.json

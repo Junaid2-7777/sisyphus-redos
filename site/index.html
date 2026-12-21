@@ -16,6 +16,7 @@
   <link rel="alternate" type="text/plain" href="/llms.txt" title="Project summary">
   <link rel="preload" href="/assets/cinzel.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/coin.css">
   <script defer src="/assets/site.js"></script>
   <script type="module" src="/assets/sculpture.js"></script>
   <script type="module" src="/assets/ambience.js"></script>
@@ -100,15 +101,23 @@
     </section>
 
     <section class="band" id="evidence">
-      <div class="shell reveal">
-        <p class="eyebrow">The evidence</p>
-        <h2>Benchmarks</h2>
-        <div class="numbers">
-          <p><strong>22</strong>Documented incidents</p>
-          <p><strong>62</strong>Known-safe patterns</p>
-          <p><strong>17</strong>Textbook examples</p>
+      <div class="shell evidence">
+        <div class="reveal">
+          <p class="eyebrow">The evidence</p>
+          <h2>Benchmarks</h2>
+          <div class="numbers">
+            <p><strong>22</strong>Documented incidents</p>
+            <p><strong>62</strong>Known-safe patterns</p>
+            <p><strong>17</strong>Textbook examples</p>
+          </div>
+          <a class="text-link" href="/benchmarks/">Explore the results <svg aria-hidden="true" class="icon i-arrow"><use href="/assets/symbols.svg#arrow"/></svg></a>
         </div>
-        <a class="text-link" href="/benchmarks/">Explore the results <svg aria-hidden="true" class="icon i-arrow"><use href="/assets/symbols.svg#arrow"/></svg></a>
+        <div class="medallion" hidden>
+          <button type="button" class="coin" aria-pressed="false" aria-label="Flip the gold coin">
+            <span class="mint" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          </button>
+          <span>Flip the coin</span>
+        </div>
       </div>
     </section>
 
@@ -130,12 +139,13 @@
         <button type="button" data-close aria-label="Close demo"><svg aria-hidden="true" class="icon i-plus"><use href="/assets/symbols.svg#plus"/></svg></button>
       </div>
       <div class="terminal">
+        <code><i>$</i> <span data-typing>pip install sisyphus-redos</span></code>
         <code><i>$</i> <span data-typing>sisyphus check "abc"</span></code>
         <pre>pattern   abc
 mode      search
 verdict   <strong>LINEAR</strong></pre>
       </div>
-      <p>Sisyphus proved that searching for the literal text <code>abc</code> takes at most linear time as the input grows.</p>
+      <p>Searching for the literal text <code>abc</code> takes at most linear time as the input grows. Sisyphus can prove that bound.</p>
       <div class="demo-foot">
         <button type="button" data-replay><svg aria-hidden="true" class="icon i-replay"><use href="/assets/symbols.svg#replay"/></svg> Replay</button>
         <a class="text-link" href="/how-it-works/#verdicts">Read the verdicts <svg aria-hidden="true" class="icon i-arrow"><use href="/assets/symbols.svg#arrow"/></svg></a>

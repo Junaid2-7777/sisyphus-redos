@@ -1,0 +1,82 @@
+/* Separate dies, two rim sections and a cross-section for the edge-on view. */
+.coin {
+  --depth: clamp(5px, .7vw, 10px);
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  perspective: 930px;
+  border-radius: 50%;
+  overflow: clip;
+}
+.coin::before {
+  content: "";
+  position: absolute;
+  inset: 82% 20% 1.5%;
+  background: radial-gradient(ellipse closest-side, #00132790, transparent 96%);
+}
+.coin .mint {
+  --turn: -26deg;
+  --tilt: 12deg;
+  --lean: -9deg;
+  position: absolute;
+  inset: 5%;
+  transform-style: preserve-3d;
+  transform: rotateZ(var(--lean)) rotateX(var(--tilt)) rotateY(var(--turn));
+}
+.coin[aria-pressed="true"] .mint {
+  --turn: 202deg;
+  --tilt: -10deg;
+  --lean: 7deg;
+}
+.coin .mint::before, .coin .mint::after, .coin .mint i {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.coin .mint::before, .coin .mint::after,
+.coin .mint i:first-child, .coin .mint i:last-child {
+  backface-visibility: hidden;
+  background-size: 100% 100%;
+}
+.coin .mint::before {
+  transform: translateZ(var(--depth));
+  background-image: url(coin.svg);
+}
+.coin .mint::after {
+  transform: rotateY(180deg) translateZ(var(--depth));
+  background-image: url(reverse.svg);
+}
+.coin .mint i:not(:first-child, :last-child) {
+  background:
+    repeating-linear-gradient(0deg, #813b0066 0 1px, transparent 1px 3px),
+    linear-gradient(#77400b, #bc711a 14%, #ffe595 38%, #c99239 56%, #914a00 76%, #663704);
+}
+.coin .mint i:nth-child(2) { transform: translateZ(calc(var(--depth) * .38)) }
+.coin .mint i:nth-child(4) { transform: translateZ(calc(var(--depth) * -.38)) }
+.coin .mint i:nth-child(3) {
+  inset: .6% calc(50% - var(--depth));
+  transform: rotateY(90deg);
+  border-radius: 8%;
+}
+.coin .mint i:first-child, .coin .mint i:last-child { overflow: hidden }
+.coin .mint i:first-child { transform: translateZ(calc(var(--depth) + .25px)) }
+.coin .mint i:last-child { transform: rotateY(180deg) translateZ(calc(var(--depth) + .25px)) }
+
+@media (prefers-reduced-motion: no-preference) {
+  .coin .mint { transition: transform .75s cubic-bezier(.28,.05,.15,1) }
+  .coin .mint i:first-child::before, .coin .mint i:last-child::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-110%);
+    background: linear-gradient(115deg, transparent 24%, #fffdeb1a 35%, #fffdeb82 49%, transparent 76%);
+    transition: transform .62s .04s;
+  }
+  .coin[aria-pressed="true"] .mint i::before { transform: translateX(110%) }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .coin:hover .mint { --turn: -15deg; --lean: -5deg }
+  .coin[aria-pressed="true"]:hover .mint { --turn: 192deg; --lean: 4deg }
+}

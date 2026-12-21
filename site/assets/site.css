@@ -235,7 +235,7 @@ nav a:is([aria-current], :hover) { color: var(--gold) }
 .banner h1 { font-size: clamp(46px, 5.2vw, 96px); letter-spacing: -.038em }
 
 /* Reading pages */
-.story, .install, .split, .results, .manual, .band:not(:has(.split)) { padding-block: clamp(72px, 8vw, 146px) }
+.story, .install, .split, .results, .manual, .evidence { padding-block: clamp(72px, 8vw, 146px) }
 .story, .install, .split, .manual { display: grid; gap: 8%; grid-template-columns: .95fr 1.05fr }
 .story, .install { align-items: center }
 .prose p, .install p:not(.eyebrow), .results > p { max-width: 60ch; color: var(--soft) }
@@ -273,7 +273,17 @@ canvas:active { cursor: grabbing }
 .band .text-link, .band .eyebrow, .verdicts dt { color: var(--gold) }
 .band .prose p:not(.eyebrow) { color: #e0edf7 }
 .band .text-link:hover { color: white }
-.numbers { display: grid; grid-template-columns: repeat(3,1fr); margin-block: 56px; gap: 28px }
+.evidence { display: grid; grid-template-columns: 1fr 32%; align-items: center; gap: 6% }
+.medallion { width: 100%; max-width: 430px; text-align: center; justify-self: center }
+.medallion > span {
+  display: block;
+  margin-top: 28px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .2em;
+  pointer-events: none;
+}
+.numbers { display: grid; grid-template-columns: repeat(3,1fr); margin-block: 56px; gap: 24px }
 .numbers p { display: grid; gap: 10px; padding-left: 2vw; border-left: 1px solid #fffa }
 .numbers strong { font: 500 clamp(56px, 6vw, 100px)/1 var(--serif) }
 .verdicts dt { font: 600 14px var(--mono); text-transform: uppercase; letter-spacing: .14em; margin-bottom: .8em }
@@ -377,12 +387,13 @@ footer a:hover { color: var(--gold) }
   font: 500 24px var(--serif);
   letter-spacing: .18em;
   pointer-events: none;
-  animation: dismiss .5s 1.45s both;
+  animation: timeout 1ms 1.95s both;
 }
 .curtain img { width: 82px; height: auto }
-.curtain i { width: 160px; height: 1px; background: var(--gold); transform-origin: left; animation: fill 1.4s var(--ease) both }
+.curtain i { width: 160px; height: 1px; background: var(--gold); transform-origin: left; animation: fill .46s var(--ease) both }
 .entering.arrived .curtain { animation: dismiss .46s var(--ease) both }
-.entering.arrived .curtain i { animation: none }
+/* Separate clocks keep the safety timeout from consuming the fade on fast loads. */
+@keyframes timeout { to { visibility: hidden } }
 @keyframes fill { from { transform: scaleX(0) } }
 @keyframes dismiss { to { opacity: 0; visibility: hidden } }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) } }
@@ -396,6 +407,15 @@ footer a:hover { color: var(--gold) }
   .entering.arrived .actions { animation-delay: 180ms }
   .entering.arrived .hero .panorama { animation: settle 1.6s var(--ease) both }
   .sky svg { animation: glide 4s var(--ease) both }
+  @supports (animation-timeline: view()) {
+    .hero { view-timeline-name: --summit }
+    .hero picture {
+      animation: recede linear both;
+      animation-timeline: --summit;
+      animation-range: exit 0% exit 100%;
+    }
+    @keyframes recede { to { transform: translateY(14%) } }
+  }
   .reveal.seen, details[open] p, dialog[open] { animation: rise .55s var(--ease) both }
   @view-transition { navigation: auto }
   ::view-transition-old(root) { animation: appear .18s ease reverse both }
@@ -417,8 +437,10 @@ dialog::backdrop { background: #031934bd }
 .demo-head h2 { margin: 0; font-size: clamp(21px, 5vw, 32px) }
 .demo-head button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50% }
 .demo-head .icon { transform: rotate(45deg) }
-.terminal { margin-block: 22px; display: block; font-size: clamp(14px, 2vw, 18px) }
+.terminal { margin-block: 22px; display: block; font: clamp(14px, 2vw, 18px)/1.65 var(--mono) }
 .terminal i { color: var(--gold); font-style: normal }
+.terminal code { display: block; white-space: nowrap; font-family: inherit }
+.terminal code + code { margin-top: 10px }
 .terminal [data-typing] { display: inline-block }
 .terminal pre { margin-top: 1em }
 .terminal strong { color: #bbe791 }
@@ -460,6 +482,7 @@ dialog::backdrop { background: #031934bd }
   .menu[aria-expanded=true] i:last-child { transform: translateY(-3.75px) rotate(-45deg) }
   nav { display: none; position: absolute; top: var(--nav); left: var(--gutter); right: var(--gutter); height: auto; padding: 16px 26px; background: var(--marble); color: var(--ink); border-radius: 0 0 14px 14px; box-shadow: 0 20px 38px #00255042 }
   nav.open { display: block; animation: rise .3s var(--ease) }
+  nav.open a:focus-visible { outline-color: var(--deep) }
   nav a { font-size: 17px; padding: 12px 0 }
   nav a + a { border-top: 1px solid var(--line) }
   nav a:is([aria-current], :hover) { color: var(--deep) }
@@ -468,15 +491,22 @@ dialog::backdrop { background: #031934bd }
   .actions { gap: 16px }
   .demo-link { gap: 8px }
   .demo-link span { width: 36px; height: 36px }
-  .story, .install, .split, .manual { grid-template-columns: minmax(0,1fr); gap: 40px }
+  .story, .install, .split, .manual, .evidence { grid-template-columns: minmax(0,1fr); gap: 40px }
+  .medallion { max-width: 290px }
   .model { max-width: 530px }
   .summary, .charts { flex-direction: column; align-items: stretch; gap: 36px }
   .summary .button { align-self: start }
   aside { position: static; display: flex; flex-wrap: wrap; gap: 0 20px; border-bottom: 1px solid var(--line); padding-bottom: 20px }
   aside strong { width: 100%; margin-bottom: 6px }
 }
-@media (max-aspect-ratio: 5/4), (max-width: 780px) {
-  .hero { min-height: max(670px, 96vw); max-height: max(800px, 150vw); align-items: start }
+@media (max-width: 850px) and (scripting: none) {
+  nav { display: flex; justify-content: space-between; padding: 0 8px }
+  nav a { border: none; font-size: clamp(11px, 3vw, 15px) }
+  .hero-body { margin-top: 52px }
+  .banner { padding-top: 150px }
+}
+@media (max-aspect-ratio: 6/5), (max-width: 780px) {
+  .hero { min-height: max(660px, 80vw); max-height: max(800px, 150vw); align-items: start }
   .hero .panorama { min-height: 0; width: 168%; mask-image: linear-gradient(transparent, black 30%) }
   .hero-body { padding-top: max(125px, 15svh); padding-bottom: 0 }
   .hero h1 { font-size: min(11vw, 115px) }
@@ -515,7 +545,7 @@ dialog::backdrop { background: #031934bd }
   .mast { gap: 5px }
   .button, .demo-link { font-size: 14px }
   .button { padding: 15px 20px; gap: 12px }
-  .story, .install, .split, .manual, .results, .band:not(:has(.split)) { padding-block: 54px }
+  .story, .install, .split, .manual, .results, .evidence { padding-block: 54px }
   .banner { padding: 120px 0 52px }
   .banner .panorama { object-position: 71% 40% }
   .banner::after { background: linear-gradient(#002b6199, transparent 50%), linear-gradient(90deg, #003474c7 30%, #00347490 67%, #00347422 85%) }
@@ -531,7 +561,7 @@ dialog::backdrop { background: #031934bd }
   .command button.copied .icon { display: none }
   .command button.copied span { position: static; clip-path: none; font-size: 11px }
   .charts { margin: 40px 0 48px }
-  .filters { gap: 8px }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
   .filters button { padding: 10px 14px; font-size: 14px }
   th { font-size: 14px }
   td { font-size: 12px }
@@ -556,6 +586,26 @@ dialog::backdrop { background: #031934bd }
   .hero { min-height: 644px }
   .hero-body { padding-top: 80px }
   .hero-foot { bottom: 7px }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  :root { --nav: 54px }
+  .hero { min-height: max(360px, 40vw); align-items: center }
+  .hero .panorama { width: 111%; min-height: 100%; mask-image: none }
+  .hero-body { text-align: left; padding-block: 0 34px }
+  .hero h1 { font-size: min(8.6vw, 76px); margin-left: -.05em }
+  .hero .eyebrow { font-size: 9px; margin-bottom: 9px; letter-spacing: .12em }
+  .hero .eyebrow::after { display: none }
+  .hero .eyebrow::before { width: 26px }
+  .hero .lead { margin: 8px 0 14px; font-size: 14px; max-width: 43vw; line-height: 1.45 }
+  .hero .eyebrow, .actions { justify-content: flex-start }
+  .hero .button, .demo-link { min-height: 40px; font-size: 13px; gap: 7px }
+  .hero .button { padding: 10px 14px }
+  .actions { gap: 14px }
+  .hero-foot { bottom: 6px; font-size: 10px; letter-spacing: .1em }
+  .explore span, .demo-link span { width: 32px; height: 32px }
+  .mast .brand img { width: 34px }
+  .mast .github { padding: 6px 10px }
+  .sky { display: none }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto }

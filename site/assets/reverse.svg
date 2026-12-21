@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Sixteen rays of the sun struck into gold</title>
+  <defs>
+    <linearGradient id="gold" x2=".72" y2="1">
+      <stop stop-color="#8c4b0a"/><stop offset=".17" stop-color="#ffe59a"/>
+      <stop offset=".32" stop-color="#ffce5b"/><stop offset=".51" stop-color="#bd771c"/>
+      <stop offset=".72" stop-color="#82420e"/><stop offset=".88" stop-color="#edaa3e"/>
+      <stop offset="1" stop-color="#ffe888"/>
+    </linearGradient>
+    <radialGradient id="field" cx=".37" cy=".31" r=".74">
+      <stop stop-color="#ffe47d"/><stop offset=".37" stop-color="#eaa43d"/>
+      <stop offset=".74" stop-color="#b57118"/><stop offset=".94" stop-color="#7d4208"/>
+      <stop offset="1" stop-color="#e6a238"/>
+    </radialGradient>
+    <radialGradient id="orb" cx=".3" cy=".17" r=".85">
+      <stop stop-color="#fff7cd"/><stop offset=".24" stop-color="#ffdd7c"/>
+      <stop offset=".6" stop-color="#e69c25"/><stop offset=".87" stop-color="#995416"/>
+      <stop offset="1" stop-color="#ffcf44"/>
+    </radialGradient>
+    <filter id="grain" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".48" numOctaves="3" seed="39"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+      <feBlend in2="SourceGraphic" mode="overlay"/>
+    </filter>
+    <path id="key" d="M-21-238h37v18h-24v-9h14M-22-238v26h44"/>
+    <g id="quarter">
+      <use href="#key"/><use href="#key" transform="rotate(11.25)"/>
+      <use href="#key" transform="rotate(22.5)"/><use href="#key" transform="rotate(33.75)"/>
+      <use href="#key" transform="rotate(45)"/><use href="#key" transform="rotate(56.25)"/>
+      <use href="#key" transform="rotate(67.5)"/><use href="#key" transform="rotate(78.75)"/>
+    </g>
+    <g id="rim" fill="none" stroke-width="5">
+      <circle r="244" stroke-width="3"/><circle r="205" stroke-width="3"/>
+      <circle r="197" stroke-dasharray="0 11.46" stroke-linecap="round"/>
+      <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+      <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+    </g>
+    <g id="ray" stroke-linejoin="round">
+      <path d="M0-187L15-75 0-51-15-75Z" fill="url(#gold)" stroke="#813d08" stroke-width="3"/>
+      <path d="M0-183V-58L-13-74Z" fill="#ffe394"/>
+      <path d="M0-187L13-77 0-62Z" fill="#7b3601" opacity=".55"/>
+      <path d="M0-187L-14-77" fill="none" stroke="#fff2ac" stroke-width="2"/>
+    </g>
+    <g id="sector">
+      <use href="#ray"/>
+      <use href="#ray" transform="rotate(22.5) scale(.88 .81)"/>
+      <g transform="rotate(22.5)">
+        <path d="M0-186L4-175 12-170 4-166 0-155-4-166-12-170-4-175Z" fill="url(#orb)" stroke="#763308" stroke-width="2"/>
+      </g>
+      <g transform="rotate(11.25)" stroke="#7f4009" stroke-width="2" fill="url(#orb)">
+        <circle cy="-113" r="4"/><circle cy="-132" r="6"/><circle cy="-152" r="4"/>
+      </g>
+      <g transform="rotate(33.75)" stroke="#7f4009" stroke-width="2" fill="url(#orb)">
+        <circle cy="-113" r="4"/><circle cy="-132" r="6"/><circle cy="-152" r="4"/>
+      </g>
+    </g>
+  </defs>
+  <g transform="translate(256 256)" filter="url(#grain)">
+    <circle r="255" fill="url(#gold)" stroke="#8b4d0e" stroke-width="2"/>
+    <circle r="249" stroke="#fff5ac" stroke-width="3" fill="url(#field)"/>
+    <use href="#rim" stroke="#693307" y="2"/>
+    <use href="#rim" stroke="url(#gold)" y="-1"/>
+    <use href="#sector"/><use href="#sector" transform="rotate(45)"/>
+    <use href="#sector" transform="rotate(90)"/><use href="#sector" transform="rotate(135)"/>
+    <use href="#sector" transform="rotate(180)"/><use href="#sector" transform="rotate(225)"/>
+    <use href="#sector" transform="rotate(270)"/><use href="#sector" transform="rotate(315)"/>
+    <circle r="65" stroke="#713004" stroke-width="4" fill="url(#gold)"/>
+    <circle r="60" stroke="#ffdc71" stroke-width="2" fill="url(#field)"/>
+    <circle r="55" fill="none" stroke="#763609" stroke-dasharray="0 8.64" stroke-width="6" stroke-linecap="round"/>
+    <circle r="55" cy="-2" fill="none" stroke="#ffdd84" stroke-dasharray="0 8.64" stroke-width="5" stroke-linecap="round"/>
+    <circle r="48" fill="url(#orb)" stroke="#713004" stroke-width="3"/>
+  </g>
+</svg>

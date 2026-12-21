@@ -47,6 +47,7 @@ It is an entry in the **Precision** lane of Code Olympics Winter Championship 20
 | [11-ai-usage-log.md](11-ai-usage-log.md) | Running record of how AI tools were used (required by rule R7) |
 | [12-open-questions.md](12-open-questions.md) | Decisions still waiting on a human |
 | [13-sources.md](13-sources.md) | Every source consulted |
+| [14-project-site.md](14-project-site.md) | Public site routes, local preview and deployment |
 | [CLAIMS.md](CLAIMS.md) | README claims, dialect exclusions and limit tests |
 | [evidence/validation.json](evidence/validation.json) | Reproducible test and syntax counts |
 

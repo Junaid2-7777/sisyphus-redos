@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Gold coin bearing a plumed Corinthian helmet</title>
+  <defs>
+    <linearGradient id="gold" x2=".72" y2="1">
+      <stop stop-color="#8c4b0a"/><stop offset=".17" stop-color="#ffe59a"/>
+      <stop offset=".32" stop-color="#ffce5b"/><stop offset=".51" stop-color="#bd771c"/>
+      <stop offset=".72" stop-color="#82420e"/><stop offset=".88" stop-color="#edaa3e"/>
+      <stop offset="1" stop-color="#ffe888"/>
+    </linearGradient>
+    <radialGradient id="field" cx=".37" cy=".31" r=".74">
+      <stop stop-color="#ffe47d"/><stop offset=".37" stop-color="#eaa43d"/>
+      <stop offset=".74" stop-color="#b57118"/><stop offset=".94" stop-color="#7d4208"/>
+      <stop offset="1" stop-color="#e6a238"/>
+    </radialGradient>
+    <radialGradient id="brass" cx=".32" cy=".2" r=".91">
+      <stop stop-color="#fff3a0"/><stop offset=".31" stop-color="#ffc84d"/>
+      <stop offset=".53" stop-color="#d88a24"/><stop offset=".74" stop-color="#885112"/>
+      <stop offset="1" stop-color="#ffcb5d"/>
+    </radialGradient>
+    <filter id="grain" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".48" numOctaves="3" seed="39"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+      <feBlend in2="SourceGraphic" mode="overlay"/>
+    </filter>
+    <g id="key">
+      <path d="M-21-238h37v18h-24v-9h14M-22-238v26h44"/>
+    </g>
+    <g id="quarter">
+      <use href="#key"/><use href="#key" transform="rotate(11.25)"/>
+      <use href="#key" transform="rotate(22.5)"/><use href="#key" transform="rotate(33.75)"/>
+      <use href="#key" transform="rotate(45)"/><use href="#key" transform="rotate(56.25)"/>
+      <use href="#key" transform="rotate(67.5)"/><use href="#key" transform="rotate(78.75)"/>
+    </g>
+    <g id="rim" fill="none" stroke-width="5">
+      <circle r="244" stroke-width="3"/><circle r="205" stroke-width="3"/>
+      <circle r="197" stroke-dasharray="0 11.46" stroke-linecap="round"/>
+      <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+      <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+    </g>
+    <g id="leaf" stroke="#784109" stroke-width="1.5" fill="url(#gold)">
+      <path d="M0 171Q-21 151-49 149Q-32 174 0 171ZM0 171Q-18 192-51 180Q-31 168 0 171Z"/>
+      <path d="M-3 171-41 153M-4 172-44 180" stroke="#ffe695" fill="none"/>
+    </g>
+    <g id="branch">
+      <path d="M17 169A170 170 0 0 1-159-60" stroke="#88440d" fill="none" stroke-width="6"/>
+      <path d="M17 167A168 168 0 0 1-157-60" stroke="#ffe280" fill="none" stroke-width="3"/>
+      <use href="#leaf" transform="rotate(3)"/><use href="#leaf" transform="rotate(19)"/>
+      <use href="#leaf" transform="rotate(35)"/><use href="#leaf" transform="rotate(51)"/>
+      <use href="#leaf" transform="rotate(67)"/><use href="#leaf" transform="rotate(83)"/>
+      <use href="#leaf" transform="rotate(99)"/>
+    </g>
+    <path id="helm" d="M157 260C145 190 190 149 254 149Q332 146 352 222L360 246L354 248L379 312L359 306Q346 260 295 258Q298 280 345 286L344 382L260 334L239 303L222 327L133 322Q170 300 157 260Z"/>
+    <path id="mane" d="M126 277C75 149 215 19 337 108Q366 127 376 157L332 181C267 98 143 132 126 277Z"/>
+    <clipPath id="crest"><use href="#mane"/></clipPath>
+  </defs>
+  <g transform="translate(256 256)" filter="url(#grain)">
+    <circle r="255" fill="url(#gold)" stroke="#8b4d0e" stroke-width="2"/>
+    <circle r="249" stroke="#fff5ac" stroke-width="3" fill="url(#field)"/>
+    <use href="#rim" stroke="#693307" y="2"/>
+    <use href="#rim" stroke="url(#gold)" y="-1"/>
+    <use href="#branch"/><use href="#branch" transform="scale(-1 1)"/>
+    <circle cy="171" r="10" fill="url(#brass)" stroke="#6e3906" stroke-width="3"/>
+    <g transform="translate(-256 -256)" stroke-linejoin="round">
+      <use href="#mane" fill="url(#gold)" stroke="#643608" stroke-width="4"/>
+      <g clip-path="url(#crest)" fill="none">
+        <path d="M124 235C111 134 223 49 323 117Q343 131 355 152" stroke="#703800" stroke-width="33" stroke-dasharray="2.8 5"/>
+        <path d="M117 233C105 130 226 41 326 111Q354 127 365 151" stroke="#ffe58e" stroke-width="18" stroke-dasharray="2 5"/>
+      </g>
+      <path d="M131 228C138 151 235 72 334 175L322 186Q243 122 161 217L144 264Z" fill="url(#brass)" stroke="#6b3205" stroke-width="3"/>
+      <use href="#helm" fill="#603208" stroke="#6a3504" stroke-width="6" y="4"/>
+      <use href="#helm" fill="url(#brass)" stroke="#ffe483" stroke-width="3"/>
+      <path d="M153 315C191 281 150 240 198 188Q145 217 175 271L180 281Z" fill="#ffe399" opacity=".7"/>
+      <path d="M166 307L212 302L233 272Q260 265 282 315L333 359L333 299Q291 295 280 259Q324 239 354 277L346 248L335 231Q306 199 278 230Q216 286 166 307Z" fill="url(#brass)" stroke="#743a04" stroke-width="4"/>
+      <path d="M160 311L216 307L235 278Q251 272 277 319L335 366M278 247Q315 202 345 243" stroke="#ffe895" fill="none" stroke-width="4"/>
+      <path d="M241 261Q238 206 181 228Q202 216 209 232Q220 255 195 247C183 240 202 226 201 239M242 260Q239 208 283 190Q299 219 261 244Q244 253 245 269M225 233Q215 184 252 174Q274 191 238 229Z" stroke="#874311" fill="url(#gold)" stroke-width="3"/>
+      <path d="M310 351L269 291Q294 309 301 283Q310 295 321 302Z" fill="url(#gold)" stroke="#8b4b0b" stroke-width="2"/>
+      <circle cx="239" cy="264" r="13" fill="url(#brass)" stroke="#743a08" stroke-width="3"/>
+      <circle cx="239" cy="264" r="6" fill="url(#gold)"/>
+    </g>
+  </g>
+</svg>

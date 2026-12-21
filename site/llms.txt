@@ -15,3 +15,7 @@ Sisyphus is a local Python command-line tool for understanding regular expressio
 ## Reading the results
 
 LINEAR requires a proof. POLYNOMIAL and EXPONENTIAL require measurements. UNPROVEN means the tool could not reach a conclusion. REJECTED indicates a syntax error or an unsupported feature.
+
+## Published benchmark snapshot
+
+The 21 December 2026 archive covers Sisyphus 0.1.0 on CPython 3.14.7. It records 22 incidents (3 exponential, 13 polynomial, 6 rejected), 62 known-safe patterns (all linear) and 17 textbook examples. The archive also includes the test count and CI matrix for that release.
