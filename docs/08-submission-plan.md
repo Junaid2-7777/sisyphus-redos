@@ -7,7 +7,7 @@ The [brief](https://codeolympics.com/winter-2026/brief/) sets the deadline at
 18:00 UTC on Monday 21 December. The registration receipt is separate from
 the project submission. No project submission was sent in this session.
 
-| Field | Entry for the validation preview |
+| Field | Entry for the final submission |
 |---|---|
 | Team name | Use the team name from registration. Keep it unchanged on resubmission. |
 | Project name | Sisyphus |
@@ -16,10 +16,10 @@ the project submission. No project submission was sent in this session.
 | Discipline | Precision |
 | What it does | Use the two sentences in section 2 |
 | Public repository | https://github.com/Junaid2-7777/sisyphus-redos |
-| One way to see it | [Captioned demo (MP4)](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) |
+| One way to see it | The README's "Find a slow pattern" example (`python -m sisyphus check "(a+)+$"`). The [earlier demo (MP4)](https://github.com/Junaid2-7777/sisyphus-redos/releases/download/validation-preview/sisyphus-demo.mp4) shows the validation preview only; replace it if a new one is recorded. |
 | Test command | `python -m unittest` |
 | Sprint count | Applies to Sprint entries only |
-| Optional judge notes | Run from the repository root with Python 3.9 or later. Try `python -m sisyphus explain "(ab)"`, `python -m sisyphus tui` or `python -m sisyphus playground`. The README links the test evidence and limitations. |
+| Optional judge notes | Run from the repository root with Python 3.9 or later. Try `python -m sisyphus check "(a+)+$"` (exponential, with the attack string), `check "\s+$"` (quadratic), `check "^\w+@\w+\.com$"` (linear), `scan PATH`, `check ... --confirm` and `explain "(ab)"`. The README links the incident and safe corpora, the claims ledger and the limitations. |
 
 The entrant must confirm registration, work within the contest window,
 a public repository without credentials and with the required README, and
@@ -29,10 +29,11 @@ submission with the same team name and contact email is the one judged.
 
 ## 2. Short description
 
-> Sisyphus checks Python regular expressions for syntax errors, unsupported
-> features and size limits, then shows how an accepted pattern compiles.
-> The command line reports performance as unevaluated, and a standard-library
-> test suite compares syntax and matching results with CPython.
+> Sisyphus decides whether a Python regular expression can be forced into
+> catastrophic backtracking: LINEAR only with a proof, EXPONENTIAL or POLYNOMIAL
+> only with a measured attack string, and UNPROVEN otherwise, never a guess.
+> Its standard-library test suite checks it against CPython, 22 real ReDoS
+> incidents (none called linear) and 62 patterns that must be proved linear.
 
 ## 3. What the judge can reproduce
 

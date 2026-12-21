@@ -72,9 +72,6 @@ class PromptVerdictTests(unittest.TestCase):
         self.assertIn("verdict   EXPONENTIAL", result.stdout)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class MaxStepsTests(unittest.TestCase):
     """docs/02-product-spec.md section 5.1: --max-steps N is the step budget for each
@@ -93,3 +90,7 @@ class MaxStepsTests(unittest.TestCase):
         data = json.loads(result.stdout)
         self.assertEqual((data["outcome"], data["measurements"]), ("UNPROVEN", []))
         self.assertEqual(result.returncode, 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
