@@ -7,7 +7,8 @@ reports offsets into the original input. Neither format prints generated inputs.
 from __future__ import annotations
 
 import json
-from typing import Optional
+import sys
+from typing import Optional, Tuple
 
 from sisyphus import __version__, limits
 from sisyphus.errors import error_to_json, escape_for_display, render_error
@@ -17,6 +18,96 @@ from sisyphus.verdict import Verdict
 
 def _display(value: str) -> str:
     return escape_for_display(value)[0]
+
+
+# Colour output only: the palette of the project page. Plain text never uses these.
+GREEN = (92, 170, 40)
+SUN = (242, 196, 0)
+_MUTED = (130, 140, 150)
+_BADGES = {
+    "LINEAR": ((74, 106, 30), (248, 244, 235)),
+    "POLYNOMIAL": (SUN, (20, 38, 58)),
+    "EXPONENTIAL": ((179, 38, 30), (255, 255, 255)),
+    "UNPROVEN": ((90, 100, 115), (255, 255, 255)),
+}
+_MEANING = {
+    "LINEAR": "proved: matching time grows linearly with the input",
+    "POLYNOMIAL": "measured: work grows as a power of the attack length",
+    "EXPONENTIAL": "measured: each repeat of the attack multiplies the work",
+    "UNPROVEN": "neither proved linear nor measured slow",
+}
+_BAR_WIDTH = 28
+
+
+def can_encode(text: str) -> bool:
+    """Whether standard output can show these characters; legacy code pages cannot."""
+    try:
+        text.encode(getattr(sys.stdout, "encoding", None) or "ascii")
+    except (UnicodeError, LookupError):
+        return False
+    return True
+
+
+def _fg(rgb: Tuple[int, int, int], text: str, bold: bool = False) -> str:
+    return "\x1b[%s38;2;%d;%d;%dm%s\x1b[0m" % ("1;" if bold else "", *rgb, text)
+
+
+def gradient(text: str, start: Tuple[int, int, int], end: Tuple[int, int, int],
+             span: Optional[int] = None) -> str:
+    """Colour each visible character along a left-to-right blend over ``span`` columns."""
+    steps = max(1, (span or len(text)) - 1)
+    out = []
+    for column, character in enumerate(text):
+        if character == " ":
+            out.append(character)
+            continue
+        rgb = tuple(round(a + (b - a) * min(column, steps) / steps) for a, b in zip(start, end))
+        out.append("\x1b[38;2;%d;%d;%dm%s" % (*rgb, character))
+    return "".join(out) + "\x1b[0m"
+
+
+def _render_card(result: Verdict, confirmation=None) -> str:
+    """The colour layout: a verdict badge, labelled rows and step bars."""
+    fancy = can_encode("\u2500\u2588")
+    rule = "  " + _fg(_MUTED, ("\u2500" if fancy else "-") * 60)
+    background, foreground = _BADGES.get(result.outcome, _BADGES["UNPROVEN"])
+    badge = "\x1b[1;38;2;%d;%d;%d;48;2;%d;%d;%dm  %s  \x1b[0m" % (
+        *foreground, *background, result.outcome)
+    detail = ""
+    if result.degree is not None:
+        detail = "degree %d   (time ~ n^%d)" % (result.degree, result.degree)
+    elif result.growth_ratio is not None:
+        detail = "x%.2f per repeat" % result.growth_ratio
+    lines = ["", "  " + badge + "  " + _fg((235, 235, 235), detail, bold=True), rule]
+
+    def row(label: str, value: str) -> None:
+        lines.append("  " + _fg(_MUTED, label.ljust(9)) + " " + value)
+
+    row("pattern", _display(result.pattern) or "''")
+    row("mode", result.mode)
+    if result.flags:
+        row("flags", result.flags)
+    expression = witness_expression(result)
+    if expression is not None:
+        row("attack", _fg(SUN, expression, bold=True))
+    row("meaning", _MEANING.get(result.outcome, ""))
+    if result.reason:
+        row("reason", _display(result.reason))
+    if result.note:
+        row("note", _display(result.note))
+    if result.measurements:
+        largest = max(point.steps for point in result.measurements) or 1
+        lines.extend((rule, "  " + _fg(_MUTED, "reference matcher, steps as the attack grows"),
+                      "  " + _fg(_MUTED, "%7s %9s %13s" % ("n", "length", "steps"))))
+        block = "\u2588" if fancy else "#"
+        for point in result.measurements:
+            width = max(1, round(_BAR_WIDTH * point.steps / largest))
+            bar = gradient(block * width, GREEN, SUN, _BAR_WIDTH)
+            lines.append(f"  {point.n:7,d} {point.length:9,d} {point.steps:13,d}  {bar}")
+    if confirmation is not None:
+        lines.extend(_confirmation_lines(confirmation))
+    lines.append("")
+    return "\n".join(lines)
 
 
 def witness_expression(result: Verdict) -> Optional[str]:
@@ -73,6 +164,8 @@ def render_text(result: Verdict, *, color: bool = False, confirmation=None) -> s
     """Return the human-readable report without a trailing newline."""
     if result.error is not None:
         return render_error(result.error, result.pattern)
+    if color:
+        return _render_card(result, confirmation)
 
     lines = [
         "pattern   " + (_display(result.pattern) or "''"),
@@ -80,10 +173,7 @@ def render_text(result: Verdict, *, color: bool = False, confirmation=None) -> s
     ]
     if result.flags:
         lines.append("flags     " + result.flags)
-    label = result.outcome
-    if color:
-        label = "\x1b[1;36m" + label + "\x1b[0m"
-    lines.append("verdict   " + label)
+    lines.append("verdict   " + result.outcome)
     if result.degree is not None:
         lines.append("growth    degree %d" % result.degree)
     if result.growth_ratio is not None:

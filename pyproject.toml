@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sisyphus-redos"
-version = "0.1.0"
+version = "0.1.1"
 description = "Decides whether a Python regular expression can be forced into catastrophic backtracking"
 readme = "README.md"
 requires-python = ">=3.9"

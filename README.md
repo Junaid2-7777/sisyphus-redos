@@ -23,7 +23,10 @@ sisyphus check "(a+)+$"
 ```
 
 The package has no dependencies and installs a `sisyphus` command; `python -m sisyphus`
-works too. Version 0.1.0 was published on 21 December 2026 from the `v0.1.0` tag:
+works too. Typed alone in a colour terminal, `sisyphus` opens the interactive prompt
+under a green-to-yellow SISYPHUS banner and shows each verdict as a card with step bars;
+piped output, `--json`, `--no-color` and `NO_COLOR` keep the plain format. Version 0.1.0
+was published on 21 December 2026 from the `v0.1.0` tag, and 0.1.1 adds the colour layout:
 https://pypi.org/project/sisyphus-redos/. The project page, with every corpus result as
 JSON at `/benchmarks.json`, is https://sisyphus-redos.vercel.app.
 
@@ -143,7 +146,7 @@ python -m sisyphus tui
 python -m sisyphus playground
 ```
 
-The first command opens the prompt with a gold ASCII banner. It scales down
+The first command opens the prompt with a green-to-yellow banner (plain ASCII without colour). It scales down
 to fit your terminal, uses plain text with redirected output or a nonempty
 `NO_COLOR` and restores the screen when you leave. Type `:quit` to exit. [C-17]
 

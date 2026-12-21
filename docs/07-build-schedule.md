@@ -159,3 +159,4 @@ One line per session. Time in UTC.
 | Sun 20 Dec, from 13:00 UTC | Claude: `scan` follows `import re as r` and `from re import ...` aliases (Tier 2), dropping any name the file rebinds. Claim C-27 |
 | Mon 21 Dec, from 13:45 UTC | Claude: boundary tests for the two scan limits (every limit now has one); hostile-input rows that need a verdict tested, which fixed two spec gaps (`scan` file count, `measurement budget` for a series stopped before any slope) |
 | Mon 21 Dec, from 14:30 UTC | Claude: packaged for PyPI (`pyproject.toml` build backend and `sisyphus` command, `cli.console`, trusted-publishing workflow), published 0.1.0 from the `v0.1.0` tag, merged `release/pypi` into `main`; built the project page on Vercel (outside this repository) |
+| Mon 21 Dec, from 15:50 UTC | Claude: colour layout for the terminal (gradient banner on bare `sisyphus`, verdict card with step bars, styled prompt); plain output unchanged. Released 0.1.1 |

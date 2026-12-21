@@ -217,11 +217,21 @@ def _scan(options: argparse.Namespace) -> int:
 
 def _prompt(*, no_color: bool = False) -> int:
     mode = "search"
-    print(f"sisyphus {__version__}  (type a regex, or :help, {MODE_HELP}, :quit)")
+    styled = not no_color and "NO_COLOR" not in os.environ and sys.stdout.isatty()
+    if styled:
+        print(f"\x1b[1;38;2;242;196;0msisyphus {__version__}\x1b[0m  \x1b[38;2;130;140;150m"
+              f"proves a regex linear, or measures the input that makes it slow\x1b[0m")
+        print(f"\x1b[38;2;130;140;150mtype a regex  |  :help  |  {MODE_HELP}  |  :quit\x1b[0m\n")
+    else:
+        print(f"sisyphus {__version__}  (type a regex, or :help, {MODE_HELP}, :quit)")
     # Each event is a separate bounded request. Never consume a second line
     # to finish a pattern rejected on the first.
     while True:
-        print("pattern> ", end="", flush=True)
+        if styled:
+            print(f"\x1b[38;2;92;170;40m{mode}\x1b[0m \x1b[1;38;2;242;196;0m>\x1b[0m ",
+                  end="", flush=True)
+        else:
+            print("pattern> ", end="", flush=True)
         try:
             line = read_pattern(_stdin(), one_line=True)
         except InputTooLarge as error:
@@ -285,6 +295,12 @@ def _run(argv: Sequence[str]) -> int:
     interactive = not argv
     try:
         if not argv:
+            # Only a colour-capable console gets the banner; pipes keep the plain prompt.
+            if sys.stdout.isatty():
+                from sisyphus.tui import screen
+
+                with screen(alternate=False) as color:
+                    return _prompt(no_color=not color)
             return _prompt()
         try:
             options = _arguments(argv)

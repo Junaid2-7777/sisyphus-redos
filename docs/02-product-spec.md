@@ -423,6 +423,14 @@ How the release was made:
 
 ## 13. Terminal interface (tier 2)
 
+Colour layout, added 21 December at the owner's request: when standard output is a
+colour-capable terminal, the bare `sisyphus` command prints the banner in place (no
+temporary screen) and then the prompt. The banner lettering blends from green
+(92,170,40) to yellow (242,196,0) left to right, in solid blocks when the console can
+encode them and doubled in width from 94 columns. Verdicts print as a card: an outcome
+badge, labelled rows, a plain-language meaning, and a bar per measurement scaled to the
+largest step count. Without colour, every byte of output is as before.
+
 The owner requested Tier 2 work on 20 December. `python -m sisyphus tui`
 opens on the banner and uses the same prompt and verdicts as `check`.
 Capable terminals switch to a temporary screen. Quit, EOF and Ctrl-C restore

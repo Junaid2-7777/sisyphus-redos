@@ -9,6 +9,8 @@ import shutil
 import sys
 from typing import Iterator, Optional
 
+from sisyphus.report import GREEN, SUN, can_encode, gradient
+
 # Five columns per glyph. One separator keeps the word readable in 47 columns.
 _GLYPHS = {
     "S": (" ####", "#    ", " ### ", "    #", "#### "),
@@ -23,8 +25,12 @@ _TITLE = tuple(" ".join(row).rstrip() for row in zip(*(_GLYPHS[c] for c in _WORD
 _LOGO = Path(__file__).resolve().parents[1] / "ascii-art.txt"
 
 
-def banner(columns: int, rows: int, color: bool) -> str:
-    """Reserve four rows for the prompt. Never split a glyph across lines."""
+def banner(columns: int, rows: int, color: bool, blocks: Optional[bool] = None) -> str:
+    """Reserve four rows for the prompt. Never split a glyph across lines.
+
+    In colour the lettering is drawn in solid blocks when the console can show them,
+    twice as wide when there is room, with a green-to-yellow blend from left to right.
+    ``blocks`` overrides the console check, for tests."""
     if columns < 1 or rows < 1:
         return ""
     if columns < 47 or rows < 9:
@@ -42,12 +48,15 @@ def banner(columns: int, rows: int, color: bool) -> str:
                 lines = art + [""] + lines
 
     if color:
-        steps = max(1, len(lines) - 1)
-        for index, line in enumerate(lines):
-            green = 241 - 64 * index // steps
-            blue = 145 - 120 * index // steps
-            if line:
-                lines[index] = f"\x1b[38;2;255;{green};{blue}m{line}\x1b[0m"
+        if blocks is None:
+            blocks = can_encode("\u2588")
+        if blocks and lines[-len(_TITLE):] == list(_TITLE):
+            wide = columns >= 2 * len(_TITLE[0])
+            lettering = ["".join(c * (2 if wide else 1) for c in line).replace("#", "\u2588")
+                         for line in _TITLE]
+            lines = lines[:-len(_TITLE)] + lettering
+        span = max(map(len, lines))
+        lines = [gradient(line, GREEN, SUN, span) if line.strip() else line for line in lines]
     return "\n".join(lines)
 
 
@@ -84,13 +93,15 @@ def restore_terminal(mode: int) -> None:
 
 
 @contextmanager
-def screen() -> Iterator[bool]:
-    """Switch to a temporary screen only when control sequences are welcome."""
+def screen(alternate: bool = True) -> Iterator[bool]:
+    """Switch to a temporary screen only when control sequences are welcome. With
+    ``alternate`` False the banner is printed in place and the session stays in the
+    scrollback, as for the bare ``sisyphus`` command."""
     mode = None
     if sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.getenv("TERM") != "dumb":
         mode = enable_terminal()
     try:
-        if mode is not None:
+        if mode is not None and alternate:
             sys.stdout.write("\x1b[?1049h\x1b[2J\x1b[H")
         size = shutil.get_terminal_size()
         print(banner(size.columns, size.lines, mode is not None))
@@ -98,6 +109,7 @@ def screen() -> Iterator[bool]:
     finally:
         if mode is not None:
             try:
-                print("\x1b[?1049l", end="", flush=True)
+                if alternate:
+                    print("\x1b[?1049l", end="", flush=True)
             finally:
                 restore_terminal(mode)

@@ -38,15 +38,29 @@ class BannerTests(unittest.TestCase):
         self.assertEqual(banner(4, 6, False), "S")
         self.assertEqual(banner(0, 0, False), "")
 
-    def test_lettering_uses_the_full_gold_gradient_with_per_line_resets(self):
+    def test_lettering_blends_green_to_yellow_in_solid_blocks(self):
+        import re
+
         from sisyphus.tui import banner
 
-        # Equal steps from (255,241,145) to (255,177,25).
-        colors = ["241;145", "225;115", "209;85", "193;55", "177;25"]
-        expected = [f"\x1b[38;2;255;{rgb}m{line}\x1b[0m"
-                    for rgb, line in zip(colors, LETTERS)]
-        self.assertEqual(banner(80, 24, True).splitlines(), expected)
-        self.assertEqual(banner(12, 24, True), "\x1b[38;2;255;241;145mSISYPHUS\x1b[0m")
+        # Owner's request of 21 Dec: green (92,170,40) on the left to the page's sunflower
+        # yellow (242,196,0) on the right, in solid blocks, doubled when 94 columns fit.
+        plain = lambda text: re.sub(r"\x1b\[[0-9;]*m", "", text)
+        narrow = banner(80, 24, True, blocks=True).splitlines()
+        self.assertEqual([plain(line) for line in narrow],
+                         [line.replace("#", "\u2588") for line in LETTERS])
+        self.assertTrue(narrow[1].startswith("\x1b[38;2;92;170;40m\u2588"))
+        self.assertIn("\x1b[38;2;242;196;0m\u2588", narrow[4] + narrow[3])
+        self.assertTrue(all(line.endswith("\x1b[0m") for line in narrow))
+        wide = banner(94, 24, True, blocks=True).splitlines()
+        self.assertEqual([plain(line) for line in wide],
+                         ["".join(c * 2 for c in line).replace("#", "\u2588") for line in LETTERS])
+        self.assertEqual([plain(line) for line in banner(80, 24, True, blocks=False).splitlines()],
+                         LETTERS)
+        short = banner(12, 24, True, blocks=True)
+        self.assertEqual(plain(short), "SISYPHUS")
+        self.assertTrue(short.startswith("\x1b[38;2;92;170;40mS"))
+        self.assertTrue(short.endswith("\x1b[38;2;242;196;0mS\x1b[0m"))
 
     def test_no_wrapped_banner_at_intermediate_widths(self):
         from sisyphus.tui import banner
@@ -111,7 +125,7 @@ class TuiTests(unittest.TestCase):
         for interrupt in (False, True):
             text, enable, restore = self.screen({}, available=17, interrupt=interrupt)
             self.assertTrue(text.startswith("\x1b[?1049h\x1b[2J\x1b[H"))
-            self.assertIn("\x1b[38;2;255;", text)
+            self.assertIn("\x1b[38;2;92;170;40m", text)
             self.assertTrue(text.rstrip().endswith("\x1b[?1049l"))
             enable.assert_called_once()
             restore.assert_called_once_with(17)
