@@ -335,3 +335,8 @@ def main(argv: Sequence[str]) -> int:
     except Exception:
         print("internal error: please file an issue with Sisyphus", file=sys.stderr)
         return 70
+
+
+def console() -> None:
+    """The ``sisyphus`` command installed from PyPI; ``python -m sisyphus`` also works."""
+    sys.exit(main(sys.argv[1:]))
