@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works · Sisyphus</title>
+  <meta name="description" content="From a Python regular expression to a performance verdict. Learn what Sisyphus proves, what it measures and when it leaves a question open.">
+  <link rel="canonical" href="https://sisyphus-redos.vercel.app/how-it-works/">
+  <meta name="theme-color" content="#034b96">
+  <meta property="og:title" content="How it works · Sisyphus">
+  <meta property="og:description" content="From a Python regular expression to a performance verdict. Learn what Sisyphus proves, what it measures and when it leaves a question open.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://sisyphus-redos.vercel.app/assets/acropolis.webp">
+  <link rel="icon" href="/assets/crest.svg">
+  <link rel="alternate" type="application/json" href="https://sisyphus-redos.vercel.app/benchmarks.json" title="Benchmark archive">
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="Project summary">
+  <link rel="preload" href="/assets/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script defer src="/assets/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="shell mast">
+      <a class="brand" href="/" aria-label="Sisyphus home"><img src="/assets/crest.svg" alt="" width="48" height="45">Sisyphus</a>
+      <nav id="pages" aria-label="Main">
+        <a href="/">Overview</a>
+        <a href="/how-it-works/" aria-current="page">How it works</a>
+        <a href="/benchmarks/">Benchmarks</a>
+        <a href="/docs/">Docs</a>
+      </nav>
+      <a class="github" href="https://github.com/Junaid2-7777/sisyphus-redos" aria-label="Sisyphus on GitHub"><svg aria-hidden="true" class="icon i-github"><use href="/assets/symbols.svg#github"/></svg><span>GitHub</span><svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+      <button type="button" hidden class="menu" aria-label="Menu" aria-controls="pages" aria-expanded="false"><i></i><i></i></button>
+    </div>
+  </header>
+  <main id="main">
+    <section class="banner">
+      <img class="panorama" src="/assets/acropolis.webp" alt="" fetchpriority="high">
+      <div class="shell">
+        <p class="eyebrow">Inside Sisyphus</p>
+        <h1>How it works</h1>
+      </div>
+    </section>
+    <section class="shell split">
+      <div class="prose">
+        <p class="eyebrow">The method</p>
+        <h2>From pattern to proof</h2>
+        <p>Python’s regex engine can revisit the same part of a string many times. Sisyphus looks for repeated work and checks its predictions with an independent matcher.</p>
+        <a href="#verdicts" class="text-link">Reading a result <svg aria-hidden="true" class="icon i-arrow"><use href="/assets/symbols.svg#arrow"/></svg></a>
+      </div>
+      <div class="stages reveal">
+        <details open><summary><span>I</span> Read the pattern<svg aria-hidden="true" class="icon i-plus"><use href="/assets/symbols.svg#plus"/></svg></summary><p>The parser records where each part of the expression appears. If a feature falls outside the supported dialect, Sisyphus names it and points to its position.</p></details>
+        <details><summary><span>II</span> Model the match<svg aria-hidden="true" class="icon i-plus"><use href="/assets/symbols.svg#plus"/></svg></summary><p>A program describes the matching instructions. A graph describes the paths through them. Searching anywhere in a string and matching the entire string can entail different amounts of work.</p></details>
+        <details><summary><span>III</span> Look for ambiguity<svg aria-hidden="true" class="icon i-plus"><use href="/assets/symbols.svg#plus"/></svg></summary><p>Several paths can read the same text. The analysis checks whether the number of paths stays bounded as the input grows. A proof of that bound supports a linear verdict.</p></details>
+        <details><summary><span>IV</span> Check the prediction<svg aria-hidden="true" class="icon i-plus"><use href="/assets/symbols.svg#plus"/></svg></summary><p>The graph suggests where a match could revisit work. Sisyphus checks those cases against a separate implementation of the matching instructions.</p></details>
+        <details><summary><span>V</span> Count the work<svg aria-hidden="true" class="icon i-plus"><use href="/assets/symbols.svg#plus"/></svg></summary><p>The reference matcher counts instructions over a series of input sizes. If the measurements are inconclusive or a work limit is reached without a verdict, the result stays unproven.</p></details>
+      </div>
+    </section>
+    <section id="verdicts" class="band">
+      <div class="shell split">
+        <div class="prose">
+          <p class="eyebrow">The verdicts</p>
+          <h2>Reading a result</h2>
+          <p>A result can be proved, measured or left open. A rejected expression gets its own diagnostic.</p>
+          <a class="text-link" href="/benchmarks/">Explore benchmarks <svg aria-hidden="true" class="icon i-arrow"><use href="/assets/symbols.svg#arrow"/></svg></a>
+        </div>
+        <dl class="verdicts reveal">
+          <dt>Linear</dt><dd>The work grows at most linearly with input length. This requires a proof.</dd>
+          <dt>Polynomial</dt><dd>Measured work grows as a power of the input length. The degree describes that growth.</dd>
+          <dt>Exponential</dt><dd>Each equal increase in input size multiplies the measured work by a roughly constant factor.</dd>
+          <dt>Unproven</dt><dd>The tool lacks a proof or a conclusive measurement. The report explains why.</dd>
+        </dl>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="shell">
+      <a class="brand" href="/" aria-label="Sisyphus home"><img src="/assets/crest.svg" alt="" width="48" height="45">Sisyphus</a>
+      <div class="sitemap">
+        <a href="/how-it-works/">How it works</a>
+        <a href="/benchmarks/">Benchmarks</a>
+        <a href="/docs/">Docs</a>
+        <a href="/docs/#faq">FAQ</a>
+        <a href="https://pypi.org/project/sisyphus-redos/">PyPI <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+        <a href="https://github.com/Junaid2-7777/sisyphus-redos">GitHub <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+      </div>
+      <div class="credits">
+        <span>Code Olympics Winter Championship 2026 &nbsp;·&nbsp; Precision</span>
+        <a href="https://github.com/Junaid2-7777/sisyphus-redos/blob/main/LICENSE">MIT License</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

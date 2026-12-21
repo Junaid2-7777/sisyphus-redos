@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 60" fill="#ffda63">
+  <g id="laurel">
+    <path d="M35 56C11 51-1 29 17 9" fill="none" stroke="#ffda63" stroke-width="1.5"/>
+    <path d="M12 16Q13 7 23 4Q20 12 12 16M9 23Q5 16 10 9Q13 16 9 23M8 30Q1 26 2 17Q9 22 8 30M10 38Q2 36 0 27Q8 30 10 38M14 45Q5 45 2 37Q11 38 14 45M21 51Q12 54 7 46Q17 46 21 51M31 55Q24 61 15 55Q24 52 31 55M9 24Q11 16 19 15Q16 21 9 24M8 31Q9 23 16 21Q15 27 8 31M10 38Q9 31 15 28Q16 35 10 38M15 45Q12 38 17 35Q19 41 15 45M22 51Q17 46 20 42Q24 45 22 51M30 54Q24 52 24 46Q30 49 30 54"/>
+  </g>
+  <use href="#laurel" transform="translate(64) scale(-1 1)"/>
+  <circle cx="32" cy="14" r="6.2"/>
+  <path fill="#fff9e7" d="m17 24 15-8 15 8zm2 2h26v2H19zm3 4h4v11h-4zm8 0h4v11h-4zm8 0h4v11h-4zM20 43h24v2H20z"/>
+</svg>

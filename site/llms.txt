@@ -1,0 +1,17 @@
+# Sisyphus (sisyphus-redos)
+
+Sisyphus is a local Python command-line tool for understanding regular expression performance. The public website presents the project and its recorded benchmarks. No patterns are submitted to the site.
+
+## Project
+
+- [Overview](/)
+- [How it works and what each verdict means](/how-it-works/)
+- [Benchmarks and incident sources](/benchmarks/)
+- [Benchmark archive from 21 December 2026](/benchmarks.json)
+- [Installation, usage and FAQ](/docs/)
+- [Source code](https://github.com/Junaid2-7777/sisyphus-redos)
+- [PyPI package](https://pypi.org/project/sisyphus-redos/)
+
+## Reading the results
+
+LINEAR requires a proof. POLYNOMIAL and EXPONENTIAL require measurements. UNPROVEN means the tool could not reach a conclusion. REJECTED indicates a syntax error or an unsupported feature.

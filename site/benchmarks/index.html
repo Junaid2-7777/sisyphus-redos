@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmarks · Sisyphus</title>
+  <meta name="description" content="Explore 22 documented incidents, 62 known-safe patterns and 17 textbook examples from the Sisyphus benchmark archive.">
+  <link rel="canonical" href="https://sisyphus-redos.vercel.app/benchmarks/">
+  <meta name="theme-color" content="#034b96">
+  <meta property="og:title" content="Benchmarks · Sisyphus">
+  <meta property="og:description" content="Explore 22 documented incidents, 62 known-safe patterns and 17 textbook examples from the Sisyphus benchmark archive.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://sisyphus-redos.vercel.app/assets/acropolis.webp">
+  <link rel="icon" href="/assets/crest.svg">
+  <link rel="alternate" type="application/json" href="https://sisyphus-redos.vercel.app/benchmarks.json" title="Benchmark archive">
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="Project summary">
+  <link rel="preload" href="/assets/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script defer src="/assets/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="shell mast">
+      <a class="brand" href="/" aria-label="Sisyphus home"><img src="/assets/crest.svg" alt="" width="48" height="45">Sisyphus</a>
+      <nav id="pages" aria-label="Main">
+        <a href="/">Overview</a>
+        <a href="/how-it-works/">How it works</a>
+        <a href="/benchmarks/" aria-current="page">Benchmarks</a>
+        <a href="/docs/">Docs</a>
+      </nav>
+      <a class="github" href="https://github.com/Junaid2-7777/sisyphus-redos" aria-label="Sisyphus on GitHub"><svg aria-hidden="true" class="icon i-github"><use href="/assets/symbols.svg#github"/></svg><span>GitHub</span><svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+      <button type="button" hidden class="menu" aria-label="Menu" aria-controls="pages" aria-expanded="false"><i></i><i></i></button>
+    </div>
+  </header>
+  <main id="main">
+    <section class="banner">
+      <img class="panorama" src="/assets/acropolis.webp" alt="" fetchpriority="high">
+      <div class="shell">
+        <p class="eyebrow">The evidence</p>
+        <h1>Benchmarks</h1>
+      </div>
+    </section>
+    <section class="shell results">
+      <div class="summary">
+        <div class="prose">
+          <p class="eyebrow">21 December 2026</p>
+          <h2>Benchmark results</h2>
+          <p>Recorded with Sisyphus 0.1.0 on CPython 3.14.7. The archive includes 17 textbook examples alongside the two collections below.</p>
+        </div>
+        <a class="button" href="https://sisyphus-redos.vercel.app/benchmarks.json">Benchmarks JSON <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+      </div>
+      <div class="charts">
+        <div>
+          <h3>22 documented incidents</h3>
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
+          <p>3 exponential · 13 polynomial · 6 rejected</p>
+        </div>
+        <div>
+          <h3>62 known-safe patterns</h3>
+          <div class="bar safe" aria-hidden="true"></div>
+          <p>62 proved linear</p>
+        </div>
+      </div>
+      <h2>Incident archive</h2>
+      <p>Each entry links to the original source. Six patterns used unsupported features and received no performance verdict.</p>
+      <div class="filters" role="group" aria-label="Filter by outcome" hidden>
+        <button type="button" aria-pressed="true" data-filter="all">All 22</button>
+        <button type="button" aria-pressed="false" data-filter="EXPONENTIAL">Exponential</button>
+        <button type="button" aria-pressed="false" data-filter="POLYNOMIAL">Polynomial</button>
+        <button type="button" aria-pressed="false" data-filter="REJECTED">Rejected</button>
+      </div>
+      <table>
+        <caption aria-live="polite">22 incidents</caption>
+        <thead><tr><th scope="col">Source</th><th scope="col">Outcome</th></tr></thead>
+        <tbody>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/python/cpython/commit/0e6c8ee2358a2e23117501826c008842acb835ac.patch">CPython · difflib <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/python/cpython/commit/0e6c8ee2358a2e23117501826c008842acb835ac.patch">CPython · poplib <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="REJECTED"><th scope="row"><a href="https://github.com/python/cpython/commit/1b779bfb8593739b11cbb988ef82a883ec9d077e.patch">CPython · http.cookiejar (HTTP date) <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>rejected</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/python/cpython/commit/1b779bfb8593739b11cbb988ef82a883ec9d077e.patch">CPython · http.cookiejar (ISO date) <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="REJECTED"><th scope="row"><a href="https://github.com/python/cpython/commit/0b297d4ff1c0e4480ad33acae793fbaf4bf015b4.patch">CPython · urllib.request (2020) <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>rejected</td></tr>
+          <tr data-outcome="REJECTED"><th scope="row"><a href="https://github.com/python/cpython/commit/7215d1ae25525c92b026166f9d5cac85fb1defe1.patch">CPython · urllib.request (2021) <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>rejected</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/python/cpython/commit/34ddb64d088dd7ccc321f6103d23153256caa5d4.patch">CPython · tarfile <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/python/cpython/commit/51c3e28c8a163e58dc753765e3cc51d5a717e70d.patch">CPython · importlib.metadata <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/python/cpython/commit/7e0a0be4097f9d29d66fe23f5af86f18a34ed7dd.patch">CPython · configparser <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/python/cpython/commit/c2b2b9c5e834e3d1b9b8f42c5a3dad005241a377.patch">CPython · ftplib <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://web.archive.org/web/20160723041904id_/http://stackstatus.net:80/post/147710624694/outage-postmortem-july-20-2016">Stack Overflow · 2016 outage <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/">Cloudflare · 2019 outage <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="EXPONENTIAL"><th scope="row"><a href="https://github.com/pygments/pygments/commit/2e7e8c4a7b318f4032493773732754e418279a14.patch">Pygments · AtomsLexer <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>exponential</td></tr>
+          <tr data-outcome="EXPONENTIAL"><th scope="row"><a href="https://github.com/andialbrecht/sqlparse/commit/8238a9e450ed1524e40cb3a8b0b3c00606903aeb.patch">sqlparse · StripComments <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>exponential</td></tr>
+          <tr data-outcome="REJECTED"><th scope="row"><a href="https://github.com/andialbrecht/sqlparse/commit/c457abd5f097dd13fb21543381e7cfafe7d31cfb.patch">sqlparse · SQL_REGEX <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>rejected</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/urllib3/urllib3/commit/2d4a3fee6de2fa45eb82169361918f759269b4ec.patch">urllib3 · URL parser <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/pallets/jinja/commit/15ef8f09b659f9100610583938005a7a10472d4d.patch">Jinja2 · urlize <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/psf/black/commit/f00093672628d212b8965a8993cee8bedf5fe9b8.patch">Black · leading tabs <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="REJECTED"><th scope="row"><a href="https://github.com/nltk/nltk/commit/277711ab1dec729e626b27aab6fa35ea5efbd7e6.patch">NLTK · corpus reader <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>rejected</td></tr>
+          <tr data-outcome="EXPONENTIAL"><th scope="row"><a href="https://github.com/Kludex/python-multipart/commit/20f0ef6b4e4caf7d69a667c54dff57fe467109a4.patch">python-multipart · header parser <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>exponential</td></tr>
+          <tr data-outcome="POLYNOMIAL"><th scope="row"><a href="https://github.com/django/django/commit/1ca63a66ef3163149ad822701273e8a1844192c2.patch">Django · urlize <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>polynomial</td></tr>
+          <tr data-outcome="REJECTED"><th scope="row"><a href="https://github.com/pypa/setuptools/commit/43a9c9bfa6aa626ec2a22540bea28d2ca77964be.patch">setuptools · package_index <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a></th><td>rejected</td></tr>
+        </tbody>
+      </table>
+      <a class="text-link" href="/how-it-works/#verdicts">What the verdicts mean <svg aria-hidden="true" class="icon i-arrow"><use href="/assets/symbols.svg#arrow"/></svg></a>
+    </section>
+  </main>
+  <footer>
+    <div class="shell">
+      <a class="brand" href="/" aria-label="Sisyphus home"><img src="/assets/crest.svg" alt="" width="48" height="45">Sisyphus</a>
+      <div class="sitemap">
+        <a href="/how-it-works/">How it works</a>
+        <a href="/benchmarks/">Benchmarks</a>
+        <a href="/docs/">Docs</a>
+        <a href="/docs/#faq">FAQ</a>
+        <a href="https://pypi.org/project/sisyphus-redos/">PyPI <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+        <a href="https://github.com/Junaid2-7777/sisyphus-redos">GitHub <svg aria-hidden="true" class="icon i-up-right"><use href="/assets/symbols.svg#up-right"/></svg></a>
+      </div>
+      <div class="credits">
+        <span>Code Olympics Winter Championship 2026 &nbsp;·&nbsp; Precision</span>
+        <a href="https://github.com/Junaid2-7777/sisyphus-redos/blob/main/LICENSE">MIT License</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

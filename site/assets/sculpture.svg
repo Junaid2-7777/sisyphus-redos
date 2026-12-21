@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 540" fill="#ebdfc9">
+  <title>Marble Doric temple with a gilded sun on its pediment</title>
+  <defs>
+    <linearGradient id="marble">
+      <stop stop-color="#dccdaf"/>
+      <stop offset=".2" stop-color="#fffcef"/>
+      <stop offset=".52" stop-color="#f2e7d0"/>
+      <stop offset=".88" stop-color="#ad9d86"/>
+      <stop offset="1" stop-color="#8c8173"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#10273d"/>
+      <stop offset="1" stop-color="#446687"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#332d2e"/>
+      <stop offset="1" stop-color="#9e8e76"/>
+    </linearGradient>
+    <linearGradient id="roof" x2=".7" y2="1">
+      <stop stop-color="#b0a385"/>
+      <stop offset=".58" stop-color="#fff8e5"/>
+      <stop offset="1" stop-color="#d1c09e"/>
+    </linearGradient>
+    <filter id="soft" x="-.1" y="-.3" width="1.2" height="1.6">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <pattern id="fluting" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0v4" stroke="#6d6155" stroke-opacity=".36" stroke-width="2"/>
+    </pattern>
+    <g id="column">
+      <path id="shaft" d="M-11 6h22l4 152q-15 4-30 0Z"/>
+      <use href="#shaft" fill="url(#marble)"/>
+      <use href="#shaft" fill="url(#fluting)"/>
+      <path d="M-17 0h34l-5 14h-24Z" fill="url(#marble)"/>
+      <path d="M-12 13h24" stroke="#dd9f34" stroke-width="3"/>
+      <path d="M-17 0h34v6h-34Z"/>
+    </g>
+    <g id="row">
+      <use href="#column"/>
+      <use href="#column" x="56"/>
+      <use href="#column" x="112"/>
+      <use href="#column" x="168"/>
+      <use href="#column" x="224"/>
+      <use href="#column" x="280"/>
+    </g>
+    <g id="step">
+      <path d="M35 431l364 62 287-107-364-62Z" fill="#fff6e2"/>
+      <path d="M35 431l364 62v7L35 438Z" fill="#d2c4a9"/>
+      <path d="M399 493l287-107v7L399 500Z" fill="#827768"/>
+    </g>
+  </defs>
+  <path d="M27 436l373 65 306-116-372-52Z" fill="#403126" opacity=".44" filter="url(#soft)"/>
+  <use href="#step"/>
+  <use href="#step" transform="translate(17 14) scale(.954 .946)"/>
+  <use href="#step" transform="translate(34 28) scale(.908 .892)"/>
+  <use href="#step" transform="translate(51 42) scale(.862 .838)"/>
+  <path d="M122 381l234 41 244-81V175L125 218Z" fill="url(#shade)"/>
+  <path d="M205 395V263l72 12v133Z" fill="url(#sky)"/>
+  <use href="#row" transform="matrix(.685 -.274 0 1 410 274)"/>
+  <path d="M388 281l252-100v160l-252 102Z" fill="#1b2330" opacity=".35"/>
+  <use href="#row" transform="matrix(1 .164 0 1 92 243)"/>
+  <path d="M79 202l317 54v38L79 240Z"/>
+  <path d="M396 256l246-99v38l-246 99Z" fill="#968975"/>
+  <path d="M79 215l317 54 246-99" stroke="#b69764" stroke-width="16" stroke-dasharray="14 13" fill="none"/>
+  <path d="M79 224l317 54 246-99" stroke="#e9ad3d" stroke-width="3" fill="none"/>
+  <path d="M58 190l260-106 177-35 169 93-264 107Z" fill="url(#roof)"/>
+  <path d="M58 190l342 59v12L58 202Z"/>
+  <path d="M400 249l264-107v12L400 261Z" fill="#827768"/>
+  <path d="M58 190l170-37 172 96Z" fill="url(#sky)" stroke="#f7e9cc" stroke-width="10"/>
+  <path d="M58 186l170-37 172 96 264-107m-436 11L495 45" fill="none" stroke="#d69a27" stroke-width="4"/>
+  <g transform="matrix(1 .164 0 1 230 194)" fill="#ffc849">
+    <circle r="10"/>
+    <circle r="16" fill="none" stroke="#ffc849" stroke-width="9" stroke-dasharray="2 4.28"/>
+    <path d="M24 2l90 8-90-3ZM-24 2l-90 8 90-3Z"/>
+  </g>
+</svg>

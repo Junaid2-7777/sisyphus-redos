@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sisyphus-redos.vercel.app/sitemap.xml
