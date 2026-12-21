@@ -1,8 +1,12 @@
 <div align="center">
 
+<a href="https://sisyphus-redos.vercel.app"><img src="https://sisyphus-redos.vercel.app/assets/ascent.webp" alt="A marble Sisyphus pushes a boulder up a ridge above the Aegean Sea" width="100%"></a>
+
+<img src="https://sisyphus-redos.vercel.app/assets/crest.svg" alt="" width="64">
+
 # Sisyphus
 
-### Prove a Python regex is safe, or get the input that makes it hang.
+### ReDoS analysis for Python.<br>Prove a regex is safe, or get the input that makes it hang.
 
 [![CI](https://github.com/Junaid2-7777/sisyphus-redos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Junaid2-7777/sisyphus-redos/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/sisyphus-redos?color=F2C400&label=PyPI)](https://pypi.org/project/sisyphus-redos/)
